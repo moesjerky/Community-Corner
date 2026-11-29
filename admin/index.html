@@ -65,6 +65,11 @@ td img{width:48px;height:64px;object-fit:cover;object-position:top;border:1px so
 .ad .ph{width:90px;height:100px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);border:1px dashed var(--line);text-align:center;cursor:pointer}
 .ad .tools{display:flex;flex-direction:column;gap:4px}
 #sp-ads .ad{grid-template-columns:90px 1fr 1fr 170px auto}
+#sp-cutter{border:1px solid var(--line);background:#fff;padding:12px;margin:0 0 14px}
+.cut-pages{display:flex;gap:10px;overflow-x:auto;margin:8px 0}
+.cut-page{position:relative;flex:none;cursor:crosshair;user-select:none;touch-action:none}
+.cut-page canvas{display:block;height:min(70vh,640px);width:auto;border:1px solid var(--line)}
+.cut-box{position:absolute;border:3px solid #C3262E;background:rgba(195,38,46,.12);pointer-events:none}
 #sp-ads .ad .when{display:flex;flex-direction:column;gap:6px}
 #sp-ads .ad .hint{grid-column:1/-1}
 .ad .tools button{font:700 12px var(--body);border:1px solid var(--ink);background:var(--card);padding:4px 8px;cursor:pointer}
@@ -185,7 +190,7 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v28</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v29</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -352,7 +357,12 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
   <section id="v-spons" class="card" hidden>
     <h2>Sponsors</h2>
     <p class="hint">Every new issue you upload, the ads are cut out of the PDF and this list updates by itself. An ad set to <b>This week's paper</b> shows only while it is in the newest issue. Set one to <b>Permanent</b> to keep it up no matter what, or <b>Until a date</b> for an ad that is not in the paper. Nothing you change here goes live until you click Save.</p>
-    <p><button type="button" class="btn alt small" id="sp-scan">Update from the newest issue's PDF</button></p>
+    <p><button type="button" class="btn alt small" id="sp-scan">Update from the newest issue's PDF</button> <button type="button" class="btn alt small" id="sp-cut">Cut an ad out of the paper</button></p>
+    <div id="sp-cutter" hidden>
+      <p class="hint">An ad somewhere else in the paper (like next to the word search)? Drag a box around it, then click <b>Add this ad</b>.</p>
+      <div class="cut-pages" id="sp-cut-pages"></div>
+      <div class="row"><button type="button" class="btn small" id="sp-cut-add" disabled>Add this ad</button> <button type="button" class="btn alt small" id="sp-cut-close">Close</button></div>
+    </div>
     <div class="ads" id="sp-ads"></div>
     <p><button type="button" class="btn alt small" id="sp-add">+ Add sponsor</button></p>
     <div class="grid2">
@@ -743,6 +753,46 @@ function drawSp(){
 }
 $('sp-file').onchange=e=>{const f=e.target.files[0];if(f&&spSlot!==null){SP[spSlot].file=f;SP[spSlot].sig='';drawSp()}e.target.value=''};
 $('sp-add').onclick=()=>{SP.push({name:'',info:'',mode:'perm'});drawSp()};
+// cut an ad out of any page of the newest issue: drag a box, it joins the list as this week's ad
+let CUT=null;
+$('sp-cut').onclick=async()=>{
+  if(!SP_OK)return;const top=ISSUES.filter(i=>i.published).sort((a,b)=>b.num-a.num)[0];
+  if(!top){say('sp-msg','There is no published issue yet.','err');return}
+  $('sp-cut').disabled=true;say('sp-msg',`Opening issue #${top.num}…`);
+  try{
+    const res=await fetch(pub(top.num+'/issue.pdf')+'?t='+Date.now());if(!res.ok)throw new Error('That issue has no PDF saved');
+    const doc=await pdfjsLib.getDocument({data:await res.arrayBuffer()}).promise;
+    CUT={doc,num:top.num,sel:null};$('sp-cut-pages').innerHTML='';$('sp-cut-add').disabled=true;
+    for(let n=1;n<=doc.numPages;n++){
+      const pg=await doc.getPage(n),vp=pg.getViewport({scale:1100/pg.getViewport({scale:1}).height});
+      const wrap=document.createElement('div');wrap.className='cut-page';const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;wrap.appendChild(c);$('sp-cut-pages').appendChild(wrap);
+      let start=null,box=null;
+      const at=e=>{const r=c.getBoundingClientRect();return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+      wrap.onpointerdown=e=>{e.preventDefault();wrap.setPointerCapture(e.pointerId);document.querySelectorAll('.cut-box').forEach(b=>b.remove());
+        start=at(e);box=document.createElement('div');box.className='cut-box';wrap.appendChild(box);CUT.sel=null;$('sp-cut-add').disabled=true};
+      wrap.onpointermove=e=>{if(!start)return;const p=at(e),x0=Math.min(start[0],p[0]),y0=Math.min(start[1],p[1]),w=Math.abs(p[0]-start[0]),h=Math.abs(p[1]-start[1]);
+        Object.assign(box.style,{left:x0*100+'%',top:y0*100+'%',width:w*100+'%',height:h*100+'%'});CUT.sel={page:n,x0,y0,w,h}};
+      wrap.onpointerup=()=>{start=null;if(CUT.sel&&CUT.sel.w>.03&&CUT.sel.h>.03)$('sp-cut-add').disabled=false;else{CUT.sel=null;box&&box.remove()}};
+    }
+    $('sp-cutter').hidden=false;say('sp-msg','');$('sp-cutter').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){say('sp-msg',(err.message||'Could not open the PDF')+'.','err')}
+  finally{$('sp-cut').disabled=false}
+};
+$('sp-cut-close').onclick=()=>{$('sp-cutter').hidden=true;$('sp-cut-pages').innerHTML='';CUT=null};
+$('sp-cut-add').onclick=async()=>{
+  if(!CUT||!CUT.sel)return;$('sp-cut-add').disabled=true;
+  const {page,x0,y0,w,h}=CUT.sel,pg=await CUT.doc.getPage(page),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(4,1600/(w*v1.width))});
+  const big=document.createElement('canvas');big.width=Math.round(vp.width);big.height=Math.round(vp.height);const g=big.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,big.width,big.height);
+  await pg.render({canvasContext:g,viewport:vp}).promise;
+  const o=document.createElement('canvas');o.width=Math.round(w*big.width);o.height=Math.round(h*big.height);
+  o.getContext('2d').drawImage(big,Math.round(x0*big.width),Math.round(y0*big.height),o.width,o.height,0,0,o.width,o.height);
+  const blob=await new Promise(r=>o.toBlob(r,'image/jpeg',.86));
+  if(SP_ISSUE==null||CUT.num>SP_ISSUE)SP_ISSUE=CUT.num;
+  SP.unshift({name:'',info:'',mode:'week',issue:CUT.num,sig:adSig(o,0,0,o.width,o.height),file:new File([blob],'ad.jpg',{type:'image/jpeg'})});
+  big.width=big.height=0;$('sp-cut-close').onclick();drawSp();
+  say('sp-msg','Ad added at the top of the list. Type its name and info, then click Save.','ok');
+};
 // fold the ads found in an issue's PDF into a sponsor list: known ads keep their name and info, new ones are added
 async function spMerge(list,hide,num,found){
   for(const a of list)if(!a.sig&&a.img&&!a.file)a.sig=await adSigOfImage(a.img);
