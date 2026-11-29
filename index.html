@@ -722,6 +722,53 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
 .pq-card.now .pq-f{background:var(--sun)}
 .pq-card.now .pq-f small::after{content:" · This week";color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.pq-in{transition:none}}
+
+/* Shabbos Times page: a scoreboard */
+.zb{background:var(--ink);color:#fff;border:4px solid var(--ink);box-shadow:10px 10px 0 var(--red);margin:6px 0 40px;position:relative;overflow:hidden}
+.zb-top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:22px 26px 18px;border-bottom:3px solid #3a2d47}
+.zb-top b{font:400 clamp(34px,5vw,58px)/1 var(--display);color:#fff}
+.zb-top small{display:block;font:800 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--sun);margin-bottom:6px}
+.zb-cd{text-align:right}
+.zb-cd .d{display:flex;gap:6px;justify-content:flex-end}
+.zb-cd .d span{background:#000;color:var(--sun);font:400 30px/1 var(--display);padding:8px 10px 6px;min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+.zb-cd .d span i{display:block;font:800 9px var(--body);letter-spacing:.1em;color:#9a8fa6;font-style:normal;margin-top:4px}
+.zb-nums{display:grid;grid-template-columns:repeat(3,1fr)}
+.zb-nums>div{padding:22px 26px 26px;border-right:3px solid #3a2d47;opacity:0;transform:translateY(24px);animation:zbIn .6s cubic-bezier(.2,.9,.3,1.2) forwards}
+.zb-nums>div:nth-child(2){animation-delay:.12s}.zb-nums>div:nth-child(3){animation-delay:.24s;border-right:0}
+.zb-nums small{display:block;font:800 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:#cfc5d9}
+.zb-nums b{display:block;font:400 clamp(64px,9vw,128px)/.95 var(--display);color:var(--sun);font-variant-numeric:tabular-nums;margin:8px 0 6px;letter-spacing:-.01em}
+.zb-nums b em{font-style:normal;font-size:.32em;margin-left:6px;color:#fff}
+.zb-nums span{font:700 13px var(--body);color:#9a8fa6}
+.zb-nums>div:first-child b{color:#fff}
+.zb.live .zb-nums>div:first-child{background:var(--red)}
+@keyframes zbIn{to{opacity:1;transform:none}}
+.zcols{display:grid;grid-template-columns:1fr 1.25fr;gap:34px;margin-bottom:24px}
+.zhead{display:flex;justify-content:space-between;align-items:center;border-bottom:4px solid var(--ink);padding-bottom:8px;margin-bottom:4px}
+.zhead h3{font-size:30px;color:var(--plum)}
+.zhead button{font:400 20px var(--display);background:var(--paper);color:var(--ink);border:3px solid var(--ink);width:42px;height:38px;margin-left:8px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.zhead button:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+.zhead button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.zrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);transition:background .15s,padding .15s}
+.zrow:hover{background:var(--gold);padding-left:12px}
+.zrow b{font:400 26px var(--display);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.zrow span small{display:block;color:var(--muted);font-size:12px}
+.zrow.past b{color:#b3a8b8}.zrow.next{background:var(--sun)}.zrow.next span::after{content:" · Next";color:var(--red);font-weight:700}
+.zw{display:grid;grid-template-columns:auto 1fr auto auto;gap:0 18px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--line);transition:background .15s,padding .15s}
+.zw:hover{background:var(--gold);padding-left:12px}
+.zw .dt{font:700 13px var(--body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);min-width:92px}
+.zw .nm{font:400 22px var(--display);color:var(--plum)}
+.zw .nm small{display:block;font:700 12px var(--body);color:var(--red)}
+.zw b{font:400 24px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.zw b i{display:block;font:700 10px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-style:normal}
+.zw.now{background:var(--sun)}
+a.shabbos{text-decoration:none}
+a.shabbos:hover{filter:brightness(1.06)}
+@media (max-width:760px){
+  .zb-nums{grid-template-columns:1fr}.zb-nums>div{border-right:0;border-bottom:3px solid #3a2d47;padding:16px 18px}
+  .zb-top{padding:18px}.zb-cd{text-align:left}.zb-cd .d{justify-content:flex-start}
+  .zcols{grid-template-columns:1fr}.zw{grid-template-columns:1fr auto auto;gap:0 12px}.zw .dt{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){.zb-nums>div{animation:none;opacity:1;transform:none}}
 </style>
 <script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
@@ -733,7 +780,7 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
 <header class="head"><div class="wrap">
   <a class="logo" href="#home"><picture><source srcset="img/cc-logo-sm.webp" type="image/webp"><img src="img/cc-logo-sm.png" alt="Community Corner" width="300" height="125"></picture></a>
   <nav class="menu" aria-label="Main">
-    <a href="#home" data-v="home">Home</a><a href="#past" data-v="past">Past Issues</a><a href="#columns" data-v="columns">Columns</a><a href="#fun" data-v="fun">Fun Stuff</a><a href="#sponsors" data-v="sponsors">Sponsors</a><a href="#about" data-v="about">About</a><a href="#contact" data-v="contact">Contact</a><a href="#subscribe" class="subnav" data-v="subscribe">Subscribe</a>
+    <a href="#home" data-v="home">Home</a><a href="#past" data-v="past">Past Issues</a><a href="#columns" data-v="columns">Columns</a><a href="#fun" data-v="fun">Fun Stuff</a><a href="#zmanim" data-v="zmanim">Shabbos Times</a><a href="#sponsors" data-v="sponsors">Sponsors</a><a href="#about" data-v="about">About</a><a href="#contact" data-v="contact">Contact</a><a href="#subscribe" class="subnav" data-v="subscribe">Subscribe</a>
   </nav>
 </div></header>
 
@@ -761,7 +808,7 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
 
 <main class="wrap">
   <section class="view" id="v-home">
-    <div class="shabbos" id="shabbos" hidden></div>
+    <a class="shabbos" id="shabbos" href="#zmanim" aria-label="See all Shabbos times" hidden></a>
     <div class="latest" id="latest" hidden></div>
     <div class="tiles" id="tiles"></div>
     <div class="sendbox">
@@ -826,6 +873,17 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
     <p class="meta">These businesses make the Community Corner possible. Please support them!</p>
     <div class="ads" id="ads"></div>
     <p class="print" id="print"></p>
+  </section>
+
+  <section class="view" id="v-zmanim" hidden>
+    <span class="eyebrow red">Monsey · Pomona</span>
+    <h2 class="sec-h">Shabbos Times</h2>
+    <div class="zb" id="zb"><p class="meta">Loading the times…</p></div>
+    <div class="zcols">
+      <div class="zday"><div class="zhead"><h3 id="zd-h">Today</h3><span><button type="button" id="zd-prev" aria-label="Day before">←</button><button type="button" id="zd-next" aria-label="Next day">→</button></span></div><div id="zd"></div></div>
+      <div class="zweeks"><div class="zhead"><h3>Coming up</h3></div><div id="zw"></div></div>
+    </div>
+    <p class="meta">Times for Monsey, NY 10952 from Hebcal. Candle lighting is 18 minutes before sunset. Always check with your Rav.</p>
   </section>
 
   <section class="view" id="v-columns" hidden>
@@ -1122,9 +1180,9 @@ function syncBand(){
 function route(){
   const h=location.hash.slice(1)||'home',n=+h,i=issues.find(x=>x.num===n);
   const colHash=/^(c|w)-[a-z0-9-]+$/.test(h);
-  const v=i?'issue':colHash?'col':(['home','past','fun','sponsors','contact','subscribe','about','advertise','submit','columns'].includes(h)?h:'home');
-  ['home','past','issue','fun','sponsors','contact','subscribe','about','advertise','submit','columns','col'].forEach(x=>$('v-'+x).hidden=x!==v);
-  if(v==='columns')showColumns();if(v==='col')showColumn(h);
+  const v=i?'issue':colHash?'col':(['home','past','fun','sponsors','contact','subscribe','about','advertise','submit','columns','zmanim'].includes(h)?h:'home');
+  ['home','past','issue','fun','sponsors','contact','subscribe','about','advertise','submit','columns','col','zmanim'].forEach(x=>$('v-'+x).hidden=x!==v);
+  if(v==='columns')showColumns();if(v==='zmanim')showZmanim();if(v==='col')showColumn(h);
   $('subpromo').hidden=v==='subscribe';
   // the home page has its own dark top with this week's cover; every other page keeps the red ribbon
   const newTop=v==='home'&&issues.length>0;
@@ -1382,6 +1440,68 @@ fetch(HC+'&m=50',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
     const t=(d2.items||[]).find(x=>x.category==='havdalah');if(!t)return;const el=$('tzais72');el.querySelector('b').textContent=time(t);el.hidden=false}).catch(()=>{});
   $('shabbos').hidden=false;
 }).catch(()=>{});
+/* Shabbos Times page */
+const NY={timeZone:'America/New_York'};
+const nyDate=d=>{const [m,dd,y]=d.toLocaleDateString('en-US',NY).split('/');return `${y}-${m.padStart(2,'0')}-${dd.padStart(2,'0')}`};
+const hm=x=>new Date(x).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',...NY});
+const hmParts=x=>{const t=hm(x).split(' ');return `${t[0]}<em>${t[1]}</em>`};
+let ZW=null,ZDAY=0,ZT=null;
+function showZmanim(){
+  if(!ZW){
+    ZW='loading';
+    const st=new Date(Date.now()-6*864e5),en=new Date(Date.now()+60*864e5);
+    const u=m=>`https://www.hebcal.com/hebcal?v=1&cfg=json&geo=zip&zip=10952&c=on&b=18&m=${m}&s=on&maj=on&M=off&lg=a&start=${nyDate(st)}&end=${nyDate(en)}`;
+    Promise.all([fetch(u(50),{cache:'no-cache'}).then(r=>r.json()),fetch(u(72),{cache:'no-cache'}).then(r=>r.json()).catch(()=>({items:[]}))]).then(([a,b])=>{
+      const it=a.items||[],rt=(b.items||[]).filter(x=>x.category==='havdalah');
+      const weeks=[];let lastEnd=0;
+      it.filter(x=>x.category==='havdalah').forEach(h=>{
+        const end=new Date(h.date),day=h.date.slice(0,10);
+        const c=it.filter(x=>x.category==='candles'&&new Date(x.date)<end&&new Date(x.date)>lastEnd)[0];
+        const par=it.find(x=>x.category==='parashat'&&x.date===day);
+        const hol=it.find(x=>x.category==='holiday'&&x.subcat==='major'&&x.date.slice(0,10)<=day&&x.date.slice(0,10)>=(c?c.date.slice(0,10):day));
+        const r=rt.find(x=>x.date.slice(0,10)===day);
+        weeks.push({c,end:h.date,rt:r&&r.date,name:par?par.title.replace(/^Para?sha[ts] /,''):hol?hol.title:'Shabbos',hol:par&&hol?hol.title.replace(/: \d.*$/,''):'',yt:!par,day});
+        lastEnd=end;
+      });
+      ZW=weeks;drawZweeks();
+    }).catch(()=>{ZW=null;$('zb').innerHTML='<p class="meta" style="padding:20px;color:#fff">Could not load the times. Try again in a minute.</p>'});
+  } else if(Array.isArray(ZW))drawZweeks();
+  drawZday();
+}
+function drawZweeks(){
+  const now=Date.now(),w=ZW.find(x=>new Date(x.end)>now);if(!w)return;
+  const live=w.c&&new Date(w.c.date)<=now;
+  const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  $('zb').className='zb'+(live?' live':'');
+  $('zb').innerHTML=`<div class="zb-top"><div><small>${live?(w.yt?'Good Yom Tov':'Good Shabbos'):'This '+(w.yt?'Yom Tov':'Shabbos')} · ${nice(w.day)}</small><b>${esc(w.name)}</b></div>
+    <div class="zb-cd"><small id="zb-cdl"></small><div class="d" id="zb-cd"></div></div></div>
+    <div class="zb-nums">
+      <div><small>Candle lighting</small><b>${w.c?hmParts(w.c.date):'–'}</b><span>${w.c?new Date(w.c.date).toLocaleDateString('en-US',{weekday:'long',...NY})+' · 18 min':''}</span></div>
+      <div><small>Shabbos ends</small><b>${hmParts(w.end)}</b><span>50 minutes</span></div>
+      <div><small>Rabbeinu Tam</small><b>${w.rt?hmParts(w.rt):'–'}</b><span>72 minutes</span></div>
+    </div>`;
+  const to=live?new Date(w.end):new Date(w.c?w.c.date:w.end);
+  $('zb-cdl').textContent=live?'Ends in':'Starts in';
+  clearInterval(ZT);const tick=()=>{
+    if($('v-zmanim').hidden){clearInterval(ZT);return}
+    let s=Math.max(0,Math.floor((to-Date.now())/1000));if(!s){clearInterval(ZT);drawZweeks();return}
+    const p=[[Math.floor(s/86400),'Days'],[Math.floor(s%86400/3600),'Hrs'],[Math.floor(s%3600/60),'Min'],[s%60,'Sec']];
+    $('zb-cd').innerHTML=p.filter((x,i)=>i||x[0]).map(([n,l])=>`<span>${String(n).padStart(2,'0')}<i>${l}</i></span>`).join('');
+  };tick();ZT=setInterval(tick,1000);
+  $('zw').innerHTML=ZW.filter(x=>new Date(x.end)>now).slice(0,8).map((x,i)=>`<div class="zw${i?'':' now'}"><span class="dt">${nice(x.day)}</span><span class="nm">${esc(x.name)}${x.hol?`<small>${esc(x.hol)}</small>`:''}</span><b>${x.c?hm(x.c.date):'–'}<i>Candles</i></b><b>${hm(x.end)}<i>Ends</i></b></div>`).join('');
+}
+function drawZday(){
+  const d=new Date(Date.now()+ZDAY*864e5),ds=nyDate(d);
+  $('zd-h').textContent=ZDAY===0?'Today':ZDAY===1?'Tomorrow':ZDAY===-1?'Yesterday':new Date(ds+'T12:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+  fetch(`https://www.hebcal.com/zmanim?cfg=json&geo=zip&zip=10952&date=${ds}`).then(r=>r.json()).then(z=>{
+    if(nyDate(new Date(Date.now()+ZDAY*864e5))!==ds)return;
+    const t=z.times||{},now=Date.now();
+    const L=[['alotHaShachar','Alos Hashachar','72 min before sunrise'],['misheyakir','Misheyakir','Earliest tallis'],['sunrise','Sunrise','Netz'],['sofZmanShmaMGA','Latest Shema','Magen Avraham'],['sofZmanShma','Latest Shema','Gra'],['sofZmanTfilla','Latest Shacharis','Gra'],['chatzot','Chatzos','Midday'],['minchaGedola','Mincha Gedola',''],['plagHaMincha','Plag Hamincha',''],['sunset','Sunset','Shkia'],['tzeit7083deg','Tzais','Nightfall']].filter(x=>t[x[0]]);
+    let nx=L.findIndex(x=>new Date(t[x[0]])>now);if(nx<0)nx=L.length;
+    $('zd').innerHTML=L.map(([k,n,s],i)=>`<div class="zrow${ZDAY===0&&i<nx||ZDAY<0?' past':''}${ZDAY===0&&i===nx?' next':''}"><span>${n}${s?`<small>${s}</small>`:''}</span><b>${hm(t[k])}</b></div>`).join('');
+  }).catch(()=>{$('zd').innerHTML='<p class="meta">Could not load today\'s times.</p>'});
+}
+$('zd-prev').onclick=()=>{ZDAY--;drawZday()};$('zd-next').onclick=()=>{ZDAY++;drawZday()};
 // phones get their own share sheet, computers go to WhatsApp
 async function shareLink(text,url){
   if(navigator.share&&/Mobi|Android|iPhone/i.test(navigator.userAgent)){try{await navigator.share({title:text,text,url});return}catch(err){if(err&&err.name==='AbortError')return}}
