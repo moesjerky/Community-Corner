@@ -1,4 +1,5 @@
-# Every hour: make a share page (/i/<num>/) for any new issue so WhatsApp shows its cover, and refresh sitemap.xml.
+# Every hour: make a share page (/i/<num>/) for any new issue so WhatsApp shows its cover, refresh sitemap.xml,
+# and add any new issue's words to search.json (the site's search inside the papers).
 name: share pages
 on:
   schedule:
@@ -15,9 +16,10 @@ jobs:
         with:
           node-version: 20
       - run: node tools/share-pages.mjs
+      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && node tools/search-index.mjs
       - name: Save any changes
         run: |
-          git add i sitemap.xml
+          git add i sitemap.xml search.json
           if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
           git config user.name "share-pages robot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

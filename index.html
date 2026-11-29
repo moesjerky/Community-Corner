@@ -129,7 +129,7 @@ picture{display:contents}   /* the WebP logo wrappers stay out of the layout */
 .head.attop .logo img{opacity:0;transform:translateY(-6px)}
 .head.attop .logo{visibility:hidden}
 .head .wrap{position:relative}
-.menu{display:flex;gap:4px;overflow-x:auto;min-width:0}
+.menu{display:flex;gap:2px;overflow-x:auto;min-width:0}
 .menu a{font:700 15px var(--body);color:#fff;text-decoration:none;padding:9px 14px;border-radius:999px;white-space:nowrap}
 .menu a:hover,.menu a:focus-visible{background:var(--red-dk);outline:none}
 .menu a.subnav{background:var(--gold);color:var(--red-dk)}
@@ -455,7 +455,7 @@ footer{position:relative;padding-block:4px 40px;font-size:13px;color:var(--muted
 @media (prefers-reduced-motion:reduce){*{transition:none!important}.ticker .track{animation:none}}
 
 /* ===== closer to the printed paper: no heavy black frames or offset shadows ===== */
-.menu a{border-radius:0;padding:8px 12px;font:700 14px var(--body);letter-spacing:.04em;text-transform:uppercase;border-bottom:3px solid transparent}
+.menu a{border-radius:0;padding:8px 8px;font:700 14px var(--body);letter-spacing:.02em;text-transform:uppercase;border-bottom:3px solid transparent}
 .menu a:hover,.menu a:focus-visible{background:none;border-bottom-color:var(--gold)}
 .menu a.on{background:none;color:#fff;border-bottom-color:#fff}
 .menu a.subnav{background:var(--sun);color:var(--plum);border-bottom-color:transparent}
@@ -769,6 +769,36 @@ a.shabbos:hover{filter:brightness(1.06)}
   .zcols{grid-template-columns:1fr}.zw{grid-template-columns:1fr auto auto;gap:0 12px}.zw .dt{grid-column:1/-1}
 }
 @media (prefers-reduced-motion:reduce){.zb-nums>div{animation:none;opacity:1;transform:none}}
+
+/* Search page */
+.finder.big input{font:400 clamp(22px,3vw,34px) var(--display);padding:16px 20px;border:4px solid var(--ink);box-shadow:none}
+.finder.big{transition:box-shadow .15s}.finder.big:focus-within{box-shadow:7px 7px 0 var(--red)}.finder.big input:focus{box-shadow:none;border-color:var(--ink)}
+.finder.big .btn{background:var(--ink);font:400 22px var(--display);padding-inline:30px;border:4px solid var(--ink);border-left:0}
+.finder.big .btn:hover{background:var(--red)}
+.sr-sec{margin:34px 0 0}
+.sr-sec h3{font-size:30px;color:var(--plum);border-bottom:4px solid var(--ink);padding-bottom:6px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline}
+.sr-sec h3 em{font:700 14px var(--body);color:var(--muted);font-style:normal}
+.sr-chips{display:flex;flex-wrap:wrap;gap:10px;padding-top:10px}
+.sr-chips a{font:400 20px var(--display);color:var(--ink);text-decoration:none;border:3px solid var(--ink);padding:8px 14px;background:var(--card);box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.sr-chips a:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--red)}
+.sr-chips a em{font:700 13px var(--body);color:var(--red);font-style:normal;margin-left:8px}
+.sr-hit{display:grid;grid-template-columns:72px 1fr;gap:18px;padding:16px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);transition:background .15s,padding .15s;opacity:0;transform:translateY(10px);animation:srIn .35s ease-out forwards}
+.sr-hit:hover{background:var(--gold);padding-left:14px}
+.sr-hit img{width:72px;height:94px;object-fit:cover;border:2px solid var(--ink);background:var(--line)}
+.sr-hit b{font:400 22px var(--display);color:var(--plum);display:block}
+.sr-hit small{font:700 12px var(--body);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.sr-hit p{margin:6px 0 0;font-size:15px;line-height:1.5}
+.sr-hit mark{background:var(--sun);color:var(--ink);font-weight:700}
+.sr-hit .more{display:inline-block;margin-top:6px;font:700 12px var(--body);color:var(--red)}
+.sr-q{display:block;padding:14px 6px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.sr-q:hover{background:var(--gold)}
+.sr-q b{font:400 20px var(--display);color:var(--plum)}
+.sr-moreb{margin-top:18px;font:400 20px var(--display);background:var(--paper);color:var(--ink);border:3px solid var(--ink);padding:10px 22px;box-shadow:5px 5px 0 var(--ink);cursor:pointer}
+.sr-moreb:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--red)}
+.sr-none{font:400 clamp(28px,4vw,44px)/1.1 var(--display);color:var(--plum);margin:40px 0 10px}
+@keyframes srIn{to{opacity:1;transform:none}}
+@media (max-width:760px){.sr-hit{grid-template-columns:54px 1fr;gap:12px}.sr-hit img{width:54px;height:72px}.finder.big .btn{padding-inline:16px}}
+@media (prefers-reduced-motion:reduce){.sr-hit{animation:none;opacity:1;transform:none}}
 </style>
 <script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
@@ -780,7 +810,7 @@ a.shabbos:hover{filter:brightness(1.06)}
 <header class="head"><div class="wrap">
   <a class="logo" href="#home"><picture><source srcset="img/cc-logo-sm.webp" type="image/webp"><img src="img/cc-logo-sm.png" alt="Community Corner" width="300" height="125"></picture></a>
   <nav class="menu" aria-label="Main">
-    <a href="#home" data-v="home">Home</a><a href="#past" data-v="past">Past Issues</a><a href="#columns" data-v="columns">Columns</a><a href="#fun" data-v="fun">Fun Stuff</a><a href="#zmanim" data-v="zmanim">Shabbos Times</a><a href="#sponsors" data-v="sponsors">Sponsors</a><a href="#about" data-v="about">About</a><a href="#contact" data-v="contact">Contact</a><a href="#subscribe" class="subnav" data-v="subscribe">Subscribe</a>
+    <a href="#home" data-v="home">Home</a><a href="#past" data-v="past">Past Issues</a><a href="#columns" data-v="columns">Columns</a><a href="#fun" data-v="fun">Fun Stuff</a><a href="#zmanim" data-v="zmanim">Shabbos Times</a><a href="#sponsors" data-v="sponsors">Sponsors</a><a href="#search" data-v="search">Search</a><a href="#about" data-v="about">About</a><a href="#contact" data-v="contact">Contact</a><a href="#subscribe" class="subnav" data-v="subscribe">Subscribe</a>
   </nav>
 </div></header>
 
@@ -815,7 +845,7 @@ a.shabbos:hover{filter:brightness(1.06)}
       <div><h3 data-t="sendBoxTitle">Want to write a column?</h3><p data-t="sendBoxText">Send it in with a picture of yourself to be featured in next week's issue!</p></div>
       <a class="btn" href="#submit">Send it in</a>
     </div>
-    <form class="finder home" id="hq-form" role="search"><input id="hq" type="search" placeholder="Search every issue: parsha, issue #, column or writer" aria-label="Search the archive" autocomplete="off"><button class="btn" type="submit">Search</button></form>
+    <form class="finder home" id="hq-form" role="search"><input id="hq" type="search" placeholder="Search every word in every issue" aria-label="Search the archive" autocomplete="off"><button class="btn" type="submit">Search</button></form>
     <div class="recent" id="recent" hidden>
       <div class="recent-h"><h3>Recent issues</h3><a href="#past" id="recent-all">See all issues</a></div>
       <div class="recent-grid" id="recent-grid"></div>
@@ -827,6 +857,7 @@ a.shabbos:hover{filter:brightness(1.06)}
       <div><span class="eyebrow plum">Archive</span><h2 class="sec-h">Past Issues</h2></div>
     </div>
     <div class="finder"><input id="q" type="search" placeholder="Search a parsha, issue #, month, column or writer" aria-label="Search the archive" autocomplete="off"><button type="button" class="btn" id="q-clear" hidden>Clear</button></div>
+    <p class="meta"><a href="#search" class="backlink" id="q-deep">Search inside every page instead →</a></p>
     <div class="qcols" id="q-cols" hidden></div>
     <div class="years" id="years"></div>
     <p class="count" id="past-count"></p>
@@ -884,6 +915,14 @@ a.shabbos:hover{filter:brightness(1.06)}
       <div class="zweeks"><div class="zhead"><h3>Coming up</h3></div><div id="zw"></div></div>
     </div>
     <p class="meta">Times for Monsey, NY 10952 from Hebcal. Candle lighting is 18 minutes before sunset. Always check with your Rav.</p>
+  </section>
+
+  <section class="view" id="v-search" hidden>
+    <span class="eyebrow plum">Every issue, every page</span>
+    <h2 class="sec-h">Search</h2>
+    <form class="finder big" id="sq-form" role="search"><input id="sq" type="search" placeholder="Try: kugel, Purim, riddle, Rabbi Schwalb" aria-label="Search every issue" autocomplete="off"><button class="btn" type="submit">Search</button></form>
+    <p class="meta" id="sq-meta">Searches every word printed in every issue, plus columns, writers and Parsha Questions.</p>
+    <div id="sr"></div>
   </section>
 
   <section class="view" id="v-columns" hidden>
@@ -1180,9 +1219,9 @@ function syncBand(){
 function route(){
   const h=location.hash.slice(1)||'home',n=+h,i=issues.find(x=>x.num===n);
   const colHash=/^(c|w)-[a-z0-9-]+$/.test(h);
-  const v=i?'issue':colHash?'col':(['home','past','fun','sponsors','contact','subscribe','about','advertise','submit','columns','zmanim'].includes(h)?h:'home');
-  ['home','past','issue','fun','sponsors','contact','subscribe','about','advertise','submit','columns','col','zmanim'].forEach(x=>$('v-'+x).hidden=x!==v);
-  if(v==='columns')showColumns();if(v==='zmanim')showZmanim();if(v==='col')showColumn(h);
+  const v=i?'issue':colHash?'col':(['home','past','fun','sponsors','contact','subscribe','about','advertise','submit','columns','zmanim','search'].includes(h)?h:'home');
+  ['home','past','issue','fun','sponsors','contact','subscribe','about','advertise','submit','columns','col','zmanim','search'].forEach(x=>$('v-'+x).hidden=x!==v);
+  if(v==='columns')showColumns();if(v==='zmanim')showZmanim();if(v==='search')showSearch();if(v==='col')showColumn(h);
   $('subpromo').hidden=v==='subscribe';
   // the home page has its own dark top with this week's cover; every other page keeps the red ribbon
   const newTop=v==='home'&&issues.length>0;
@@ -1203,7 +1242,7 @@ function route(){
 $('q').oninput=renderPast;
 $('q-clear').onclick=()=>{$('q').value='';renderPast();$('q').focus()};
 // the search box on the home page hands off to the Past Issues page
-$('hq-form').onsubmit=e=>{e.preventDefault();$('q').value=$('hq').value;YEAR='all';renderPast();location.hash='past';setTimeout(()=>{$('v-past').scrollIntoView();$('q').focus()},60)};
+$('hq-form').onsubmit=e=>{e.preventDefault();$('sq').value=$('hq').value;location.hash='search';if(!$('v-search').hidden)runSearch()};
 addEventListener('hashchange',route);
 /* ---------- columns archive: every column from every issue ---------- */
 let COLS=null,COLTAB='col',CD={list:[],shown:0};
@@ -1362,6 +1401,7 @@ $('f-print').onclick=()=>{
   doPrint(h,false);
 };
 /* ---------- page reader: one page at a time on phones, spreads on computers ---------- */
+let JUMP=null;
 const PG={issue:null,pages:[],at:0,zoom:1,ratio:1,token:0};
 const narrow=()=>matchMedia('(max-width:760px)').matches;
 const dims=src=>new Promise(r=>{const im=new Image();im.onload=()=>r([im.naturalWidth,im.naturalHeight]);im.onerror=()=>r([2,1]);im.src=src});
@@ -1370,7 +1410,9 @@ async function openPager(i){
   const srcs=Array.from({length:i.pages},(_,k)=>F(i,'p'+(k+1)+'.jpg'));
   const d=await Promise.all(srcs.map(dims));if(token!==PG.token)return;
   PG.spreads=srcs.map((src,k)=>({src,w:d[k][0],h:d[k][1],wide:d[k][0]>d[k][1]*1.15}));
-  buildPages();showPage();
+  buildPages();
+  if(JUMP&&JUMP.num===i.num){const src=F(i,'p'+JUMP.page+'.jpg'),j=PG.pages.findIndex(p=>p.src===src);if(j>=0)PG.at=j}
+  JUMP=null;showPage();
 }
 function buildPages(){
   const sp=PG.spreads,keep=PG.pages[PG.at];
@@ -1502,6 +1544,63 @@ function drawZday(){
   }).catch(()=>{$('zd').innerHTML='<p class="meta">Could not load today\'s times.</p>'});
 }
 $('zd-prev').onclick=()=>{ZDAY--;drawZday()};$('zd-next').onclick=()=>{ZDAY++;drawZday()};
+/* Search: every word printed in every issue (search.json, kept fresh by the hourly robot), plus columns, writers and Parsha Questions */
+let STXT=null,SHOWN=30,SLAST='';
+const fold=t=>String(t).toLowerCase().replace(/[\u2018\u2019']/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function loadSearch(){if(!STXT)STXT=fetch('search.json').then(r=>r.json()).then(d=>d.map(o=>({n:o.n,p:o.p,f:o.p.map(fold)}))).catch(()=>{STXT=null;return[]});return STXT}
+function showSearch(){loadSearch();if($('sq').value.trim())runSearch();else setTimeout(()=>$('sq').focus(),50)}
+function snip(text,words){
+  const f=fold(text);let at=-1;for(const w of words){const k=f.indexOf(w);if(k>=0&&(at<0||k<at))at=k}
+  let a=Math.max(0,at-90),b=Math.min(text.length,at+180);
+  while(a>0&&text[a-1]!==' ')a--;while(b<text.length&&text[b]!==' ')b++;
+  let out=esc(text.slice(a,b));
+  words.forEach(w=>{if(w.length<2)return;out=out.replace(new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>')});
+  return (a>0?'… ':'')+out+(b<text.length?' …':'');
+}
+async function runSearch(more){
+  const raw=$('sq').value.trim(),words=fold(raw).replace(/#/g,'').split(/\s+/).filter(Boolean);
+  if(!more)SHOWN=30;
+  if(!words.length){$('sr').innerHTML='';$('sq-meta').hidden=false;return}
+  if(raw!==SLAST){SLAST=raw;track('search',raw.slice(0,60))}
+  $('sq-meta').hidden=false;$('sq-meta').textContent='Searching…';
+  const has=t=>{const f=fold(t);return words.every(w=>f.includes(w))};
+  const [txt,cols]=await Promise.all([loadSearch(),loadColumns()]);
+  if(fold($('sq').value.trim())!==fold(raw))return;
+  const byNum=new Map(issues.map(i=>[i.num,i]));
+  // issues by name, number or date
+  const named=issues.filter(i=>has(`${i.num} ${i.title||''} ${i.date?fmt(i.date):''} ${i.hebrew||''}`));
+  // columns and writers
+  const cm=new Map(),wm=new Map();
+  cols.forEach(e=>{if(has(e.col)){const c=cm.get(e.slug)||{name:e.col,n:0};c.n++;cm.set(e.slug,c)}
+    if(e.by&&has(e.by)){const k=slugify(e.by),c=wm.get(k)||{name:e.by,n:0};c.n++;wm.set(k,c)}});
+  // parsha questions
+  const pq=issues.filter(i=>typeof i.fun==='object'&&i.fun&&i.fun.parsha&&i.fun.parsha.question&&has(i.fun.parsha.question));
+  // inside the papers: one result per issue, on its first matching page
+  const hits=[];
+  txt.forEach(o=>{if(!byNum.has(o.n))return;let first=-1,cnt=0;
+    o.f.forEach((f,k)=>{if(words.every(w=>f.includes(w))){cnt++;if(first<0)first=k}});
+    if(first<0){const all=o.f.join(' ');if(!words.every(w=>all.includes(w)))return;first=o.f.findIndex(f=>f.includes(words[0]));cnt=1}
+    hits.push({i:byNum.get(o.n),page:first+1,cnt,html:snip(o.p[first],words)})});
+  hits.sort((a,b)=>b.i.num-a.i.num);
+  const total=named.length+cm.size+wm.size+pq.length+hits.length;
+  $('sq-meta').textContent=total?`${hits.length} issue${hits.length===1?'':'s'} mention “${raw}”`:'';
+  if(!total){$('sr').innerHTML=`<p class="sr-none">Nothing for “${esc(raw)}”.</p><p class="meta">Try one word, or check the spelling.</p>`;return}
+  const sec=(t,n,body)=>`<div class="sr-sec"><h3>${t}<em>${n}</em></h3>${body}</div>`;
+  let h='';
+  const chips=[...[...cm].sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([k,c])=>`<a href="#c-${k}">${esc(c.name)}<em>${c.n}</em></a>`),
+    ...[...wm].sort((a,b)=>b[1].n-a[1].n).slice(0,8).map(([k,c])=>`<a href="#w-${k}">${esc(c.name)}<em>${c.n}</em></a>`)];
+  if(chips.length)h+=sec('Columns and writers',chips.length,`<div class="sr-chips">${chips.join('')}</div>`);
+  if(named.length)h+=sec('Issues',named.length,`<div class="sr-chips">${named.slice(0,12).map(i=>`<a href="#${i.num}">#${i.num}${i.title?' '+esc(i.title):''}</a>`).join('')}</div>`);
+  if(pq.length)h+=sec('Parsha Questions',pq.length,pq.map(i=>`<a class="sr-q" href="#fun"><small>#${i.num} ${esc(i.title||'')}</small><br><b>${esc(String(i.fun.parsha.question).replace(/^\s*Q[.:]\s*/,''))}</b></a>`).join(''));
+  if(hits.length)h+=sec('Inside the paper',hits.length,hits.slice(0,SHOWN).map((x,k)=>`<a class="sr-hit" href="#${x.i.num}" data-num="${x.i.num}" data-page="${x.page}" style="animation-delay:${Math.min(k,12)*.03}s"><img src="${F(x.i,'cover.jpg')}" alt="" loading="lazy"><span><small>Issue #${x.i.num} · ${x.i.date?fmt(x.i.date):''} · page ${x.page}</small><b>${esc(x.i.title||'Issue #'+x.i.num)}</b><p>${x.html}</p>${x.cnt>1?`<span class="more">Found on ${x.cnt} pages</span>`:''}</span></a>`).join('')
+    +(hits.length>SHOWN?`<button type="button" class="sr-moreb" id="sr-more">Show more (${hits.length-SHOWN} left)</button>`:''));
+  $('sr').innerHTML=h;
+  const m=$('sr-more');if(m)m.onclick=()=>{SHOWN+=30;runSearch(true)};
+}
+$('sr').addEventListener('click',e=>{const a=e.target.closest('.sr-hit');if(a)JUMP={num:+a.dataset.num,page:+a.dataset.page}});
+{let t;$('sq').oninput=()=>{clearTimeout(t);t=setTimeout(()=>runSearch(),250)}}
+$('sq-form').onsubmit=e=>{e.preventDefault();runSearch()};
+$('q-deep').onclick=()=>{$('sq').value=$('q').value};
 // phones get their own share sheet, computers go to WhatsApp
 async function shareLink(text,url){
   if(navigator.share&&/Mobi|Android|iPhone/i.test(navigator.userAgent)){try{await navigator.share({title:text,text,url});return}catch(err){if(err&&err.name==='AbortError')return}}
