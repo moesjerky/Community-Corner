@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Community Corner</title>
+<title>Community Corner | The Weekly Paper for Pomona &amp; Monsey</title>
+<link rel="canonical" href="https://community-corner.org/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Periodical","name":"The Community Corner","alternateName":"Community Corner","url":"https://community-corner.org/","logo":"https://community-corner.org/img/cc-logo.png","image":"https://community-corner.org/img/og.jpg","description":"The free weekly Shabbos paper for Pomona, Monsey, Wesley Hills and Montebello, NY: stories, Torah columns, Parsha questions, games and local sponsors.","inLanguage":"en","publisher":{"@type":"Organization","name":"The Community Corner","url":"https://community-corner.org/","areaServed":["Pomona, NY","Monsey, NY","Wesley Hills, NY","Montebello, NY"]}}</script>
 <meta name="description" content="The Community Corner: the weekly paper for Pomona, Monsey, Wesley Hills and Montebello. Read every issue online, play the games, and get it by email.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="The Community Corner">
@@ -1521,7 +1523,7 @@ function applySite(v){
   document.querySelectorAll('[data-t]').forEach(el=>{if(el.id==='hero-title'&&!$('hero-kick').hidden)return; // headline already shows this week's issue
     const t=SITE[el.dataset.t];if(typeof t==='string'&&t.trim())el.textContent=t});
   if(SITE.topics&&SITE.topics.length)$('c-topic').innerHTML=SITE.topics.map(t=>`<option>${esc(t)}</option>`).join('');
-  if(SITE.bannerTitle)document.title=SITE.bannerTitle;
+  if(SITE.bannerTitle)document.title=SITE.bannerTitle+' | The Weekly Paper for Pomona & Monsey';
   const c=SITE.colors||{},root=document.documentElement.style;
   ['red','red-dk','plum','blue','schach','gold','paper','card','ink','violet','sun'].forEach(k=>root.removeProperty('--'+k));
   for(const k in c)if(/^#[0-9a-f]{6}$/i.test(c[k]))root.setProperty('--'+k,c[k]);
