@@ -799,6 +799,34 @@ a.shabbos:hover{filter:brightness(1.06)}
 @keyframes srIn{to{opacity:1;transform:none}}
 @media (max-width:760px){.sr-hit{grid-template-columns:54px 1fr;gap:12px}.sr-hit img{width:54px;height:72px}.finder.big .btn{padding-inline:16px}}
 @media (prefers-reduced-motion:reduce){.sr-hit{animation:none;opacity:1;transform:none}}
+
+/* Spin the wheel (Fun Stuff) */
+.sw{margin:56px 0 0}
+.sw-in{display:grid;grid-template-columns:minmax(260px,440px) 1fr;gap:44px;align-items:center;margin-top:14px}
+.sw-wheel{position:relative;aspect-ratio:1}
+.sw-wheel svg{width:100%;height:100%;display:block;filter:drop-shadow(8px 8px 0 var(--ink))}
+.sw-wheel svg g.r{transition:transform 4.6s cubic-bezier(.12,.75,.12,1)}
+.sw-wheel text{font:400 10.5px var(--display);fill:#fff;letter-spacing:.02em}
+.sw-pin{position:absolute;left:50%;top:-14px;width:0;height:0;border:18px solid transparent;border-top:34px solid var(--ink);transform:translateX(-50%);transform-origin:50% 0;z-index:2;filter:drop-shadow(0 3px 0 var(--sun))}
+.sw-pin.tick{animation:swTick .12s ease-out}
+@keyframes swTick{50%{transform:translateX(-50%) rotate(-14deg)}}
+.sw-go{position:absolute;left:50%;top:50%;width:28%;height:28%;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--ink);background:var(--sun);color:var(--ink);font:400 clamp(20px,3vw,30px) var(--display);cursor:pointer;box-shadow:0 5px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.sw-go:hover{transform:translate(-50%,-50%) scale(1.07)}
+.sw-go:active{transform:translate(-50%,calc(-50% + 4px));box-shadow:0 1px 0 var(--ink)}
+.sw-go:disabled{cursor:default;opacity:.9}
+.sw-out{border:4px solid var(--ink);background:var(--card);padding:26px 28px;box-shadow:9px 9px 0 var(--red);min-height:240px}
+.sw-out.pop{animation:swPop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes swPop{0%{transform:scale(.9) rotate(-2deg);opacity:0}100%{transform:none;opacity:1}}
+.sw-kick{display:inline-block;font:400 15px var(--display);color:#fff;padding:4px 12px;margin-bottom:12px;letter-spacing:.04em}
+.sw-big{display:block;font:400 clamp(30px,4vw,48px)/1.05 var(--display);color:var(--plum);margin-bottom:10px}
+.sw-out p{margin:8px 0 0;font-size:17px;line-height:1.5}
+.sw-out .say{font:700 14px var(--body);color:var(--red);letter-spacing:.04em}
+.sw-out img{display:block;max-width:100%;max-height:340px;border:3px solid var(--ink);margin-top:10px}
+.sw-out .btn{margin-top:16px}
+.sw-out .ans{margin-top:14px}
+.sw-out .ans summary{cursor:pointer;font:700 15px var(--body);color:var(--red)}
+@media (max-width:760px){.sw-in{grid-template-columns:1fr;gap:28px}.sw-wheel{max-width:340px;margin:0 auto;width:100%}}
+@media (prefers-reduced-motion:reduce){.sw-wheel svg g.r{transition:none}.sw-out.pop,.sw-pin.tick{animation:none}}
 </style>
 <script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
@@ -890,6 +918,14 @@ a.shabbos:hover{filter:brightness(1.06)}
     <div class="fun">
       <div><div class="boardwrap"><div class="board" id="board" role="grid" aria-label="Word search"></div><div class="win" id="win" hidden role="status"><div class="stampbox"><b>You found them all!</b><span id="win-n"></span><button type="button" id="win-again">Play again</button></div></div></div><div class="msg" id="msg"></div></div>
       <div class="side" id="f-side"><div class="box"><ul class="words" id="words"></ul></div></div>
+    </div>
+    <div class="sw" id="sw" hidden>
+      <h2 class="sec-h">Spin the Wheel</h2>
+      <p class="meta">Spin it and see what you get from the paper.</p>
+      <div class="sw-in">
+        <div class="sw-wheel"><div class="sw-pin" aria-hidden="true"></div><svg id="sw-svg" viewBox="-100 -100 200 200" aria-hidden="true"></svg><button type="button" class="sw-go" id="sw-go">Spin</button></div>
+        <div class="sw-out" id="sw-out" aria-live="polite"><b class="sw-big">Your turn.</b><p>Hit Spin. It could land on a Parsha Question, a cool fact, a big word, a riddle, a column or an old issue.</p></div>
+      </div>
     </div>
     <div class="pq" id="pq" hidden>
       <h2 class="sec-h">Parsha Questions</h2>
@@ -1787,7 +1823,7 @@ function showIssues(list){
   issues=list;ticker(issues[0]);renderHome();renderPast();
   const fi=issues.find(i=>i.fun)||issues[0];
   if(!FUNDATA||FUNDATA.num!==fi.num||(typeof fi.fun==='object'&&JSON.stringify(FUNDATA.f)!==JSON.stringify(fi.fun))){$('f-side').querySelectorAll('.box:not(:first-child)').forEach(b=>b.remove());renderFun(fi)}
-  renderSponsors(issues.find(i=>i.sponsors)||issues[0]);renderPQ();route();
+  renderSponsors(issues.find(i=>i.sponsors)||issues[0]);renderPQ();renderWheel();route();
 }
 let shownFromCache=false;
 try{const c=JSON.parse(localStorage.getItem(ISSUE_CACHE)||'null');if(Array.isArray(c)&&c.length){shownFromCache=true;Promise.resolve().then(()=>{try{showIssues(c)}catch(e){shownFromCache=false}})}}catch(e){}
@@ -1800,6 +1836,50 @@ loadIssues().then(d=>{
 });
 
 // every Parsha Question the paper printed, newest first; the answer comes out in the next week's issue
+/* Spin the wheel: lands on something real from the paper */
+const SW={rot:0,busy:false,slices:[
+  {k:'pq',t:'Parsha Q',c:'var(--red)'},{k:'fact',t:'Cool Fact',c:'var(--plum)'},{k:'word',t:'Big Word',c:'var(--orange)'},{k:'riddle',t:'Riddle',c:'var(--schach)'},
+  {k:'col',t:'Column',c:'var(--ink)'},{k:'old',t:'Old Issue',c:'var(--violet)'},{k:'again',t:'Spin Again',c:'var(--teal)'},{k:'fact',t:'Cool Fact',c:'var(--red-dk)'}]};
+function drawWheel(){
+  const n=SW.slices.length,a=2*Math.PI/n;
+  $('sw-svg').innerHTML='<g class="r" id="sw-r">'+SW.slices.map((x,k)=>{
+    const a0=k*a-Math.PI/2-a/2,a1=a0+a,p=t=>`${(96*Math.cos(t)).toFixed(2)} ${(96*Math.sin(t)).toFixed(2)}`,mid=(k*360/n);
+    return `<path d="M0 0L${p(a0)}A96 96 0 0 1 ${p(a1)}Z" fill="${x.c}" stroke="#fff" stroke-width="1.5"/><text transform="rotate(${mid}) translate(0 -58) rotate(0)" text-anchor="middle" dominant-baseline="middle">${x.t}</text>`;
+  }).join('')+'<circle r="96" fill="none" stroke="var(--ink)" stroke-width="4"/></g>';
+}
+const pickOne=l=>l[Math.floor(Math.random()*l.length)];
+async function swResult(k){
+  const funs=issues.filter(i=>typeof i.fun==='object'&&i.fun);
+  const tag=(t,c)=>`<span class="sw-kick" style="background:${c}">${t}</span>`;
+  const from=i=>`<a class="btn" href="#${i.num}">Open issue #${i.num}</a>`;
+  if(k==='pq'){const l=funs.filter(i=>i.fun.parsha&&i.fun.parsha.question);if(l.length){const i=pickOne(l),nx=issues.find(x=>x.num===i.num+1);
+    const ans=nx&&typeof nx.fun==='object'&&nx.fun&&nx.fun.parsha?String(nx.fun.parsha.lastA||'').replace(/\s*Hey readers![\s\S]*$/i,'').trim():'';
+    return tag('Parsha Question','var(--red)')+`<b class="sw-big">${esc(String(i.fun.parsha.question).replace(/^\s*Q[.:]\s*/,''))}</b><p>From ${esc(i.title||'issue #'+i.num)}.</p>`+(ans?`<details class="ans"><summary>Show the answer</summary><p>${esc(ans)}</p></details>`:'')}}
+  if(k==='fact'){const l=funs.filter(i=>i.fun.fact);if(l.length){const i=pickOne(l);
+    return tag('Cool Fact','var(--plum)')+`<b class="sw-big">Did you know?</b><p>${esc(i.fun.fact)}</p>`+from(i)}}
+  if(k==='word'){const l=funs.filter(i=>i.fun.word&&i.fun.word.word&&i.fun.word.word.length>=6&&i.fun.word.meaning);if(l.length){const i=pickOne(l),w=i.fun.word;
+    return tag('Big Word','var(--orange)')+`<b class="sw-big">${esc(w.word)}</b>${w.say?`<div class="say">${esc(w.say)}</div>`:''}<p>${esc(w.meaning)}</p>${w.example?`<p><i>${esc(String(w.example).replace(/^[“"]|[”"]$/g,''))}</i></p>`:''}`+from(i)}}
+  if(k==='riddle'||k==='col'){const cols=await loadColumns(),l=cols.filter(e=>k==='riddle'?/riddle|joke/i.test(e.col):!/riddle|joke/i.test(e.col));if(l.length){const e=pickOne(l),i=issues.find(x=>x.num===e.num);
+    return tag(k==='riddle'?'Riddle':'Read a Column',k==='riddle'?'var(--schach)':'var(--ink)')+`<b class="sw-big">${esc(e.col)}</b>${e.by?`<p>By ${esc(e.by)}</p>`:''}<img src="${e.src}" alt="${esc(e.col)} from issue ${e.num}" loading="lazy"><a class="btn" href="#c-${e.slug}">More ${esc(e.col)}</a>`}}
+  if(k==='again')return tag('Spin Again','var(--teal)')+'<b class="sw-big">So close!</b><p>The wheel wants another go. Spin it again.</p>';
+  const i=pickOne(issues.slice(4));
+  return tag('Blast from the Past','var(--violet)')+`<b class="sw-big">${esc(i.title||'Issue #'+i.num)}</b><p>Issue #${i.num}${i.date?' · '+fmt(i.date):''}</p><a href="#${i.num}"><img src="${F(i,'cover.jpg')}" alt="Cover of issue ${i.num}" loading="lazy" style="max-height:260px"></a>`+from(i);
+}
+function spin(){
+  if(SW.busy)return;SW.busy=true;$('sw-go').disabled=true;track('spin','fun');
+  const n=SW.slices.length,k=Math.floor(Math.random()*n),deg=360/n,jitter=(Math.random()-.5)*deg*.7;
+  const target=360-k*deg+jitter,cur=((SW.rot%360)+360)%360;
+  SW.rot+=360*6+((target-cur+360)%360);
+  const r=$('sw-r'),reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  r.style.transform=`rotate(${SW.rot}deg)`;
+  // the pin clicks as slices go by
+  let last=0;const t0=performance.now(),pin=document.querySelector('.sw-pin');
+  const tickLoop=()=>{const st=getComputedStyle(r).transform;if(st&&st!=='none'){const m=st.match(/matrix\(([^,]+),([^,]+)/);if(m){const a=Math.atan2(+m[2],+m[1])*180/Math.PI,s=Math.floor((a+360+deg/2)/deg);if(s!==last){last=s;pin.classList.remove('tick');void pin.offsetWidth;pin.classList.add('tick')}}}
+    if(performance.now()-t0<4600&&!reduce)requestAnimationFrame(tickLoop)};requestAnimationFrame(tickLoop);
+  setTimeout(async()=>{const o=$('sw-out');o.innerHTML=await swResult(SW.slices[k].k).catch(()=>'')||'<b class="sw-big">Spin again!</b>';o.classList.remove('pop');void o.offsetWidth;o.classList.add('pop');if(o.getBoundingClientRect().bottom>innerHeight)o.scrollIntoView({behavior:'smooth',block:'nearest'});SW.busy=false;$('sw-go').disabled=false},reduce?50:4700);
+}
+function renderWheel(){if(!issues.length)return;$('sw').hidden=false;if(!$('sw-r'))drawWheel()}
+$('sw-go').onclick=spin;
 function renderPQ(){
   const q=issues.filter(i=>typeof i.fun==='object'&&i.fun&&i.fun.parsha&&i.fun.parsha.question);
   $('pq').hidden=!q.length;if(!q.length)return;
