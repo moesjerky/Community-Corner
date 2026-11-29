@@ -16,7 +16,9 @@ jobs:
         with:
           node-version: 20
       - run: node tools/share-pages.mjs
-      - run: sudo apt-get install -y -qq poppler-utils >/dev/null && node tools/search-index.mjs
+      - name: Add new issues to search
+        continue-on-error: true      # a problem here must never stop the share pages from saving
+        run: sudo apt-get install -y -qq poppler-utils >/dev/null && node tools/search-index.mjs
       - name: Save any changes
         run: |
           git add i sitemap.xml search.json
