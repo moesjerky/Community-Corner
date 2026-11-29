@@ -701,6 +701,27 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
 @keyframes fxdrop{from{opacity:0;transform:translate(var(--sx,0),-160px) rotate(var(--sr,8deg)) scale(1.12)}55%{opacity:1}to{opacity:1;transform:rotate(var(--er,0deg))}}
 .fx [data-fx=paper].fx-in:hover,.fx [data-fx=paper].fx-in:focus-visible{transform:none}
 @media (prefers-reduced-motion:reduce){.fx [data-fx],.fx [data-fx] b{animation:none!important;opacity:1!important;transform:none!important}}
+
+/* Parsha Questions: flip cards */
+.pq{margin-top:56px}
+.pq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px;margin-top:18px}
+.pq-card{perspective:1100px;cursor:pointer;min-height:230px}
+.pq-card:focus-visible{outline:3px solid var(--red);outline-offset:6px}
+.pq-in{position:relative;display:block;width:100%;height:100%;min-height:230px;transition:transform .55s cubic-bezier(.2,.8,.2,1.2);transform-style:preserve-3d}
+.pq-card.flip .pq-in{transform:rotateY(180deg)}
+.pq-card:hover .pq-in{transform:rotate(-1.5deg) translateY(-4px)}
+.pq-card.flip:hover .pq-in{transform:rotateY(180deg) rotate(1.5deg) translateY(-4px)}
+.pq-f,.pq-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:3px solid var(--ink);box-shadow:7px 7px 0 var(--ink);padding:18px 18px 16px;display:flex;flex-direction:column}
+.pq-f{background:var(--card)}
+.pq-b{background:var(--plum);color:#fff;transform:rotateY(180deg)}
+.pq-f small,.pq-b small{font:800 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--red)}
+.pq-b small{color:var(--sun)}
+.pq-f b{font:400 24px/1.12 var(--display);margin:8px 0 auto}
+.pq-b b{font:400 22px/1.15 var(--display);margin:8px 0 auto}
+.pq-f span,.pq-b span{font:700 13px var(--body);margin-top:14px;opacity:.75}
+.pq-card.now .pq-f{background:var(--sun)}
+.pq-card.now .pq-f small::after{content:" · This week";color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.pq-in{transition:none}}
 </style>
 <script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
@@ -791,6 +812,11 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
     <div class="fun">
       <div><div class="boardwrap"><div class="board" id="board" role="grid" aria-label="Word search"></div><div class="win" id="win" hidden role="status"><div class="stampbox"><b>You found them all!</b><span id="win-n"></span><button type="button" id="win-again">Play again</button></div></div></div><div class="msg" id="msg"></div></div>
       <div class="side" id="f-side"><div class="box"><ul class="words" id="words"></ul></div></div>
+    </div>
+    <div class="pq" id="pq" hidden>
+      <h2 class="sec-h">Parsha Questions</h2>
+      <p class="meta">Think you know it? Tap a card to flip it.</p>
+      <div class="pq-grid" id="pq-grid"></div>
     </div>
   </section>
 
@@ -1542,7 +1568,7 @@ function showIssues(list){
   issues=list;ticker(issues[0]);renderHome();renderPast();
   const fi=issues.find(i=>i.fun)||issues[0];
   if(!FUNDATA||FUNDATA.num!==fi.num||(typeof fi.fun==='object'&&JSON.stringify(FUNDATA.f)!==JSON.stringify(fi.fun))){$('f-side').querySelectorAll('.box:not(:first-child)').forEach(b=>b.remove());renderFun(fi)}
-  renderSponsors(issues.find(i=>i.sponsors)||issues[0]);route();
+  renderSponsors(issues.find(i=>i.sponsors)||issues[0]);renderPQ();route();
 }
 let shownFromCache=false;
 try{const c=JSON.parse(localStorage.getItem(ISSUE_CACHE)||'null');if(Array.isArray(c)&&c.length){shownFromCache=true;Promise.resolve().then(()=>{try{showIssues(c)}catch(e){shownFromCache=false}})}}catch(e){}
@@ -1554,6 +1580,20 @@ loadIssues().then(d=>{
   if(!shownFromCache||sig(d)!==sig(issues))showIssues(d);else issues=d;
 });
 
+// every Parsha Question the paper printed, newest first; the answer comes out in the next week's issue
+function renderPQ(){
+  const q=issues.filter(i=>typeof i.fun==='object'&&i.fun&&i.fun.parsha&&i.fun.parsha.question);
+  $('pq').hidden=!q.length;if(!q.length)return;
+  const clean=t=>String(t||'').replace(/\s*Hey readers![\s\S]*$/i,'').trim();
+  $('pq-grid').innerHTML=q.map((i,k)=>{
+    const nx=issues.find(x=>x.num===i.num+1),ans=nx&&typeof nx.fun==='object'&&nx.fun&&nx.fun.parsha?clean(nx.fun.parsha.lastA):'';
+    return `<div class="pq-card${k===0?' now':''}" role="button" tabindex="0" aria-label="Flip to see the answer"><div class="pq-in">
+      <div class="pq-f"><small>${esc(i.title||'Issue #'+i.num)}</small><b>${esc(i.fun.parsha.question.replace(/^Q\.?\s*/,''))}</b><span>Tap for the answer</span></div>
+      <div class="pq-b"><small>Answer</small><b>${ans?esc(ans):nx?'The answer is in issue #'+nx.num+'.':'Coming in next week\'s paper. Pick up a copy!'}</b><span>${ans?'From issue #'+nx.num:nx?'Open it from Past Issues':'Answer next week'}</span></div>
+    </div></div>`}).join('');
+  $('pq-grid').querySelectorAll('.pq-card').forEach(c=>{c.onclick=()=>{c.classList.toggle('flip');if(c.classList.contains('flip'))track('pq',c.querySelector('small').textContent)};
+    c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}}});
+}
 let ADS=[],LB=[],adAt=0,lastFocus=null;
 function showAd(){const a=LB[adAt];$('lb-img').src=a.src;$('lb-img').alt=a.name;$('lb-name').textContent=a.name;$('lb-info').textContent=a.info||'';$('lb-count').textContent=`${adAt+1} of ${LB.length}`;$('lb-go').hidden=!a.num;if(a.num)$('lb-go').href='#'+a.num}
 function openAd(k,list){LB=list||ADS;adAt=k;lastFocus=document.activeElement;showAd();$('lb').hidden=false;document.body.style.overflow='hidden';$('lb-next').focus()}
