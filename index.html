@@ -971,8 +971,10 @@ const F=(i,f)=>i.base+f;
 const VID=(()=>{try{let v=localStorage.getItem('cc_vid');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cc_vid',v)}return v}catch{return ''}})();
 const REF=(()=>{const q=new URLSearchParams(location.search).get('ref');if(q)return q.slice(0,40);try{const h=new URL(document.referrer).hostname;return h&&h!==location.hostname?h.replace(/^www\./,'').slice(0,100):''}catch{return ''}})();
 let lastTrack='';
+// staff browsers (any that opened /admin), test robots and local previews don't count as visitors
+const NOTRACK=(()=>{try{if(localStorage.getItem('cc_staff'))return true}catch{}return navigator.webdriver||/^(localhost|127\.)/.test(location.hostname)})();
 function track(event,path){
-  if(!DB)return;const key=event+path;if(event==='view'&&key===lastTrack)return;lastTrack=key;
+  if(!DB||NOTRACK)return;const key=event+path;if(event==='view'&&key===lastTrack)return;lastTrack=key;
   // goes through a plain-named helper so ad blockers and filters don't drop it; falls back to the table if the helper isn't there yet
   const H={apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'};
   const row={event,path:String(path).slice(0,100),ref:REF,vid:VID,mobile:/Mobi|Android|iPhone/i.test(navigator.userAgent)};

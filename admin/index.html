@@ -385,7 +385,7 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
   <!-- ANALYTICS -->
   <section id="v-stats" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
-      <div><h2 style="font-size:30px">Analytics</h2><p class="hint" style="margin:0">Private visit counts. No cookies, names or IP addresses are saved.</p></div>
+      <div><h2 style="font-size:30px">Analytics</h2><p class="hint" style="margin:0">Private visit counts. No cookies, names or IP addresses are saved. Visits from your own computers (any browser that has opened this admin) are not counted.</p></div>
       <select id="st-range" style="width:auto"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
     </div>
     <p class="msg" id="st-msg" role="status"></p>
@@ -458,6 +458,8 @@ const $=id=>document.getElementById(id);
 {const raf=window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame=cb=>{if(!document.hidden)return raf(cb);const c=new MessageChannel();c.port1.onmessage=()=>cb(performance.now());c.port2.postMessage(0);return 0}}
 const CFG=window.CC_CONFIG||{};
+// this browser belongs to staff: the website stops counting its visits
+try{localStorage.setItem('cc_staff','1')}catch(e){}
 const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons'];
 function show(v){views.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='edit'&&b.dataset.go==='list')));scrollTo(0,0)}
 function say(id,text,kind){const m=$(id);m.textContent=text||'';m.className='msg'+(kind?' '+kind:'')}
