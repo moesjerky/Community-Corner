@@ -195,11 +195,19 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
 .fs-row .ok{color:inherit}
 .fs-row .dim{color:var(--muted)}
 @media (max-width:900px){.fs-row{grid-template-columns:1fr 1fr}.fs-row.h{display:none}}
+
+/* quick add + ready check */
+.qdrop{margin-top:16px;padding:30px 22px}
+.qdrop b{font-size:20px}
+body.dragging .qdrop{background:#FDF0F0;border-color:var(--bk-accent,#C3262E);outline:3px solid #F5C6C6}
+.ready{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font:600 13.5px var(--body,inherit)}
+.ready span{white-space:nowrap}
+.ready .y{color:#2E7D32}.ready .n{color:#C3262E}.ready .m{color:#8A8F98}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v30</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v31</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -247,6 +255,8 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
         <div><h2>Issues</h2><p class="hint" style="margin:0">Add the new issue every week. Drafts stay hidden until you publish them.</p></div>
         <div class="row"><button class="btn alt" id="bulk-open">Add many at once</button><button class="btn red" id="new-issue">+ New issue</button></div>
       </div>
+      <div class="drop qdrop" id="qdrop" tabindex="0" role="button"><b id="qdrop-label">Drop this week's PDF here</b><div class="hint" style="margin:6px 0 0">It opens the new issue and reads everything off the paper by itself. Or click to choose the file.</div></div>
+      <input type="file" id="qpdf" accept="application/pdf" hidden>
       <p style="margin:14px 0 0"><button class="btn alt small" type="button" id="fix-covers">Check cover order on all issues</button>
       <span class="hint">Fixes issues where the thumbnail shows an inside page instead of the cover.</span></p>
       <p class="msg" id="fix-msg" role="status"></p>
@@ -338,7 +348,7 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
       <input type="file" id="ad-file" accept="image/*" hidden>
     </div>
 
-    <div class="sticky"><div class="row" style="justify-content:space-between">
+    <div class="sticky"><div class="ready" id="ready" hidden></div><div class="row" style="justify-content:space-between">
       <label style="flex-direction:row;align-items:center;gap:8px;font-size:15px"><input type="checkbox" id="e-pub" style="width:20px;height:20px"> Published (show on the website)</label>
       <div class="row"><button type="button" class="btn alt" id="cancel">Cancel</button><button type="submit" class="btn red" id="save">Save issue</button></div>
     </div><p class="msg" id="save-msg" role="status"></p></div>
@@ -562,7 +572,7 @@ async function loadList(){
   let {data,error}=await sb.from('issues').select('num,title,date,published,pages,fun,sponsors,emailed_at').order('num',{ascending:false});
   if(error&&/emailed_at/.test(error.message))({data,error}=await sb.from('issues').select('num,title,date,published,pages,fun,sponsors').order('num',{ascending:false}));
   if(error){say('list-msg','Could not load issues: '+error.message,'err');return}
-  ISSUES=data;say('list-msg',data.length?'':'No issues yet. Click "+ New issue" to add one.');
+  ISSUES=data;$('qdrop-label').textContent=`Drop this week's PDF here to add issue #${data.length?data[0].num+1:1}`;say('list-msg',data.length?'':'No issues yet. Click "+ New issue" to add one.');
   $('list').innerHTML=data.map(i=>`<tr>
     <td><img src="${pub(i.num+'/cover.jpg')}" alt=""></td>
     <td><b>#${i.num}</b><br><span class="hint">${esc(i.title)}</span></td>
@@ -637,9 +647,39 @@ async function openEditor(num){
   $('e-date').value=EDIT.date||'';$('e-hebrew').value=EDIT.hebrew||'';$('e-title').value=EDIT.title||'';
   $('e-yomtov').value=EDIT.yomtov||'';$('e-tzais').value=EDIT.tzais||'';$('e-pub').checked=!!EDIT.published;
   fillFun(EDIT.fun||blankFun());fillSponsors(EDIT.sponsors||{ads:[]});
+  $('ready').hidden=true;$('save').textContent='Save issue';
   show('edit');
 }
 $('new-issue').onclick=()=>openEditor(null);
+/* ---------- quick add: drop the PDF on the issue list ---------- */
+function quickAdd(f){if(!f)return;if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){say('list-msg','That file is not a PDF.','err');return}openEditor(null).then(()=>readPdf(f))}
+$('qdrop').onclick=()=>$('qpdf').click();
+$('qdrop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('qpdf').click()}};
+$('qpdf').onchange=e=>{quickAdd(e.target.files[0]);e.target.value=''};
+// a PDF dropped anywhere on the Issues page counts
+{let n=0;const onList=()=>!$('v-list').hidden;
+  addEventListener('dragenter',e=>{if(onList()&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){n++;document.body.classList.add('dragging')}});
+  addEventListener('dragleave',()=>{if(--n<=0){n=0;document.body.classList.remove('dragging')}});
+  addEventListener('dragover',e=>{if(onList())e.preventDefault()});
+  addEventListener('drop',e=>{n=0;document.body.classList.remove('dragging');if(!onList())return;e.preventDefault();quickAdd(e.dataTransfer.files[0])});}
+// the ready check above the Save button: what the reader found, at a glance
+function drawReady(){
+  const r=$('ready'),isNew=!$('e-num').disabled;if(!isNew&&!PAGES){r.hidden=true;return}
+  const f=readFun()||{},n=$('e-num').value;
+  const pn=PAGES&&PAGES.metaNum,off=pn&&n&&+pn!==+n;
+  const it=[[off?false:!!n,off?`Box says #${n}, the paper says #${pn}`:n?`Issue #${n}`:'Issue # missing'],[!!$('e-date').value,$('e-date').value?new Date($('e-date').value+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Date missing'],
+    [$('e-title').value?true:null,$('e-title').value||'No title (the site uses the parsha)'],[PAGES?true:false,PAGES?`${PAGES.pages.length} pages`:'PDF missing'],
+    [PAGES&&PAGES.columns&&PAGES.columns.length?true:null,`${PAGES&&PAGES.columns?PAGES.columns.length:0} columns`],[PAGES&&PAGES.ads&&PAGES.ads.length?true:null,`${PAGES&&PAGES.ads?PAGES.ads.length:0} ads`],
+    [f.parsha?true:null,f.parsha?'Parsha Question':'No Parsha Question'],[f.word?true:null,f.word?'Word: '+f.word.word:'No Word of the Week'],[f.wordsearch?(/err/.test($('fun-msg').className)?false:true):null,f.wordsearch?(/err/.test($('fun-msg').className)?'Word search needs a look':'Word search'):'No word search']];
+  r.innerHTML=it.map(([ok,t])=>`<span class="${ok===true?'y':ok===false?'n':'m'}">${ok===true?'✓':ok===false?'✗':'–'} ${esc(t)}</span>`).join('');
+  r.hidden=false;
+  $('save').textContent=isNew?($('e-pub').checked?`Publish issue #${n||'?'}`:`Save #${n||'?'} as a draft`):'Save issue';
+}
+['e-num','e-date','e-title','e-pub','f-pq','f-word','f-grid'].forEach(id=>$(id).addEventListener('input',()=>{if(!$('ready').hidden)drawReady()}));
+$('e-pub').addEventListener('change',()=>{if(!$('ready').hidden)drawReady()});
+// Cmd+S / Ctrl+S saves the issue
+addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'&&!$('v-edit').hidden){e.preventDefault();if(!$('save').disabled)$('v-edit').requestSubmit()}});
+
 $('cancel').onclick=loadList;
 
 function fillFun(f){
@@ -766,7 +806,7 @@ async function readPdf(file){
   const m=file.name.match(/(\d+)(?!.*\d)/);if(m&&!$('e-num').disabled&&!$('e-num').value)$('e-num').value=m[1];
   try{
     const r=await renderPdf(file,(n,t,x)=>say('pdf-msg',x||`Making page pictures… ${n} of ${t}`));
-    PAGES={pages:r.pages,cover:r.cover,columns:r.columns,ads:r.ads};
+    PAGES={pages:r.pages,cover:r.cover,columns:r.columns,ads:r.ads,metaNum:r.meta&&r.meta.num};
     {const m=r.meta||{},fresh=!$('e-num').disabled,put=(id,v)=>{if(v&&(!$(id).value||(fresh&&id==='e-date')))$(id).value=v};
       if(fresh&&m.num&&!$('e-num').value)$('e-num').value=m.num;
       put('e-date',m.date);put('e-title',m.title);put('e-hebrew',m.hebrew);put('e-yomtov',m.yomtov);put('e-tzais',m.tzais)}
@@ -774,7 +814,7 @@ async function readPdf(file){
     [r.cover,...r.pages].forEach((b,k)=>{const t=document.createElement('img');t.src=URL.createObjectURL(b);t.alt=k?`Page ${k}`:'Cover';$('thumbs').append(t)});
     say('pdf-msg',`Ready: ${r.pages.length} pages.${r.swapped?' (The cover was on page 2, so I put it first.)':''}${r.columns&&r.columns.length?` Found ${r.columns.length} columns for the Columns archive: ${r.columns.map(c=>c.name).join(', ')}.`:''} The first picture is the cover. Fill in the info below and click Save.`,'ok');
   }catch(err){PDF_FILE=null;say('pdf-msg',"Couldn't read that PDF. Try exporting it again.",'err')}
-  finally{$('save').disabled=false}
+  finally{$('save').disabled=false;drawReady()}
 }
 
 /* ---------- sponsors tab (settings key "sponsors") ----------
@@ -970,8 +1010,9 @@ $('v-edit').onsubmit=async e=>{
   try{
     let pages=EDIT.pages||0,newCols=null;
     if(PAGES){
-      say('save-msg','Uploading the pages, cover and PDF…');
-      await Promise.all([...PAGES.pages.map((pg,k)=>up(`${num}/p${k+1}.jpg`,pg,'image/jpeg')),up(`${num}/cover.jpg`,PAGES.cover,'image/jpeg'),up(`${num}/issue.pdf`,PDF_FILE,'application/pdf')]);
+      const jobs=[...PAGES.pages.map((pg,k)=>[`${num}/p${k+1}.jpg`,pg,'image/jpeg']),[`${num}/cover.jpg`,PAGES.cover,'image/jpeg'],[`${num}/issue.pdf`,PDF_FILE,'application/pdf']];
+      let done=0;say('save-msg',`Uploading… 0 of ${jobs.length}`);
+      await Promise.all(jobs.map(j=>up(...j).then(()=>say('save-msg',`Uploading… ${++done} of ${jobs.length}`))));
       pages=PAGES.pages.length;
       if(PAGES.columns&&PAGES.columns.length)newCols=await upColumns(num,PAGES.columns,t=>say('save-msg',t));
     }
