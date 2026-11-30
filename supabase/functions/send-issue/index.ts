@@ -13,43 +13,64 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const esc = (s: string) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
-function emailHtml(issue: any, cover: string, pdf: string, unsub: string) {
-  const title = `Issue #${issue.num}${issue.title ? ": " + issue.title : ""}`;
-  const times = issue.yomtov
-    ? `<p style="margin:0 0 18px;font:15px Arial,sans-serif;color:#24192E">Candle lighting <b style="color:#C3262E">${esc(issue.yomtov)}</b>${issue.tzais ? ` &nbsp;·&nbsp; Tzais <b style="color:#C3262E">${esc(issue.tzais)}</b>` : ""}</p>`
-    : "";
-  return `<!doctype html><html><body style="margin:0;background:#F5EEDC">
+type Times = { candles: string; ends: string };
+// Shabbos times for the week of the issue (Monsey 10952, 18 min candles, ends 50 min after sunset), from Hebcal
+async function shabbosTimes(issue: any): Promise<Times> {
+  const fallback = { candles: issue.yomtov || "", ends: issue.tzais || "" };
+  try {
+    const d = new Date((issue.date || new Date().toISOString().slice(0, 10)) + "T12:00:00Z");
+    const r = await fetch(`https://www.hebcal.com/shabbat?cfg=json&zip=10952&M=off&b=18&m=50&gy=${d.getUTCFullYear()}&gm=${d.getUTCMonth() + 1}&gd=${d.getUTCDate()}`);
+    const items: any[] = (await r.json()).items || [];
+    const t = (c: string) => { const x = items.find((i) => i.category === c)?.date; return x ? new Date(x).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) : ""; };
+    return { candles: t("candles") || fallback.candles, ends: t("havdalah") || fallback.ends };
+  } catch { return fallback; }
+}
+const F = "Helvetica,Arial,sans-serif", A = "'Arial Black',Helvetica,Arial,sans-serif";
+const btn = (href: string, label: string, bg: string, fg: string, border = bg) =>
+  `<td style="background:${bg};border:2px solid ${border}"><a href="${href}" style="display:block;padding:14px 22px;font:bold 16px ${F};color:${fg};text-decoration:none">${label}</a></td>`;
+const columns = (issue: any) => (issue.columns || []).map((c: any) => c?.name).filter((n: string) => n && !/parsha question/i.test(n));
+const parsha = (issue: any) => {
+  const p = issue.fun?.parsha || {};
+  return { q: String(p.question || "").replace(/^\s*Q[.:]\s*/, ""), lastQ: p.lastQ || "", lastA: p.lastA || "" };
+};
+const share = `https://wa.me/?text=${encodeURIComponent(`I get the Community Corner every Friday by email, free. Sign up here: ${SITE}/?ref=friend#subscribe`)}`;
+
+// Design D: clean white + huge type, scoreboard Shabbos times, plum Parsha Question, bring-a-friend box
+function emailHtml(issue: any, cover: string, pdf: string, unsub: string, times: Times) {
+  const title = issue.title || `Issue #${issue.num}`, read = `${SITE}/?ref=email#${issue.num}`;
+  const cols = columns(issue), pq = parsha(issue);
+  const time = (label: string, v: string) => `<td width="49%" style="background:#0B0B0C;padding:14px 16px;white-space:nowrap"><span style="font:bold 11px ${F};letter-spacing:2px;color:#9A9AA0;text-transform:uppercase">${label}</span><br><span style="font:900 32px ${A};color:#F6E58D;white-space:nowrap">${esc(v)}</span></td>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#FFFFFF">
 <div style="display:none;max-height:0;overflow:hidden">${esc(intro(issue)[0])}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5EEDC"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFDF7;border:3px solid #24192E">
-<tr><td style="background:#C3262E;padding:16px 20px"><img src="${SITE}/img/cc-logo.png" alt="Community Corner" width="160" style="display:block;height:auto"></td></tr>
-<tr><td style="padding:24px 22px">
-<p style="margin:0 0 6px;font:bold 13px Arial,sans-serif;letter-spacing:1px;color:#3F6B34;text-transform:uppercase">This week's paper is here</p>
-<h1 style="margin:0 0 14px;font:bold 26px Arial,sans-serif;color:#24192E">${esc(title)}</h1>
-${times}
-${intro(issue).map((t) => `<p style="margin:0 0 14px;font:16px/1.5 Arial,sans-serif;color:#24192E">${esc(t)}</p>`).join("")}
-<a href="${SITE}/?ref=email#${issue.num}"><img src="${cover}" alt="Cover of issue ${issue.num}" width="516" style="display:block;width:100%;max-width:516px;height:auto;border:2px solid #24192E"></a>
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr>
-<td style="background:#24192E;padding:12px 20px"><a href="${SITE}/?ref=email#${issue.num}" style="font:bold 16px Arial,sans-serif;color:#F5EEDC;text-decoration:none">Read online</a></td>
-<td width="10"></td>
-<td style="background:#C3262E;padding:12px 20px"><a href="${pdf}" style="font:bold 16px Arial,sans-serif;color:#fff;text-decoration:none">Download PDF</a></td>
-</tr></table>
-</td></tr>
-<tr><td style="padding:14px 22px;border-top:1px solid #E0D2B4;font:12px Arial,sans-serif;color:#6A5D70">
-You're getting this because you subscribed at community-corner.org. <a href="${unsub}" style="color:#6A5D70">Unsubscribe</a>
-</td></tr></table></td></tr></table></body></html>`;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff">
+<tr><td style="background:#C3262E;padding:16px 20px"><img src="${SITE}/img/cc-logo.png" width="150" alt="Community Corner" style="display:block"></td></tr>
+<tr><td style="padding:30px 0 4px"><p style="margin:0;font:bold 13px ${F};letter-spacing:3px;color:#C3262E;text-transform:uppercase">Issue #${issue.num} · Out now</p><h1 style="margin:8px 0 0;font:900 46px/1 ${A};letter-spacing:-1px;color:#0B0B0C">${esc(title)}</h1>${issue.hebrew ? `<p style="margin:10px 0 0;font:18px ${F};color:#77787D">${esc(issue.hebrew)}</p>` : ""}</td></tr>
+<tr><td style="padding:18px 0 0;font:16px/1.5 ${F};color:#0B0B0C">${esc(intro(issue)[0])}</td></tr>
+${times.candles ? `<tr><td style="padding:22px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${time("Candles", times.candles)}<td width="2%"></td>${times.ends ? time("Shabbos ends", times.ends) : "<td></td>"}</tr></table></td></tr>` : `<tr><td style="padding:12px 0"></td></tr>`}
+<tr><td><a href="${read}"><img src="${cover}" width="600" alt="Cover of issue ${issue.num}" style="display:block;width:100%;height:auto;border:3px solid #0B0B0C"></a></td></tr>
+<tr><td style="padding:20px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${btn(read, "Read online", "#C3262E", "#fff")}<td width="10"></td>${btn(pdf, "Download PDF", "#fff", "#0B0B0C", "#0B0B0C")}</tr></table></td></tr>
+${cols.length ? `<tr><td style="padding:38px 0 0"><p style="margin:0 0 6px;border-top:3px solid #0B0B0C;padding-top:12px;font:900 22px ${A};color:#0B0B0C">Inside this week</p>${cols.map((c: string) => `<p style="margin:0;padding:9px 0;border-bottom:1px solid #E6E6E8;font:16px ${F};color:#0B0B0C">${esc(c)}</p>`).join("")}</td></tr>` : ""}
+${pq.q ? `<tr><td style="padding:34px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#4A2770"><tr><td style="padding:22px"><p style="margin:0 0 6px;font:bold 12px ${F};letter-spacing:2px;color:#F6E58D;text-transform:uppercase">Parsha Question</p><p style="margin:0;font:900 22px/1.3 ${A};color:#fff">${esc(pq.q)}</p>${pq.lastA ? `<p style="margin:14px 0 0;font:14px/1.5 ${F};color:#E6DDF0">Last week: ${esc(pq.lastQ)} <b style="color:#fff">${esc(pq.lastA)}</b></p>` : ""}</td></tr></table></td></tr>` : ""}
+<tr><td style="padding:30px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:3px solid #0B0B0C"><tr><td style="padding:20px 22px"><p style="margin:0;font:900 22px ${A};color:#0B0B0C">Bring a friend.</p><p style="margin:6px 0 14px;font:15px ${F};color:#55565B">Forward this email or send the free sign-up link.</p><table role="presentation" cellpadding="0" cellspacing="0"><tr>${btn(share, "Send on WhatsApp", "#25D366", "#fff")}</tr></table></td></tr></table></td></tr>
+<tr><td style="padding:26px 0 10px;font:12px ${F};color:#77787D">You're getting this because you subscribed at community-corner.org. <a href="${unsub}" style="color:#77787D">Unsubscribe</a></td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 // A real sentence about this week's paper (spam filters distrust emails that are only pictures)
 function intro(issue: any): string[] {
-  return [`The new Community Corner${issue.title ? " for " + issue.title : ""} is out${issue.hebrew ? " (" + issue.hebrew + ")" : ""}. Read it online or download the PDF to print for your Shabbos table.`];
+  return [`The new Community Corner${issue.title ? " for " + issue.title : ""} is out. Read it online or download the PDF to print for your Shabbos table.`];
 }
 // The same email as plain text, for inboxes (and spam filters) that want it
-function emailText(issue: any, pdf: string, unsub: string) {
+function emailText(issue: any, pdf: string, unsub: string, times: Times) {
+  const cols = columns(issue), pq = parsha(issue);
   return [`Community Corner - Issue #${issue.num}${issue.title ? ": " + issue.title : ""}`, "",
     ...intro(issue).flatMap((t) => [t, ""]),
-    issue.yomtov ? `Candle lighting ${issue.yomtov}${issue.tzais ? ", Tzais " + issue.tzais : ""}\n` : "",
+    times.candles ? `Candles ${times.candles}${times.ends ? "  ·  Shabbos ends " + times.ends : ""}\n` : "",
     `Read online: ${SITE}/?ref=email#${issue.num}`, `Download PDF: ${pdf}`, "",
+    cols.length ? `Inside this week:\n${cols.map((c: string) => "- " + c).join("\n")}\n` : "",
+    pq.q ? `Parsha Question: ${pq.q}${pq.lastA ? `\nLast week: ${pq.lastQ} ${pq.lastA}` : ""}\n` : "",
+    `Bring a friend: forward this email, or send them ${SITE}/?ref=friend#subscribe`, "",
     `You're getting this because you subscribed at community-corner.org.`, `Unsubscribe: ${unsub}`].join("\n");
 }
 const unsubHeaders = (unsub: string) => ({ "List-Unsubscribe": `<${unsub}>, <mailto:${REPLY_TO}?subject=Unsubscribe>` });
@@ -99,6 +120,7 @@ Deno.serve(async (req) => {
       : (await db.from("subscribers").select("email,token").eq("unsubscribed", false)).data ?? [];
     if (!subs.length) return json({ sent: 0 });
 
+    const times = await shabbosTimes(issue);
     const base = `${url}/storage/v1/object/public/issues/${num}`;
     const subject = `${test ? "[TEST] " : ""}Community Corner #${num}${issue.title ? ": " + issue.title : ""}`;
     let sent = 0;
@@ -111,8 +133,8 @@ Deno.serve(async (req) => {
           headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             from: FROM, to: [s.email], reply_to: REPLY_TO, subject, scheduled_at: sendAt.toISOString(),
-            html: emailHtml(issue, `${base}/cover.jpg`, `${base}/issue.pdf`, unsub),
-            text: emailText(issue, `${base}/issue.pdf`, unsub),
+            html: emailHtml(issue, `${base}/cover.jpg`, `${base}/issue.pdf`, unsub, times),
+            text: emailText(issue, `${base}/issue.pdf`, unsub, times),
             headers: unsubHeaders(unsub),
           }),
         });
@@ -132,8 +154,8 @@ Deno.serve(async (req) => {
         const unsub = `${SITE}/unsubscribe.html?t=${s.token}`;
         return {
           from: FROM, to: [s.email], reply_to: REPLY_TO, subject,
-          html: emailHtml(issue, `${base}/cover.jpg`, `${base}/issue.pdf`, unsub),
-          text: emailText(issue, `${base}/issue.pdf`, unsub),
+          html: emailHtml(issue, `${base}/cover.jpg`, `${base}/issue.pdf`, unsub, times),
+          text: emailText(issue, `${base}/issue.pdf`, unsub, times),
           headers: unsubHeaders(unsub),
         };
       });
