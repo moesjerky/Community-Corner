@@ -135,7 +135,7 @@ h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helveti
 .head button.on,.head button.on:hover{background:var(--bk-accent);color:#fff}
 .head [data-go]::before,.head .lnk::before,#logout::before{width:16px;text-align:center;font-size:13px;opacity:.9}
 .head [data-go="list"]::before{content:"▤"}.head [data-go="inbox"]::before{content:"✉"}.head [data-go="spons"]::before{content:"◈"}
-.head [data-go="stats"]::before{content:"◭"}.head [data-go="subs"]::before{content:"◎"}.head [data-go="settings"]::before{content:"◑"}
+.head [data-go="funs"]::before{content:"★"}.head [data-go="stats"]::before{content:"◭"}.head [data-go="subs"]::before{content:"◎"}.head [data-go="settings"]::before{content:"◑"}
 .head .lnk::before{content:"↗"}#logout::before{content:"⏻"}
 .head .lnk{margin-top:auto;border-top:1px solid rgba(255,255,255,.08);border-radius:0;padding-top:14px}
 #inbox-n{background:var(--bk-accent);color:#fff;border-radius:999px;padding:0 7px;font-size:11px;font-weight:600;margin-left:auto}
@@ -186,15 +186,25 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
   .head .lnk{margin-top:0;border-top:0;border-radius:6px;padding-top:9px}
   main.wrap{margin-left:0;padding:18px 14px 50px}
 }
+
+/* Fun Stuff check */
+.fs-row{display:grid;grid-template-columns:120px 1.4fr 1.2fr .9fr .9fr 64px;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.4}
+.fs-row.h{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding-top:0}
+.fs-row b{font-size:14px}
+.fs-row .bad{color:#C3262E;font-weight:700}
+.fs-row .ok{color:inherit}
+.fs-row .dim{color:var(--muted)}
+@media (max-width:900px){.fs-row{grid-template-columns:1fr 1fr}.fs-row.h{display:none}}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v29</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v30</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
     <button data-go="spons">Sponsors</button>
+    <button data-go="funs">Fun Stuff</button>
     <button data-go="stats">Analytics</button>
     <button data-go="subs">Subscribers</button>
     <button data-go="settings">Settings</button>
@@ -290,7 +300,7 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
     </div>
 
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h3>Fun Stuff <span class="hint" style="font:600 13px var(--body)">· optional, only shows for the newest issue</span></h3><button type="button" class="btn alt small" id="read-fun">Read it from the PDF</button> <button type="button" class="btn alt small" id="copy-fun">Copy from last issue</button></div>
+      <div class="row" style="justify-content:space-between"><h3>Fun Stuff <span class="hint" style="font:600 13px var(--body)">· optional. The word search shows for the newest issue; the Parsha Question, word and fact also feed the flip cards, Spin the Wheel and Search for every issue</span></h3><button type="button" class="btn alt small" id="read-fun">Read it from the PDF</button> <button type="button" class="btn alt small" id="copy-fun">Copy from last issue</button></div>
       <p class="msg" id="fun-msg"></p>
       <p class="hint">Leave a box empty to hide that part.</p>
       <div class="grid2">
@@ -383,6 +393,13 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
   </section>
 
   <!-- ANALYTICS -->
+  <section id="v-funs" hidden>
+    <div style="margin-bottom:14px"><h2 style="font-size:30px">Fun Stuff check</h2><p class="hint" style="margin:0">Every issue's Parsha Question, answer, Word of the Week and cool fact. These show on the website's flip cards and Spin the Wheel. Red means something is missing or looks wrong: click Fix to open that issue.</p></div>
+    <p class="msg" id="fs-msg" role="status"></p>
+    <div class="tiles" id="fs-tiles"></div>
+    <div class="card"><h3>Issues</h3><div id="fs-list"></div></div>
+    <div class="card"><h3>Search</h3><p class="hint" id="fs-search">Checking…</p></div>
+  </section>
   <section id="v-stats" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
       <div><h2 style="font-size:30px">Analytics</h2><p class="hint" style="margin:0">Private visit counts. No cookies, names or IP addresses are saved. Visits from your own computers (any browser that has opened this admin) are not counted.</p></div>
@@ -396,6 +413,7 @@ td img{border:1px solid var(--bk-border);border-radius:4px}
       <div class="card"><h3>Pages people visit</h3><div class="bars" id="st-pages"></div></div>
       <div class="card"><h3>Where visitors come from</h3><div class="bars" id="st-refs"></div></div>
       <div class="card"><h3>Phone or computer</h3><div class="bars" id="st-dev"></div></div>
+      <div class="card"><h3>What people search for</h3><div class="bars" id="st-search"></div></div>
     </div>
   </section>
 
@@ -460,7 +478,7 @@ const $=id=>document.getElementById(id);
 const CFG=window.CC_CONFIG||{};
 // this browser belongs to staff: the website stops counting its visits
 try{localStorage.setItem('cc_staff','1')}catch(e){}
-const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons'];
+const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs'];
 function show(v){views.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='edit'&&b.dataset.go==='list')));scrollTo(0,0)}
 function say(id,text,kind){const m=$(id);m.textContent=text||'';m.className='msg'+(kind?' '+kind:'')}
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -501,8 +519,43 @@ $('v-reset').onsubmit=async e=>{
   say('r-msg','Password saved.','ok');setTimeout(start,800);
 };
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons})[b.dataset.go]());
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns})[b.dataset.go]());
 
+/* ---------- Fun Stuff check ---------- */
+async function loadFuns(){
+  show('funs');say('fs-msg','Loading…');
+  const {data,error}=await sb.from('issues').select('num,title,published,fun').order('num',{ascending:false});
+  if(error){say('fs-msg','Could not load: '+error.message,'err');return}
+  const has=i=>i.fun&&typeof i.fun==='object'&&(i.fun.parsha||i.fun.word||i.fun.fact);
+  const list=data.filter(has),by=new Map(data.map(i=>[i.num,i]));
+  const e=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  // the next issue's answer only counts when its "last week's question" is this question
+  const qW=t=>new Set(String(t||'').toLowerCase().replace(/^\s*q[.:]?\s*/,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2));
+  const same=(a,b)=>{const x=qW(a),y=qW(b);if(!x.size||!y.size)return false;let n=0;y.forEach(w=>x.has(w)&&n++);return n/Math.min(x.size,y.size)>=.6};
+  const short=(t,n=90)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t};
+  let probs=0;
+  const rows=list.map((i,k)=>{
+    const f=i.fun,pq=f.parsha&&f.parsha.question,nx=by.get(i.num+1),nq=nx&&nx.fun&&nx.fun.parsha||{};
+    const ok=pq&&same(pq,nq.lastQ),ans=ok?nq.lastA:'';
+    const w=f.word&&f.word.word,wBad=w&&(w.length<5&&w===w.toLowerCase()||!f.word.meaning);
+    const ansCell=!pq?'<span class="dim">–</span>':ans?(/hey readers/i.test(ans)?`<span class="bad">${e(short(ans))} (has the "Hey readers" note)</span>`:e(short(ans))):k===0?'<span class="dim">Comes in next week\'s paper</span>':nx&&nq.lastQ?`<span class="dim">#${nx.num} printed the answer to a different question, so the website shows "answer wasn't printed".</span>`:nx?`<span class="bad">Missing: type it into #${nx.num} as "Last week's answer"</span>`:'<span class="dim">No next issue</span>';
+    const bad=(pq&&!ans&&k!==0&&nx&&!nq.lastQ)||wBad||(ans&&/hey readers/i.test(ans));if(bad)probs++;
+    return `<div class="fs-row"><span><b>#${i.num}</b><br><span class="dim">${e(i.title||'')}${i.published?'':' · hidden'}</span></span>
+      <span>${pq?e(short(pq,120)):'<span class="dim">–</span>'}</span><span>${ansCell}</span>
+      <span>${w?(wBad?`<span class="bad">${e(w)} (looks wrong)</span>`:`<b>${e(w)}</b>`):'<span class="dim">–</span>'}</span>
+      <span>${f.fact?e(short(f.fact,60)):'<span class="dim">–</span>'}</span>
+      <span><button class="btn small${bad?'':' alt'}" data-fix="${i.num}">${bad?'Fix':'Edit'}</button></span></div>`}).join('');
+  $('fs-list').innerHTML=`<div class="fs-row h"><span>Issue</span><span>Parsha Question</span><span>Answer (from the next issue)</span><span>Word</span><span>Fact</span><span></span></div>`+rows;
+  $('fs-list').querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>openEditor(+b.dataset.fix));
+  const cnt=t=>list.filter(t).length;
+  $('fs-tiles').innerHTML=[[cnt(i=>i.fun.parsha&&i.fun.parsha.question),'Parsha Questions'],[cnt(i=>i.fun.word&&i.fun.word.meaning),'Words of the Week'],[cnt(i=>i.fun.fact),'Cool facts'],[probs,'Need a look']].map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
+  say('fs-msg',probs?`${probs} issue${probs===1?'':'s'} need a look.`:'Everything looks good.',probs?'':'ok');
+  // which issues the website's Search can already look inside (the hourly robot adds new ones)
+  fetch('../search.json',{cache:'no-cache'}).then(r=>r.json()).then(d=>{
+    const inS=new Set(d.map(o=>o.n)),missing=data.filter(i=>i.published&&!inS.has(i.num)).map(i=>'#'+i.num);
+    $('fs-search').innerHTML=`<b>${inS.size}</b> issues are searchable on the website. `+(missing.length?`Not yet: ${missing.join(', ')}. The robot adds new issues within an hour of publishing.`:'Every published issue is in.');
+  }).catch(()=>{$('fs-search').textContent='Could not check the search file from this network.'});
+}
 /* ---------- list ---------- */
 async function loadList(){
   show('list');say('list-msg','Loading…');
@@ -1137,7 +1190,7 @@ $('sub-add').onsubmit=async e=>{
 
 /* ---------- analytics ---------- */
 // the database sends short codes (web filters react to some page names); old full names kept for older data
-const PAGE_NAMES={a:'Home',b:'Past Issues',c:'Fun Stuff',d:'Sponsors',e:'Contact',f:'Subscribe',g:'About',h:'Advertise',i:'Write a column',z:'Other',home:'Home',past:'Past Issues',fun:'Fun Stuff',sponsors:'Sponsors',contact:'Contact',subscribe:'Subscribe',about:'About',submit:'Write a column'};
+const PAGE_NAMES={j:'Shabbos Times',k:'Search',l:'Columns',zmanim:'Shabbos Times',search:'Search',columns:'Columns',a:'Home',b:'Past Issues',c:'Fun Stuff',d:'Sponsors',e:'Contact',f:'Subscribe',g:'About',h:'Advertise',i:'Write a column',z:'Other',home:'Home',past:'Past Issues',fun:'Fun Stuff',sponsors:'Sponsors',contact:'Contact',subscribe:'Subscribe',about:'About',submit:'Write a column'};
 function barsHtml(rows,label){
   if(!rows.length)return '<p class="hint">Nothing yet.</p>';
   const max=Math.max(...rows.map(r=>r[1]));
@@ -1187,6 +1240,10 @@ async function loadStatsInner(){
     [data.filter(x=>x.event==='subscribe').length,'New signups'],
     [subs??'–','Subscribers now'],
     [data.filter(x=>x.event==='share').length,'WhatsApp shares'],
+    [data.filter(x=>x.event==='search').length,'Searches'],
+    [data.filter(x=>x.event==='spin').length,'Wheel spins'],
+    [data.filter(x=>x.event==='pq').length,'Parsha cards flipped'],
+    [uniq(data.filter(x=>x.event==='view'&&(x.path==='j'||x.path==='zmanim'))),'Shabbos Times visitors'],
   ];
   $('st-tiles').innerHTML=tiles.map(([n,l])=>`<div class="tile"><b>${n}</b><span>${l}</span></div>`).join('');
   const per=new Map();for(let i=days-1;i>=0;i--)per.set(dayKey(Date.now()-i*864e5),new Set());
@@ -1200,6 +1257,10 @@ async function loadStatsInner(){
   const REF_NAMES={'':'Typed the address or a bookmark',qr:'QR code in the paper',email:'The weekly email',w:'WhatsApp',g:'Google',s:'Other search',m:'Email app',o:'Another website'};
   $('st-refs').innerHTML=barsHtml(countBy(firsts,x=>x.ref||'').slice(0,8),k=>REF_NAMES[k]||k);
   $('st-dev').innerHTML=barsHtml(countBy(firsts,x=>x.mobile?'Phone':'Computer'));
+  // search words come back scrambled (base64) so web filters leave them alone
+  const word=p=>{if(!p)return null;if(p[0]==='q'){try{return decodeURIComponent(escape(atob(p.slice(1))))}catch(e){return null}}return p==='z'||p==='other'?null:p};
+  const sw=countBy(data,x=>x.event==='search'?word(x.path):null).slice(0,12);
+  $('st-search').innerHTML=sw.length?barsHtml(sw,k=>k.replace(/[&<>]/g,'')):'<p class="hint">Nothing yet. Searches show up here as people use the new Search page.</p>';
 }
 $('st-range').onchange=loadStats;
 

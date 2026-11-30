@@ -41,7 +41,7 @@ function funText(pagesItems){
       const u=funUnder(lines,ph,.2),stop=u.findIndex(l=>/stay tuned/i.test(l.str));
       const q=(stop<0?u.slice(0,3):u.slice(0,stop)).map(l=>l.str).join(' ').trim();
       const rest=u.slice(u.findIndex(l=>/answer to last/i.test(l.str))+1).map(l=>l.str).join(' ');
-      const m=rest.match(/Q\.?\s*(.*?)\s*A\.\s*(.*)$/);
+      const m=rest.match(/Q[.:]?\s*(.*?)\s*A[.:]\s*(.*)$/);
       if(q)fun.parsha={question:q,lastQ:m?m[1].trim():'',lastA:m?m[2].replace(/\s*Hey readers![\s\S]*$/i,'').trim():''};   // the answer, without the "send us your question" note after it
     }
     // word of the week
