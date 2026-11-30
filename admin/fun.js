@@ -49,16 +49,17 @@ function funText(pagesItems){
     if(wh&&!fun.word){
       const u=funUnder(lines,wh,.09),all=u.map(l=>l.str).join(' \n ');
       // the word can sit on the heading line, just to its right ("Petrichor: Pronunciation: PET-ri-kor" or "Ultracrepidarian (UL-tra-...)"), or be the first line under it
-      const side=lines.filter(l=>l!==wh&&Math.abs(l.y-wh.y)<.012&&l.x>wh.x&&l.x<wh.x+.2&&/^[A-Za-z'’-]+\s*[:(]/.test(l.str)&&!/^(definition|meaning|example)\b/i.test(l.str)).sort((a,b)=>a.x-b.x)[0];
+      const side=lines.filter(l=>l!==wh&&Math.abs(l.y-wh.y)<.012&&l.x>wh.x&&l.x<wh.x+.2&&/^[A-Za-z'’-]+\s*(?:[:(]|[-–—]\s*Pronounc)/i.test(l.str)&&!/^(definition|meaning|example)\b/i.test(l.str)).sort((a,b)=>a.x-b.x)[0];
       const top=u.find(l=>!/^(definition|meaning|example)\s*:/i.test(l.str));
       const first=(wh.str.replace(/^word of the week:?\s*/i,'')||(side?side.str:'')||(top?top.str:'')).trim();
-      const word=(first.match(/^[A-Za-z'’-]+/)||[''])[0];
-      const say=(first.match(/\(([^)]*[-·][^)]*)\)/)||first.match(/^[A-Za-z'’-]+\s*:\s*(?:Pronunciation\s*:\s*)?([A-Za-z]+(?:-[A-Za-z]+)+)/i)||[])[1]||'';   // (yoo-BIK-wih-tus) or Word: tuh-NAY-shus
+      const word=(first.match(/^[A-Za-z’']+(?:-[A-Za-z]+)*/)||[''])[0].replace(/-$/,'');
+      const say=(first.match(/\(([^)]*[-·][^)]*)\)/)||first.match(/^[A-Za-z'’-]+\s*(?::|[-–—])\s*(?:Pronounc\w*\s*:\s*)?([A-Za-z]+(?:-[A-Za-z]+)+)/i)||[])[1]||'';   // (yoo-BIK-wih-tus) or Word: tuh-NAY-shus
       const mean=(all.match(/(?:Definition|Meaning)\s*:\s*([\s\S]*?)(?=\s*Example\s*:|$)/i)||[])[1]||'';
       let ex=(all.match(/Example\s*:\s*([\s\S]*)$/i)||[])[1]||'';
       ex=(ex.match(/^\s*([“"][\s\S]*?[”"])/)||[])[1]||ex;   // a quoted example ends at its closing quote, not in the next box
       const tidy=s=>s.replace(/\s*\n\s*/g,' ').replace(/^[“"]|[”"]$/g,'').trim();
-      if(word)fun.word={word,say:say.trim(),meaning:tidy(mean),example:tidy(ex)};
+      // a short everyday word ("very", "when") means it read the wrong line: save nothing so it can be typed in by hand
+      if(word&&!(word.length<5&&word===word.toLowerCase()))fun.word={word,say:say.trim(),meaning:tidy(mean),example:tidy(ex)};
     }
     // cool fact
     const fh=lines.find(l=>/super cool facts|^did you know/i.test(l.str)&&l.h>=.012);
