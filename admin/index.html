@@ -203,11 +203,97 @@ body.dragging .qdrop{background:#FDF0F0;border-color:var(--bk-accent,#C3262E);ou
 .ready{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font:600 13.5px var(--body,inherit)}
 .ready span{white-space:nowrap}
 .ready .y{color:#2E7D32}.ready .n{color:#C3262E}.ready .m{color:#8A8F98}
+
+/* ================= Clean Pro look (v32): white, big black type, no boxes ================= */
+:root{--cp-ink:#0B0B0C;--cp-muted:#77787D;--cp-line:#E6E6E8;--cp-soft:#F5F5F7;--cp-red:#C3262E;
+  --bk-canvas:#fff;--bk-surface:#fff;--bk-border:#E6E6E8;--bk-border-strong:#D2D2D7;--bk-text:#0B0B0C;--bk-muted:#77787D;--bk-accent:#C3262E;--bk-radius:0;
+  --ink:#0B0B0C;--muted:#77787D;--line:#E6E6E8;--card:#fff;--paper:#fff}
+body{background:#fff;color:var(--cp-ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;font-weight:800;letter-spacing:-.03em;color:var(--cp-ink)}
+/* top bar instead of the dark sidebar */
+.head{position:sticky;top:0;bottom:auto;width:auto;height:auto;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--cp-ink);border-bottom:1px solid var(--cp-line);overflow:visible}
+.head .wrap{flex-direction:row;align-items:center;height:64px;padding:0 40px;gap:28px}
+.logo{padding:0;border:0;gap:0}
+.logo .lg-img{display:none}
+.logo strong{display:inline;color:var(--cp-ink);font:800 17px -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.02em}
+.logo small{display:inline;color:var(--cp-red);font:800 17px -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.02em;margin:0 0 0 6px;font-size:0}
+.logo small::before{content:"Admin";font-size:17px}
+.head nav{flex-direction:row;align-items:center;gap:22px;padding:0;flex:1}
+.head a.lnk,.head button{width:auto;padding:6px 0;border-radius:0;background:none!important;color:var(--cp-muted);font:500 14px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;border-bottom:2px solid transparent}
+.head a.lnk:hover,.head button:hover{color:var(--cp-ink)}
+.head button.on,.head button.on:hover{color:var(--cp-ink);border-bottom-color:var(--cp-ink);font-weight:600}
+.head [data-go]::before,.head .lnk::before,#logout::before{display:none}
+.head .lnk{margin:0 0 0 auto;border:0;padding-top:6px;color:var(--cp-ink);font-weight:600}
+#inbox-n{background:var(--cp-red);border-radius:0;margin-left:5px;padding:1px 6px}
+.head button.on #inbox-n{background:var(--cp-red);color:#fff}
+main.wrap{margin:0 auto;max-width:1160px;padding:56px 40px 100px}
+main.wrap>*{max-width:none}
+/* sections: no boxes, a black rule on top */
+.card{background:none;border:0;border-top:2px solid var(--cp-ink);border-radius:0;padding:24px 0 30px;margin-bottom:26px}
+.card h2{font-size:40px;line-height:1.05;margin-bottom:6px}
+.card h3{font-size:22px;letter-spacing:-.02em}
+section>div>h2,#v-funs h2,#v-stats h2,#v-subs h2,#v-inbox h2{font-size:56px!important;line-height:1;letter-spacing:-.04em}
+.hint{color:var(--cp-muted);font-size:14px}
+label{font-size:13px;font-weight:600;color:var(--cp-ink)}
+input,textarea,select{border-radius:0;border:1px solid #D2D2D7;padding:11px 13px;font-size:15px}
+input:focus,textarea:focus,select:focus{border-color:var(--cp-ink);box-shadow:0 0 0 1px var(--cp-ink)}
+.btn{border-radius:0;background:var(--cp-ink);border:1px solid var(--cp-ink);color:#fff;font:600 14.5px -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;padding:11px 20px;transition:background .15s,transform .15s}
+.btn:hover,.btn:focus-visible{background:#2A2A2E;border-color:#2A2A2E}
+.btn:active{transform:scale(.97)}
+.btn.red{background:var(--cp-red);border-color:var(--cp-red)}.btn.red:hover{background:#A81A20;border-color:#A81A20}
+.btn.alt{background:var(--cp-soft);border:1px solid var(--cp-soft);color:var(--cp-ink);padding:11px 20px}
+.btn.alt:hover,.btn.alt:focus-visible{background:#E8E8ED;border-color:#E8E8ED}
+.btn.small,.btn.alt.small{padding:7px 12px;font-size:13px}
+table{border:0;border-radius:0;font-size:14.5px}
+th{background:#fff;border-bottom:1px solid var(--cp-line);color:var(--cp-muted);font-size:12px;padding:10px 12px}
+td{padding:16px 12px;border-bottom:1px solid var(--cp-line)}
+tbody tr td{transition:background .15s}tbody tr:hover td{background:var(--cp-soft)}
+td img{border:0;border-radius:0;width:56px;height:auto}
+td b{font-size:20px;font-weight:800;letter-spacing:-.02em}
+.pill{border-radius:0;background:none!important;padding:0;font-size:13px;letter-spacing:0}
+.pill.live{color:var(--cp-ink)}.pill.live::before{content:"";display:inline-block;width:8px;height:8px;background:#30B85C;margin-right:7px}
+.pill.draft{color:var(--cp-muted)}.pill.draft::before{content:"";display:inline-block;width:8px;height:8px;background:#C7C7CC;margin-right:7px}
+.drop{border:0;border-radius:0;background:var(--cp-soft);transition:background .2s,transform .2s}
+.drop:hover,.drop.over{background:#EDEDF0;border:0}
+.ad,#sp-ads .ad{border:0;border-top:1px solid var(--cp-line);border-radius:0;background:none}
+.ad img{border-radius:0}.ad .tools button{border-radius:0}
+.sticky{background:rgba(255,255,255,.94);border-top:2px solid var(--cp-ink);border-radius:0;margin-inline:0;padding:14px 0}
+.tiles{gap:0 28px}
+.tile{background:none;border:0;border-top:2px solid var(--cp-ink);border-radius:0;padding:14px 0 18px}
+.tile b{font:800 48px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.04em;color:var(--cp-ink)}
+.tile span{text-transform:none;letter-spacing:0;font-size:14px;font-weight:500}
+.chart div{background:var(--cp-ink);border-radius:0}.chart div:hover{background:var(--cp-red)}
+.bars .r i{background:var(--cp-ink);border-radius:0}
+.login{margin:90px auto;border-top:2px solid var(--cp-ink)}
+/* Issues page top */
+.cp-hero h1{font-size:clamp(56px,8vw,104px);line-height:.95;letter-spacing:-.045em;margin:0}
+.cp-hero h1 em{font-style:normal;color:var(--cp-muted)}
+.cp-hero p{font-size:22px;color:var(--cp-muted);margin:16px 0 40px;letter-spacing:-.01em}
+.qdrop{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:42px 44px;margin:0;cursor:pointer;text-align:left}
+.qdrop:hover{transform:scale(1.01)}
+.qdrop b{font:800 34px -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em}
+.qdrop .hint{margin-top:6px}
+.qdrop .btn{pointer-events:none;flex:none}
+body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-offset:-2px}
+.cp-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:50px 0 64px}
+.cp-stats div{border-top:2px solid var(--cp-ink);padding-top:14px}
+.cp-stats div[data-cp]{cursor:pointer}.cp-stats div[data-cp]:hover b{color:var(--cp-red)}
+.cp-stats b{display:block;font:800 64px/1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;transition:color .15s}
+.cp-stats span{color:var(--cp-muted);font-size:14px}
+.ready{font-size:14px}
+@media (max-width:860px){
+  .head .wrap{height:auto;flex-wrap:wrap;padding:12px 16px;gap:10px}
+  .head nav{overflow-x:auto;flex-wrap:nowrap;gap:16px;width:100%}
+  .head .lnk{margin-left:0}
+  main.wrap{padding:30px 16px 60px}
+  .cp-stats{grid-template-columns:1fr 1fr;gap:20px}.cp-stats b{font-size:44px}
+  .qdrop{flex-direction:column;align-items:flex-start;padding:28px 22px}
+}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v31</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v32</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -250,13 +336,15 @@ body.dragging .qdrop{background:#FDF0F0;border-color:var(--bk-accent,#C3262E);ou
 
   <!-- ISSUE LIST -->
   <section id="v-list" hidden>
+    <div class="cp-hero"><h1 id="cp-h">Issue #<span id="cp-next">…</span>.<br><em>Ready when you are.</em></h1><p>Drop the PDF and it does the rest.</p></div>
+    <div class="drop qdrop" id="qdrop" tabindex="0" role="button"><div><b id="qdrop-label">Drop this week's PDF</b><div class="hint">Date, title, columns, ads and Fun Stuff are read off the paper. A PDF dropped anywhere on this page works too.</div></div><span class="btn">Choose file</span></div>
+    <input type="file" id="qpdf" accept="application/pdf" hidden>
+    <div class="cp-stats" id="cp-stats"></div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div><h2>Issues</h2><p class="hint" style="margin:0">Add the new issue every week. Drafts stay hidden until you publish them.</p></div>
         <div class="row"><button class="btn alt" id="bulk-open">Add many at once</button><button class="btn red" id="new-issue">+ New issue</button></div>
       </div>
-      <div class="drop qdrop" id="qdrop" tabindex="0" role="button"><b id="qdrop-label">Drop this week's PDF here</b><div class="hint" style="margin:6px 0 0">It opens the new issue and reads everything off the paper by itself. Or click to choose the file.</div></div>
-      <input type="file" id="qpdf" accept="application/pdf" hidden>
       <p style="margin:14px 0 0"><button class="btn alt small" type="button" id="fix-covers">Check cover order on all issues</button>
       <span class="hint">Fixes issues where the thumbnail shows an inside page instead of the cover.</span></p>
       <p class="msg" id="fix-msg" role="status"></p>
@@ -566,13 +654,26 @@ async function loadFuns(){
     $('fs-search').innerHTML=`<b>${inS.size}</b> issues are searchable on the website. `+(missing.length?`Not yet: ${missing.join(', ')}. The robot adds new issues within an hour of publishing.`:'Every published issue is in.');
   }).catch(()=>{$('fs-search').textContent='Could not check the search file from this network.'});
 }
+/* the numbers strip on the Issues page */
+async function drawCpStats(){
+  const live=ISSUES.filter(i=>i.published).length;
+  const cell=(n,l,go)=>`<div${go?` data-cp="${go}"`:''}><b>${n}</b><span>${l}</span></div>`;
+  const put=(v,s,inb)=>$('cp-stats').innerHTML=cell(live,'Issues online')+cell(v,'Visitors this week','stats')+cell(s,'Subscribers','subs')+cell(inb,'New in the inbox','inbox');
+  const inb=()=>$('inbox-n').textContent||'0';
+  put('…','…',inb());
+  let v='–',sc='–';
+  try{const {data}=await sb.rpc('site_numbers',{since:new Date(Date.now()-7*864e5).toISOString()});if(data)v=new Set(data.map(x=>x.vid)).size.toLocaleString()}catch(e){}
+  try{const {count}=await sb.from('subscribers').select('*',{count:'exact',head:true}).eq('unsubscribed',false);if(count!=null)sc=count.toLocaleString()}catch(e){}
+  put(v,sc,inb());
+  $('cp-stats').querySelectorAll('[data-cp]').forEach(d=>d.onclick=()=>({stats:loadStats,subs:loadSubs,inbox:loadInbox})[d.dataset.cp]());
+}
 /* ---------- list ---------- */
 async function loadList(){
   show('list');say('list-msg','Loading…');
   let {data,error}=await sb.from('issues').select('num,title,date,published,pages,fun,sponsors,emailed_at').order('num',{ascending:false});
   if(error&&/emailed_at/.test(error.message))({data,error}=await sb.from('issues').select('num,title,date,published,pages,fun,sponsors').order('num',{ascending:false}));
   if(error){say('list-msg','Could not load issues: '+error.message,'err');return}
-  ISSUES=data;$('qdrop-label').textContent=`Drop this week's PDF here to add issue #${data.length?data[0].num+1:1}`;say('list-msg',data.length?'':'No issues yet. Click "+ New issue" to add one.');
+  ISSUES=data;$('cp-next').textContent=data.length?data[0].num+1:1;drawCpStats();say('list-msg',data.length?'':'No issues yet. Click "+ New issue" to add one.');
   $('list').innerHTML=data.map(i=>`<tr>
     <td><img src="${pub(i.num+'/cover.jpg')}" alt=""></td>
     <td><b>#${i.num}</b><br><span class="hint">${esc(i.title)}</span></td>
