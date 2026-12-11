@@ -591,6 +591,19 @@ body.home .ticker{background:var(--ink);color:var(--sun);border:0}
 .tile b{display:block;font:400 clamp(34px,4vw,50px)/1 var(--display);padding:18px 22px 6px;color:var(--ink)}
 .tile p{font:700 16px/1.4 var(--body);margin:0;padding:0 22px 22px}
 body.home .recent-h h3{font-size:clamp(40px,5.4vw,64px);color:var(--plum)}
+/* quick sign-up box: end of each issue + under the Shabbos countdown */
+.qsub{margin:34px 0 10px;background:var(--ink);color:#fff;padding:clamp(22px,3.4vw,40px);display:grid;grid-template-columns:1fr minmax(0,460px);gap:16px 34px;align-items:center;border:0}
+.qsub h3{font:400 clamp(30px,4.4vw,56px)/.95 var(--display);color:var(--sun);margin:0;text-transform:none}
+.qsub p{margin:8px 0 0;font-size:16px;opacity:.85}
+.qs-row{display:flex;border:3px solid var(--sun)}
+.qs-row input{flex:1;min-width:0;font:17px var(--body);padding:15px 14px;border:0;border-radius:0;background:#fff;color:#111}
+.qs-row input:focus{outline:3px solid var(--violet);outline-offset:-3px}
+.qs-row .btn{margin:0;border-radius:0;background:var(--sun);color:var(--ink);font-size:18px;padding:0 24px;white-space:nowrap;transition:transform .12s,background .12s}
+.qs-row .btn:hover,.qs-row .btn:focus-visible{background:#fff}
+.qs-row .btn:active{transform:scale(.95)}
+.qs-msg{grid-column:2;min-height:1.3em;margin:0!important;font-weight:700;color:var(--sun);opacity:1!important}
+.qsub.done{grid-template-columns:1fr}.qsub.done .qs-row,.qsub.done .qs-txt p{display:none}.qsub.done .qs-msg{grid-column:1;font-size:18px}
+@media (max-width:760px){.qsub{grid-template-columns:1fr}.qs-msg{grid-column:1}.qs-row .btn{padding:0 16px;font-size:16px}}
 /* subscribe band and sign-off */
 .subpromo{border-radius:0;background:var(--plum);color:#fff;padding:clamp(26px,4vw,48px)}
 .subpromo h3{color:var(--sun);font-size:clamp(34px,5.6vw,72px);line-height:.9;text-shadow:none;text-transform:none}
@@ -909,6 +922,11 @@ a.shabbos:hover{filter:brightness(1.06)}
       <div class="stage" id="pg-stage"><div class="frame" id="pg-frame"><img id="pg-img" alt="" draggable="false"></div></div>
       <p class="pghint" id="pg-hint"></p>
     </div>
+    <form class="qsub" data-src="End of issue" novalidate>
+      <div class="qs-txt"><h3>Get next week's in your inbox.</h3><p>Free. Lands every Friday morning. One click to stop.</p></div>
+      <div class="qs-row"><input type="email" name="email" placeholder="you@gmail.com" aria-label="Your email" autocomplete="email" required><button class="btn" type="submit">Sign me up</button></div>
+      <p class="qs-msg" role="status"></p>
+    </form>
   </section>
 
   <section class="view" id="v-fun" hidden>
@@ -946,6 +964,11 @@ a.shabbos:hover{filter:brightness(1.06)}
     <span class="eyebrow red">Monsey · Pomona</span>
     <h2 class="sec-h">Shabbos Times</h2>
     <div class="zb" id="zb"><p class="meta">Loading the times…</p></div>
+    <form class="qsub" data-src="Shabbos times" novalidate>
+      <div class="qs-txt"><h3>Times + the paper, every Friday.</h3><p>We email the new issue with this week's times right on top. Free.</p></div>
+      <div class="qs-row"><input type="email" name="email" placeholder="you@gmail.com" aria-label="Your email" autocomplete="email" required><button class="btn" type="submit">Sign me up</button></div>
+      <p class="qs-msg" role="status"></p>
+    </form>
     <div class="zcols">
       <div class="zday"><div class="zhead"><h3 id="zd-h">Today</h3><span><button type="button" id="zd-prev" aria-label="Day before">←</button><button type="button" id="zd-next" aria-label="Next day">→</button></span></div><div id="zd"></div></div>
       <div class="zweeks"><div class="zhead"><h3>Coming up</h3></div><div id="zw"></div></div>
@@ -1258,7 +1281,7 @@ function route(){
   const v=i?'issue':colHash?'col':(['home','past','fun','sponsors','contact','subscribe','about','advertise','submit','columns','zmanim','search'].includes(h)?h:'home');
   ['home','past','issue','fun','sponsors','contact','subscribe','about','advertise','submit','columns','col','zmanim','search'].forEach(x=>$('v-'+x).hidden=x!==v);
   if(v==='columns')showColumns();if(v==='zmanim')showZmanim();if(v==='search')showSearch();if(v==='col')showColumn(h);
-  $('subpromo').hidden=v==='subscribe';
+  $('subpromo').hidden=v==='subscribe'||v==='issue'||v==='zmanim';
   // the home page has its own dark top with this week's cover; every other page keeps the red ribbon
   const newTop=v==='home'&&issues.length>0;
   document.body.classList.toggle('home',newTop);$('nh').hidden=!newTop;
@@ -1709,6 +1732,26 @@ $('sp-form').onsubmit=async e=>{
   }catch{m.textContent="That didn't go through. Try again in a minute."}
   finally{btn.disabled=false}
 };
+/* ---------- quick sign-up boxes (end of issue, Shabbos times) ---------- */
+document.querySelectorAll('.qsub').forEach(f=>{
+  const done=t=>{f.classList.add('done');f.querySelector('h3').textContent="You're in!";f.querySelector('.qs-msg').textContent=t};
+  try{if(localStorage.getItem(SP_KEY)==='subscribed'){f.hidden=true;return}}catch(e){}
+  f.onsubmit=async e=>{
+    e.preventDefault();const em=f.email,m=f.querySelector('.qs-msg'),btn=f.querySelector('button'),v=em.value.trim().toLowerCase();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){m.textContent='Type a real email, like name@gmail.com';em.focus();return}
+    btn.disabled=true;m.textContent='Signing you up…';
+    const send=body=>fetch(`${CFG.supabaseUrl}/rest/v1/subscribers`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)});
+    try{
+      let r=await send({email:v,heard:f.dataset.src});
+      if(r.status===400)r=await send({email:v});
+      if(r.status===409){done("You're already on the list. See you Friday.");spMark('subscribed');return}
+      if(!r.ok)throw 0;
+      spMark('subscribed');track('subscribe',f.dataset.src);done('Look for the Community Corner in your inbox Friday morning.');
+      typeof confettiBurst==='function'&&confettiBurst();
+    }catch{m.textContent="That didn't go through. Try again in a minute."}
+    finally{btn.disabled=false}
+  };
+});
 function confettiBurst(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const colors=['#C3262E','#F6E58D','#0E4C8A','#FFFFFF','#2E6FB5'];
