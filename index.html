@@ -1746,7 +1746,7 @@ document.querySelectorAll('.qsub').forEach(f=>{
       if(r.status===400)r=await send({email:v});
       if(r.status===409){done("You're already on the list. See you Friday.");spMark('subscribed');return}
       if(!r.ok)throw 0;
-      spMark('subscribed');track('subscribe',f.dataset.src);done('Look for the Community Corner in your inbox Friday morning.');
+      spMark('subscribed');track('subscribe',f.dataset.src.toLowerCase().replace(/ /g,'-'));done('Look for the Community Corner in your inbox Friday morning.');
       typeof confettiBurst==='function'&&confettiBurst();
     }catch{m.textContent="That didn't go through. Try again in a minute."}
     finally{btn.disabled=false}
