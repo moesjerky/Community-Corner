@@ -21,7 +21,7 @@ jobs:
         run: sudo apt-get install -y -qq poppler-utils >/dev/null && node tools/search-index.mjs
       - name: Save any changes
         run: |
-          git add i sitemap.xml search.json
+          git add i c sitemap.xml search.json
           if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
           git config user.name "share-pages robot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

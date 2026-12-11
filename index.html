@@ -301,6 +301,11 @@ footer .applink{margin-left:16px;margin-bottom:46px}
 .lb figcaption{color:#fff;text-align:center;margin-top:12px}
 .lb figcaption b{display:block;font:400 24px var(--display);color:var(--gold)}
 .lb figcaption small{opacity:.7}
+.lb .lbshare{background:#25D366;color:#0B1F3A;border:0;padding:8px 14px;text-decoration:none;font:700 15px var(--body);cursor:pointer}
+.lb .lbshare:hover{background:#fff}
+.ci-acts{display:flex;gap:12px;align-items:center;white-space:nowrap}
+.ci-share{background:none;border:0;padding:0;font:700 inherit;font-size:inherit;color:var(--plum);text-decoration:underline;cursor:pointer}
+.ci-share:hover{color:var(--red)}
 .lb .lbgo{display:inline-block;margin-left:14px;color:var(--gold);font-weight:700;text-decoration:underline}
 .lb.tall{align-items:flex-start;overflow-y:auto}
 .lb.tall img{height:auto;width:min(760px,100%)}
@@ -1126,7 +1131,7 @@ a.shabbos:hover{filter:brightness(1.06)}
 <div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Sponsor ad">
   <button class="x" id="lb-x" aria-label="Close">✕</button>
   <button class="arr" id="lb-prev" aria-label="Previous sponsor">‹</button>
-  <figure><img id="lb-img" alt=""><figcaption><b id="lb-name"></b><span id="lb-info"></span><br><small id="lb-count"></small><a id="lb-go" class="lbgo" hidden>Open the whole issue</a></figcaption></figure>
+  <figure><img id="lb-img" alt=""><figcaption><b id="lb-name"></b><span id="lb-info"></span><br><small id="lb-count"></small><a id="lb-go" class="lbgo" hidden>Open the whole issue</a><button type="button" id="lb-share" class="lbgo lbshare" hidden>Share on WhatsApp</button></figcaption></figure>
   <button class="arr" id="lb-next" aria-label="Next sponsor">›</button>
 </div>
 <div class="sp" id="sp" hidden role="dialog" aria-modal="true" aria-labelledby="sp-h">
@@ -1342,17 +1347,28 @@ function drawColumnItems(){
   const next=CD.list.slice(CD.shown,CD.shown+12);CD.shown+=next.length;
   $('cd-feed').insertAdjacentHTML('beforeend',next.map(e=>{const i=issues.find(x=>x.num===e.num);
     return `<figure class="colitem"><button type="button" class="pic" data-ci="${CD.list.indexOf(e)}" aria-label="Make it bigger"><img loading="lazy" src="${h(e.src)}" alt="${h(e.col)}, issue ${e.num}" style="aspect-ratio:${e.ar}"></button>
-      <figcaption><span><b>#${e.num}</b>${i&&i.date?' · '+fmt(i.date):''}${CD.byWriter?`<span class="who">${h(e.col)}</span>`:(e.by&&e.by!==CD.mainBy?`<span class="who">By ${h(e.by)}</span>`:'')}</span><a href="#${e.num}">Open issue</a></figcaption></figure>`}).join(''));
+      <figcaption><span><b>#${e.num}</b>${i&&i.date?' · '+fmt(i.date):''}${CD.byWriter?`<span class="who">${h(e.col)}</span>`:(e.by&&e.by!==CD.mainBy?`<span class="who">By ${h(e.by)}</span>`:'')}</span><span class="ci-acts"><button type="button" class="ci-share" data-cs="${CD.list.indexOf(e)}">Share</button><a href="#${e.num}">Open issue</a></span></figcaption></figure>`}).join(''));
   // click a column: it opens big, with arrows to flip through the rest
-  $('cd-feed').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>{
-    const list=CD.list.map(e=>{const i=issues.find(x=>x.num===e.num);return {src:e.src,name:e.col,info:(e.by?'By '+e.by+' · ':'')+'Issue #'+e.num+(i&&i.date?' · '+fmt(i.date):''),num:e.num}});
-    $('lb').classList.add('tall');openAd(+b.dataset.ci,list)});
+  $('cd-feed').querySelectorAll('[data-ci]').forEach(b=>b.onclick=()=>openColAt(+b.dataset.ci));
+  $('cd-feed').querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>shareCol(CD.list[+b.dataset.cs]));
   $('cd-more').hidden=CD.shown>=CD.list.length;
+}
+function openColAt(k){
+  const list=CD.list.map(e=>{const i=issues.find(x=>x.num===e.num);return {src:e.src,name:e.col,by:e.by,slug:e.slug,info:(e.by?'By '+e.by+' · ':'')+'Issue #'+e.num+(i&&i.date?' · '+fmt(i.date):''),num:e.num}});
+  $('lb').classList.add('tall');openAd(k,list);
+}
+// /c/<column>-<issue>/ is a small page with that column's picture for the link preview (made by the share-pages robot); it sends people on to #c-<column>-<issue>
+function shareCol(e){
+  if(!e)return;track('share',('c-'+e.slug).slice(0,24));
+  shareLink(`${e.col}${e.by?' by '+e.by:''} · Community Corner #${e.num}`,`https://community-corner.org/c/${e.slug}-${e.num}/`);
 }
 function showColumn(hash){
   loadColumns().then(ent=>{
-    const byWriter=hash[0]==='w',key=hash.slice(2);
-    const list=ent.filter(e=>(byWriter?slugify(e.by):e.slug)===key);
+    const byWriter=hash[0]==='w';let key=hash.slice(2),want=0;
+    let list=ent.filter(e=>(byWriter?slugify(e.by):e.slug)===key);
+    // a shared link like #c-mega-vort-259 opens that column from that issue, big
+    const m=!list.length&&!byWriter&&key.match(/^(.+)-(\d{1,4})$/);
+    if(m){key=m[1];want=+m[2];list=ent.filter(e=>e.slug===key)}
     if(!list.length){location.hash='columns';return}
     const count=m=>[...m].sort((a,b)=>b[1]-a[1]);
     const bys=new Map(),cols=new Map();list.forEach(e=>{if(e.by)bys.set(e.by,(bys.get(e.by)||0)+1);cols.set(e.col,(cols.get(e.col)||0)+1)});
@@ -1360,6 +1376,7 @@ function showColumn(hash){
     $('cd-title').textContent=byWriter?mainBy:list[0].col;syncBand();
     $('cd-meta').textContent=(byWriter?count(cols).map(x=>x[0]).join(', '):(mainBy?'By '+mainBy:''))+` · ${list.length} ${list.length===1?'issue':'issues'}, newest first`;
     CD={list,shown:0,byWriter,mainBy};$('cd-feed').innerHTML='';drawColumnItems();
+    const k=want?list.findIndex(e=>e.num===want):-1;if(k>=0&&$('lb').hidden)openColAt(k);
   });
 }
 $('cd-more').onclick=drawColumnItems;
@@ -1672,6 +1689,7 @@ document.addEventListener('click',e=>{
   // /i/253/ is a small page with that issue's cover for the link preview (made by the share-pages robot); it sends people on to #253
   shareLink(`Community Corner #${i.num}${i.title?': '+i.title:''}`,`https://community-corner.org/i/${i.num}/`);
 },true);
+$('lb-share').onclick=()=>{const a=LB[adAt];if(a&&a.slug)shareCol({col:a.name,by:a.by,slug:a.slug,num:a.num})};
 $('cd-share').onclick=()=>{
   if(!CD)return;track('share',location.hash.slice(1));
   shareLink(`Every ${$('cd-title').textContent} from the Community Corner`,'https://community-corner.org/'+location.hash);
@@ -1944,7 +1962,7 @@ function renderPQ(){
     c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();c.click()}}});
 }
 let ADS=[],LB=[],adAt=0,lastFocus=null;
-function showAd(){const a=LB[adAt];$('lb-img').src=a.src;$('lb-img').alt=a.name;$('lb-name').textContent=a.name;$('lb-info').textContent=a.info||'';$('lb-count').textContent=`${adAt+1} of ${LB.length}`;$('lb-go').hidden=!a.num;if(a.num)$('lb-go').href='#'+a.num}
+function showAd(){const a=LB[adAt];$('lb-img').src=a.src;$('lb-img').alt=a.name;$('lb-name').textContent=a.name;$('lb-info').textContent=a.info||'';$('lb-count').textContent=`${adAt+1} of ${LB.length}`;$('lb-go').hidden=!a.num;if(a.num)$('lb-go').href='#'+a.num;$('lb-share').hidden=!a.slug}
 function openAd(k,list){LB=list||ADS;adAt=k;lastFocus=document.activeElement;showAd();$('lb').hidden=false;document.body.style.overflow='hidden';$('lb-next').focus()}
 function closeAd(){$('lb').hidden=true;$('lb').classList.remove('tall','zoom');document.body.style.overflow='';lastFocus&&lastFocus.focus()}
 function stepAd(d){$('lb').classList.remove('zoom');adAt=(adAt+d+LB.length)%LB.length;showAd()}
