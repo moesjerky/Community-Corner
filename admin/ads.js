@@ -43,20 +43,33 @@ async function findAds(doc){
     {const yb=Math.max(0,Math.round(by-H*.004)),red=x=>{const o=(yb*W+x)*4;return px[o]>150&&px[o+1]<110&&px[o+2]<110&&px[o]-px[o+1]>70};
       let l=Math.round(m[4])-6,r=Math.round(m[4]+ban.width*vp.scale)+6;
       if(red(l)&&red(r)){while(l>X0&&(red(l-1)||red(l-3)))l--;while(r<X1&&(red(r+1)||red(r+3)))r++;X0=Math.max(X0,l-2);X1=Math.min(X1,r+3)}}
-    const paper=new Uint8Array(W*H);
-    for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const o=(y*W+x)*4,r=px[o],g=px[o+1],b=px[o+2];if(r>232&&g>215&&r-b>=9&&r-b<=75)paper[y*W+x]=1}
+    // learn this week's background from the page edge next to the ads. Normally it's cream paper;
+    // some weeks it's a pattern (like #259's Chanukah menorahs), so we take its main colors and loosen the gap test.
+    const bg=new Uint8Array(32768);let pattern=false;
+    {const mx0=Math.round((spread?half*W/2:0)+W*.003),mx1=Math.round(X0-W*.003),mx2=Math.round(X1+W*.003),mx3=Math.round((spread?(half+1)*W/2:W)-W*.003);
+      const cnt=new Map();let tot=0,cream=0;
+      const take=(a,b)=>{for(let y=Y0;y<Y1;y+=2)for(let x=a;x<b;x+=2){const o=(y*W+x)*4,r=px[o],g=px[o+1],b2=px[o+2],k=(r>>4)<<8|(g>>4)<<4|b2>>4;
+        cnt.set(k,(cnt.get(k)||0)+1);tot++;if(r>232&&g>215&&r-b2>=9&&r-b2<=75)cream++}};
+      if(mx1-mx0>6)take(mx0,mx1);if(mx3-mx2>6)take(mx2,mx3);
+      if(tot>500&&cream<tot*.5){
+        const cols=[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,12).filter(([k,n])=>n>=tot*.025).map(([k])=>[(k>>8)*16+8,(k>>4&15)*16+8,(k&15)*16+8]);
+        for(let i=0;i<32768;i++){const r=(i>>10)*8+4,g=(i>>5&31)*8+4,b=(i&31)*8+4;if(cols.some(([R,G,B])=>(r-R)**2+(g-G)**2+(b-B)**2<22*22))bg[i]=1}
+        pattern=cols.length>0}}
+    const paper=new Uint8Array(W*H),TRIM=pattern?.8:.97,GAP=pattern?.8:.985;
+    for(let y=Y0;y<Y1;y++)for(let x=X0;x<X1;x++){const o=(y*W+x)*4,r=px[o],g=px[o+1],b=px[o+2];
+      if((r>232&&g>215&&r-b>=9&&r-b<=75)||bg[(r>>3)<<10|(g>>3)<<5|b>>3])paper[y*W+x]=1}
     const rowPaper=(y,x0,x1)=>{let k=0;for(let x=x0;x<x1;x+=2)k+=paper[y*W+x];return k/((x1-x0)/2)};
     const colPaper=(x,y0,y1)=>{let k=0;for(let y=y0;y<y1;y+=2)k+=paper[y*W+x];return k/((y1-y0)/2)};
     const leaves=[];
     // slice a box along full strips of paper: first one way, then the other, until nothing splits
     const cut=(x0,y0,x1,y1,depth)=>{
-      while(y0<y1-4&&rowPaper(y0,x0,x1)>.97)y0++;while(y1>y0+4&&rowPaper(y1-1,x0,x1)>.97)y1--;
-      while(x0<x1-4&&colPaper(x0,y0,y1)>.97)x0++;while(x1>x0+4&&colPaper(x1-1,y0,y1)>.97)x1--;
+      while(y0<y1-4&&rowPaper(y0,x0,x1)>TRIM)y0++;while(y1>y0+4&&rowPaper(y1-1,x0,x1)>TRIM)y1--;
+      while(x0<x1-4&&colPaper(x0,y0,y1)>TRIM)x0++;while(x1>x0+4&&colPaper(x1-1,y0,y1)>TRIM)x1--;
       if(x1-x0<W*.04||y1-y0<H*.04)return;
       const parts=(horizontal)=>{
         const out=[];let start=horizontal?y0:x0,run=0;const end=horizontal?y1:x1;
         for(let p=start;p<end;p++){
-          const g=(horizontal?rowPaper(p,x0,x1):colPaper(p,y0,y1))>.985;
+          const g=(horizontal?rowPaper(p,x0,x1):colPaper(p,y0,y1))>GAP;
           if(g)run++;else{if(run>=5&&p-run>start){out.push([start,p-run]);start=p}run=0}
         }
         out.push([start,end]);return out;
