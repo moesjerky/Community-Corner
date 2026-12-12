@@ -1,6 +1,7 @@
 // Sends the team alerts by email (through Resend):
 //   - every new subscriber and every message sent from the website, as they come in
 //   - one summary each morning: visitors, top pages, new subscribers, messages
+//   - a bigger weekly report every Sunday morning (or right away with ?weekly=now, max once per 10 minutes)
 // Called every few minutes by a database timer (pg_cron). Safe to call by anyone: it only sends what hasn't been sent yet,
 // and the summary at most once a day.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -43,6 +44,57 @@ async function send(key: string, subject: string, html: string, replyTo?: string
   await new Promise((ok) => setTimeout(ok, 600)); // Resend allows 2 a second
 }
 
+// every visit row from a time window (the database hands them out 1,000 at a time)
+async function allVisits(db: ReturnType<typeof createClient>, from: string, to: string) {
+  const rows: { event: string; path: string; ref: string; vid: string; mobile: boolean }[] = [];
+  for (let k = 0; k < 100; k++) {
+    const r = (await db.from("visits").select("event,path,ref,vid,mobile").gte("at", from).lt("at", to).order("at").range(k * 1000, k * 1000 + 999)).data ?? [];
+    rows.push(...r);
+    if (r.length < 1000) break;
+  }
+  return rows;
+}
+const PAGE: Record<string, string> = { home: "Home", past: "Past Issues", fun: "Fun Stuff", sponsors: "Sponsors", contact: "Contact", subscribe: "Subscribe", about: "About", advertise: "Advertise", submit: "Send it in", zmanim: "Shabbos Times", search: "Search", columns: "Columns" };
+const nice = (slug: string) => slug.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+async function weekly(db: ReturnType<typeof createClient>, key: string, ny: Date) {
+  const now = Date.now(), wk = 7 * 24 * 3600 * 1000;
+  const since = new Date(now - wk).toISOString(), before = new Date(now - 2 * wk).toISOString(), nowIso = new Date(now).toISOString();
+  const v = await allVisits(db, since, nowIso), last = await allVisits(db, before, since);
+  const people = new Set(v.map((x) => x.vid).filter(Boolean)).size, peopleLast = new Set(last.map((x) => x.vid).filter(Boolean)).size;
+  const count = (rows: typeof v, ev: string, fix = (p: string) => p) => { const m = new Map<string, number>(); rows.filter((x) => x.event === ev && x.path).forEach((x) => { const k = fix(x.path); m.set(k, (m.get(k) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]); };
+  const list = (items: [string, number][], unit: string, n = 5) => items.length
+    ? `<ol style="margin:0;padding-left:22px;font:15px/1.8 Arial,sans-serif">${items.slice(0, n).map(([k, c]) => `<li><b>${k}</b> <span style="color:#667180">· ${c} ${unit}${c === 1 ? "" : "s"}</span></li>`).join("")}</ol>`
+    : `<p style="margin:0;color:#667180;font:15px Arial,sans-serif">Nothing yet</p>`;
+  const label = (t: string) => `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#C3262E;margin:26px 0 8px">${t}</div>`;
+  const reads = count(v, "read").map(([p, c]) => [`Issue #${esc(p)}`, c] as [string, number]);
+  const shares = count(v, "share").map(([p, c]) => [/^c-/.test(p) ? esc(nice(p.slice(2))) + " (column)" : /^\d+$/.test(p) ? `Issue #${p}` : esc(nice(p)), c] as [string, number]);
+  const searches = count(v, "search").map(([p, c]) => [`&ldquo;${esc(p)}&rdquo;`, c] as [string, number]);
+  const pages = count(v, "view", (p) => PAGE[p] || (/^\d+$/.test(p) ? "An issue" : /^[cw]-/.test(p) ? "Columns" : "Other")).filter(([p]) => p !== "Other").map(([p, c]) => [esc(p), c] as [string, number]);
+  const pdfs = v.filter((x) => x.event === "pdf").length;
+  const phones = v.length ? Math.round(100 * v.filter((x) => x.mobile).length / v.length) : 0;
+  const fromWa = new Set(v.filter((x) => x.ref === "w").map((x) => x.vid)).size, fromEmail = new Set(v.filter((x) => x.ref === "email").map((x) => x.vid)).size;
+  const newSubs = (await db.from("subscribers").select("email,name,heard").gte("created_at", since).order("created_at", { ascending: false }).limit(200)).data ?? [];
+  const allSubs = (await db.from("subscribers").select("email", { count: "exact", head: true }).eq("unsubscribed", false)).count ?? 0;
+  const gone = (await db.from("subscribers").select("email", { count: "exact", head: true }).eq("unsubscribed", true)).count ?? 0;
+  const heard = new Map<string, number>(); newSubs.forEach((s) => { const h = s.heard || "Not given"; heard.set(h, (heard.get(h) || 0) + 1); });
+  const diff = peopleLast ? Math.round(100 * (people - peopleLast) / peopleLast) : 0;
+  const trend = peopleLast ? `<span style="color:${diff >= 0 ? "#1E7B3A" : "#C3262E"};font-weight:bold">${diff >= 0 ? "&uarr;" : "&darr;"} ${Math.abs(diff)}%</span> vs the week before (${peopleLast})` : "";
+  const big = (n: number | string, l: string, bg: string, fg: string) => `<td width="25%" style="padding:4px"><div style="background:${bg};padding:18px 6px 13px;text-align:center"><div style="font:bold 38px/1 Arial,sans-serif;color:${fg}">${n}</div><div style="font:bold 10px Arial,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:${fg};margin-top:7px">${l}</div></div></td>`;
+  const start = new Date(ny.getTime() - wk).toLocaleDateString("en-US", { month: "short", day: "numeric" }), end = ny.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const body = head(`Week of ${start} – ${end}`, "Your week on the site") +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${big(people, "Visitors", "#0B1F3A", "#F6E58D")}${big(v.length, "Page views", "#0E4C8A", "#ffffff")}${big(newSubs.length, "New subs", "#C3262E", "#ffffff")}${big(allSubs, "Total subs", "#F6E58D", "#0B1F3A")}</tr></table>` +
+    (trend ? `<p style="margin:10px 4px 0;font:14px Arial,sans-serif;color:#0B1F3A">Visitors ${trend}</p>` : "") +
+    label("Most read issues") + list(reads, "read") +
+    label("New subscribers came from") + list([...heard].sort((a, b) => b[1] - a[1]).map(([h, c]) => [esc(h), c]), "sign-up", 8) +
+    label("Most shared") + list(shares, "share") +
+    label("What people searched") + list(searches, "search", 8) +
+    label("Busiest pages") + list(pages, "view") +
+    `<div style="height:20px"></div>` +
+    facts(`${row("PDF downloads", pdfs || "0")}${row("On phones", `${phones}% of views`)}${row("From WhatsApp", fromWa ? `${fromWa} visitor${fromWa === 1 ? "" : "s"}` : "0")}${row("From the email", fromEmail ? `${fromEmail} visitor${fromEmail === 1 ? "" : "s"}` : "0")}${row("Unsubscribed (all time)", gone || "0")}`);
+  await send(key, `Your week: ${people} visitors, ${newSubs.length} new subscriber${newSubs.length === 1 ? "" : "s"}`, shell("Weekly report", body, { text: "Open Analytics", href: `${SITE}/admin/` }));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" } });
   try {
@@ -50,6 +102,13 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("RESEND_API_KEY");
     if (!key) return json({ error: "RESEND_API_KEY missing" }, 500);
     const out = { subscribers: 0, messages: 0, summary: false };
+    if (new URL(req.url).searchParams.get("weekly") === "now") {
+      const st0 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
+      if (st0.weeklyTest && Date.now() - st0.weeklyTest < 10 * 60 * 1000) return json({ error: "wait 10 minutes between tests" }, 429);
+      await weekly(db, key, new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })));
+      await db.from("settings").upsert({ key: "notify_state", value: { ...st0, weeklyTest: Date.now() } });
+      return json({ weekly: "sent" });
+    }
 
     // 1) new subscribers
     const subs = (await db.from("subscribers").select("*").is("notified_at", null).order("created_at").limit(20)).data ?? [];
@@ -103,6 +162,13 @@ Deno.serve(async (req) => {
         { text: "Open Analytics", href: `${SITE}/admin/` }));
       await db.from("settings").upsert({ key: "notify_state", value: { ...st, summary: today } });
       out.summary = true;
+    }
+    // 4) Sunday weekly report, once a week, at 9 AM New York time or later
+    const st2 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
+    if (ny.getDay() === 0 && ny.getHours() >= 9 && st2.weekly !== today) {
+      await weekly(db, key, ny);
+      await db.from("settings").upsert({ key: "notify_state", value: { ...st2, weekly: today } });
+      (out as Record<string, unknown>).weekly = true;
     }
     return json(out);
   } catch (e) {
