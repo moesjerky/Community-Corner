@@ -81,6 +81,10 @@
 .say .pic.has{background:var(--sun)}.say .pic input{display:none}
 .oldv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:#999;color:#fff;padding:2px 7px;margin-left:6px}
 .newv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:var(--green);color:#fff;padding:2px 7px;margin-left:6px}
+.wlist .dot.skip{background:repeating-linear-gradient(45deg,#999 0 3px,#fff 3px 6px);border-color:#999}
+.finbox{margin-top:10px;display:none}.finbox.open{display:block}
+.finbox textarea{width:100%;min-height:160px;font:15px/1.6 var(--b);padding:10px;border:2px solid var(--ink)}
+.hasfin{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:var(--ink);color:var(--sun);padding:2px 7px;margin-left:6px}
 .sign{text-align:center;padding:50px 16px 60px;font:400 clamp(56px,10vw,150px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
 @media(max-width:900px){.hero,.cols{grid-template-columns:1fr}}
 </style>
@@ -151,24 +155,27 @@ function open(){
 }
 async function refresh(){if(document.hidden)return;try{const j=await call({action:'elogin',pin:PIN});ED=j;draw()}catch(e){}}
 function draw(){
-  const ws=ED.writers,inn=ws.filter(w=>w.sent).length,hrs=Math.max(0,(new Date(ED.due)-new Date())/36e5);
+  const ws=ED.writers,inn=ws.filter(w=>w.sent).length,skp=ws.filter(w=>w.skip&&!w.sent).length,hrs=Math.max(0,(new Date(ED.due)-new Date())/36e5);
   $('sub').textContent=`Issue #${ED.next} is due ${when(ED.due)}.`;$('bl').textContent=`Issue #${ED.next} · ${ws.length} writers`;
-  $('n-in').textContent=inn;$('n-out').textContent=ws.length-inn;
+  $('n-in').textContent=inn;$('n-out').textContent=ws.length-inn-skp;
   $('n-left').textContent=hrs>48?Math.round(hrs/24):Math.floor(hrs);$('n-unit').textContent=hrs>48?'Days left':'Hrs left';
   if(document.activeElement!==$('due'))$('due').value=local(ED.due);if(document.activeElement!==$('wl'))$('wl').value=ED.words||'';
   const unread=r=>{const l=ED.last&&ED.last[r];if(!l)return 0;let s=0;try{s=+localStorage.getItem('cce-seen-'+r)||0}catch(e){}return l.id>s&&l.who==='writer'?1:0};
   $('wlist').innerHTML=`<button type="button" class="grp ${ROOM==='group'?'on':''}" data-room="group"><span class="dot" style="border-style:dashed"></span><span><b>Everyone</b><small>Group chat</small></span>${unread('group')?'<i>new</i>':''}</button>`+
-    ws.map(w=>`<button type="button" class="${ROOM===w.id?'on':''}" data-room="${w.id}"><span class="dot ${w.sent?'ok':''}" title="${w.sent?'Sent in':'Not yet'}"></span><span><b>${esc(w.name)}</b><small>${esc(w.col||'')}${w.due?' · own deadline':''}</small></span>${unread(w.id)?'<i>new</i>':''}</button>`).join('');
+    ws.map(w=>`<button type="button" class="${ROOM===w.id?'on':''}" data-room="${w.id}"><span class="dot ${w.sent?'ok':w.skip?'skip':''}" title="${w.sent?'Sent in':w.skip?'Skipping':'Not yet'}"></span><span><b>${esc(w.name)}</b><small>${w.skip&&!w.sent?'<b style="display:inline;color:var(--red)">Skipping</b> · ':''}${esc(w.col||'')}${w.due?' · own deadline':''}</small></span>${unread(w.id)?'<i>new</i>':''}</button>`).join('');
   $('wlist').querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openChat(b.dataset.room));
   const byId=new Map(ws.map(w=>[w.id,w]));
   const seenV=new Map(),cnt=new Map();ED.posts.forEach(p=>{const k=p.writer_id+'/'+p.issue;cnt.set(k,(cnt.get(k)||0)+1)});
   $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''},k=p.writer_id+'/'+p.issue,old=seenV.has(k);seenV.set(k,1);const tagV=old?'<span class="oldv">Older version</span>':cnt.get(k)>1?'<span class="newv">Newest</span>':'';return `<div class="p ${p.done||old?'done':''}">
-    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}</div>
+    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}${p.final&&!old?'<span class="hasfin">Final sent</span>':''}</div>
     <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
-    ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
-    ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}</div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
+    ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}${old?'':`<button class="btn alt" type="button" data-fin="${p.id}">${p.final?'Edit final':'Final version'}</button>`}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
+    ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}
+    <div class="finbox" id="fb-${p.id}"><p style="margin:0 0 6px;font-size:14px"><b>How it'll run.</b> Paste the edited text. The writer sees it under their article.</p><textarea>${esc(p.final||p.body||'')}</textarea><button class="btn red" type="button" data-fsave="${p.id}">Send to writer</button></div></div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
   $('posts').querySelectorAll('pre').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
   $('posts').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(ED.posts.find(p=>p.id==b.dataset.copy).body);b.textContent='Copied!'});
+  $('posts').querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>$('fb-'+b.dataset.fin).classList.toggle('open'));
+  $('posts').querySelectorAll('[data-fsave]').forEach(b=>b.onclick=async()=>{const t=$('fb-'+b.dataset.fsave).querySelector('textarea').value;b.disabled=true;try{await call({action:'final',pin:PIN,id:+b.dataset.fsave,final:t});b.textContent='Sent!';setTimeout(refresh,800)}catch(e){alert(e.message);b.disabled=false}});
   $('posts').querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await call({action:'done',pin:PIN,id:+b.dataset.done,done:b.dataset.v==='1'});refresh()}catch(e){alert(e.message)}});
 }
 /* deadlines */

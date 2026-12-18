@@ -99,6 +99,13 @@ textarea:focus{outline:4px solid var(--sun)}
 .say .pic{display:grid;place-items:center;width:62px;background:#eee;border-left:2px solid var(--ink);font:700 13px var(--b);cursor:pointer;color:var(--ink)}
 .say .pic.has{background:var(--sun)}.say .pic input{display:none}
 .readonly{padding:16px;text-align:center;border-top:4px solid var(--ink);color:#667;font-weight:700}
+.skipb{margin:12px 0 0 8px;background:none;border:2px solid #888;color:#bbb;font:700 14px var(--b);padding:8px 12px;cursor:pointer}
+.skipb:hover{border-color:#fff;color:#fff}
+.skipping .send{opacity:.45}
+.final{background:#E8F7EC;border-left:5px solid #1E7B3A!important}
+.finalh{font:700 12px var(--b);letter-spacing:2px;text-transform:uppercase;color:#7dff9e;margin-top:10px}
+.clip{position:relative}
+.clip .newst{position:absolute;top:-12px;right:-10px;background:var(--red);color:#fff;font:400 22px var(--d);padding:4px 12px;transform:rotate(6deg);box-shadow:3px 3px 0 var(--ink);z-index:2}
 .sign{text-align:center;padding:60px 16px 70px;font:400 clamp(60px,12vw,180px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
 @media(max-width:820px){.hero,form.send{grid-template-columns:1fr}.top img{height:42px}}
 </style>
@@ -119,7 +126,7 @@ textarea:focus{outline:4px solid var(--sun)}
 <!-- DESK -->
 <main id="desk" hidden>
   <section class="hero"><div><h1 id="hi"></h1><p id="sub"></p></div>
-    <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div><div class="streak" id="stk" hidden></div><button type="button" class="remind" id="rem" hidden>Turn on phone reminders</button></div></section>
+    <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div><div class="streak" id="stk" hidden></div><button type="button" class="remind" id="rem" hidden>Turn on phone reminders</button><button type="button" class="skipb" id="skip">Skip this week</button></div></section>
   <form class="send" id="sf">
     <h2 id="fh"></h2>
     <div><textarea id="body" name="body" placeholder="Type or paste your column here…"></textarea><div class="count" id="cnt">0 words</div></div>
@@ -183,7 +190,8 @@ function openDesk(){
 }
 function drawSent(){
   const mine=ME.posts||[],now=mine.filter(p=>p.issue===ME.next);
-  $('st').textContent=now.length?`Sent! You're all set for #${ME.next}`:'Not sent yet';$('st').classList.toggle('ok',!!now.length);
+  $('st').textContent=now.length?`Sent! You're all set for #${ME.next}`:ME.skip?`Skipping #${ME.next}. No reminders this week.`:'Not sent yet';$('st').classList.toggle('ok',!!now.length||ME.skip);
+  $('skip').hidden=!!now.length;$('skip').textContent=ME.skip?'Undo: I am writing this week':'Skip this week';document.body.classList.toggle('skipping',!!ME.skip&&!now.length);
   $('sent').hidden=!mine.length;
   /* edit until the deadline */
   const cur=now[0],late=new Date()>nextDeadline(),f=$('sf');
@@ -194,8 +202,10 @@ function drawSent(){
   const words=t=>t&&t.trim()?t.trim().split(/\s+/).length:0;
   const latest=new Set();
   $('sentul').innerHTML=mine.map(p=>{const old=latest.has(p.issue);latest.add(p.issue);const info=`${old?'<span class="old">':''}<b>#${p.issue}</b> · ${new Date(p.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · ${[words(p.body)?words(p.body)+' words':'',p.file?esc(p.file):'',p.photo?'photo':''].filter(Boolean).join(' + ')}${old?' · older version</span>':p.seen?'<span class="stamp">Got it</span>':''}`;
-    return `<li>${p.body?`<details><summary>${info}</summary><pre>${esc(p.body)}</pre></details>`:info}</li>`}).join('');
+    const fin=!old&&p.final?`<div class="finalh">How it'll run</div><pre class="final">${esc(p.final)}</pre>`:'';
+    return `<li>${p.body||fin?`<details ${fin&&p.issue===ME.next?'open':''}><summary>${info}${fin?' <span class="stamp">Final ready</span>':''}</summary>${fin}${p.body?(fin?'<div class="finalh" style="color:#aaa">What you sent</div>':'')+`<pre>${esc(p.body)}</pre>`:''}</details>`:info}</li>`}).join('');
 }
+$('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};
 $('body').oninput=()=>{const n=$('body').value.trim()?$('body').value.trim().split(/\s+/).length:0,g=ME&&ME.words;
   $('cnt').textContent=g?`${n} / ${g} words${n>g?' · '+(n-g)+' over':''}`:n+' word'+(n===1?'':'s');$('cnt').classList.toggle('over',!!g&&n>g)};
 document.querySelectorAll('.drop').forEach(l=>{
@@ -235,10 +245,11 @@ async function loadPast(){
   PAST=ent.filter(e=>slugify(e.by)===me).sort((a,b)=>b.num-a.num).map(e=>({...e,date:date.get(e.num)}));
   $('ph').innerHTML=PAST.length?`Your <em>${PAST.length}</em> column${PAST.length===1?'':'s'}`:'Your columns';
   $('wall').innerHTML=PAST.length?'':'<p class="empty">Once your first column runs in the paper, it shows up here.</p>';SHOWN=0;drawPast();
+  if(location.hash==='#new'&&PAST[0]&&PAST[0].num===ME.latest)document.querySelector('.past').scrollIntoView({behavior:'smooth'});
 }
 function drawPast(){
   const next=PAST.slice(SHOWN,SHOWN+24);SHOWN+=next.length;
-  $('wall').insertAdjacentHTML('beforeend',next.map((c,k)=>`<a class="clip" href="../#c-${c.slug}-${c.num}" target="_blank" rel="noopener" style="--r:${[-1.6,1.2,-.6,1.8,-1.1,.7][(SHOWN+k)%6]}deg"><img src="${esc(c.src)}" alt="${esc(c.col)}, issue ${c.num}" loading="lazy"><div><span>#${c.num}${c.date?' · '+fmtDate(c.date):''}</span><button type="button" data-share="${c.slug}-${c.num}" data-t="${esc(c.col)}">Share</button></div></a>`).join(''));
+  $('wall').insertAdjacentHTML('beforeend',next.map((c,k)=>`<a class="clip" href="../#c-${c.slug}-${c.num}" target="_blank" rel="noopener" style="--r:${[-1.6,1.2,-.6,1.8,-1.1,.7][(SHOWN+k)%6]}deg">${c.num===ME.latest?'<span class="newst">New</span>':''}<img src="${esc(c.src)}" alt="${esc(c.col)}, issue ${c.num}" loading="lazy"><div><span>#${c.num}${c.date?' · '+fmtDate(c.date):''}</span><button type="button" data-share="${c.slug}-${c.num}" data-t="${esc(c.col)}">Share</button></div></a>`).join(''));
   $('more').hidden=SHOWN>=PAST.length;
 }
 $('more').onclick=drawPast;

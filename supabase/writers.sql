@@ -30,6 +30,7 @@ create table if not exists writer_posts (
 );
 alter table writer_posts add column if not exists due timestamptz;
 alter table writer_posts add column if not exists seen_at timestamptz;
+alter table writer_posts add column if not exists final text not null default '';   -- how it'll run (editor pastes the edited text)
 create index if not exists writer_posts_issue on writer_posts (issue desc);
 alter table writer_posts enable row level security;
 drop policy if exists "admins manage writer posts" on writer_posts;
@@ -78,6 +79,17 @@ create table if not exists writer_push (
   created_at timestamptz not null default now()
 );
 alter table writer_push enable row level security;   -- only the robot touches this
+
+-- Writers who said "Skip this week" (no reminder, streak not broken)
+create table if not exists writer_skips (
+  writer_id  uuid not null references writers(id) on delete cascade,
+  issue      int  not null,
+  created_at timestamptz not null default now(),
+  primary key (writer_id, issue)
+);
+alter table writer_skips enable row level security;
+drop policy if exists "admins read writer skips" on writer_skips;
+create policy "admins read writer skips" on writer_skips for select using (is_admin());
 
 -- Every hour: the robot reminds any writer whose deadline is less than 24 hours away and who hasn't sent in yet (once per issue)
 create extension if not exists pg_cron;
