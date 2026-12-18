@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Writers Corner | The Community Corner</title>
+<link rel="icon" href="../img/cc-logo.png">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root{--ink:#0B1F3A;--plum:#0E4C8A;--sun:#F6E58D;--red:#C3262E;--d:"Lilita One","Arial Black",sans-serif;--b:"Helvetica Neue",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:#fff;font:16px/1.5 var(--b)}
+[hidden]{display:none!important}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px);border-bottom:4px solid var(--sun)}
+.top img{height:54px;display:block}.top span{font:700 13px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun)}
+.top button{background:none;border:0;color:#fff;font:700 14px var(--b);text-decoration:underline;cursor:pointer}
+/* login */
+.login{min-height:calc(100vh - 96px);display:grid;place-items:center;padding:40px 16px;text-align:center}
+.login h1{font:400 clamp(60px,10vw,140px)/.85 var(--d);color:var(--sun);margin:0}
+.login p{font-size:19px;opacity:.9;margin:18px 0 30px}
+.pins{display:flex;gap:10px;justify-content:center}
+.pins input{width:clamp(46px,9vw,74px);height:clamp(64px,12vw,96px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F;text-shadow:0 0 16px rgba(255,210,63,.4)}
+.pins input:focus{outline:0;border-color:var(--sun)}
+.login .msg{min-height:1.5em;margin-top:18px;font-weight:700;color:#ff9b9b}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
+.login small{display:block;margin-top:30px;opacity:.6;font-size:14px}
+/* desk */
+.hero{padding:clamp(36px,6vw,80px) clamp(16px,4vw,48px) 30px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end}
+.hero h1{font:400 clamp(64px,10vw,150px)/.85 var(--d);margin:0;color:var(--sun)}
+.hero p{font-size:20px;margin:18px 0 0;max-width:32ch;opacity:.9}
+.board{background:#000;border:6px solid #1c2c48;padding:22px 20px 16px}
+.board small{display:block;font:700 12px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun);margin-bottom:10px}
+.clock{display:flex;gap:10px}.clock div{flex:1;text-align:center;background:#0d0d0d;border:2px solid #222;padding:10px 0 6px}
+.clock b{display:block;font:400 clamp(40px,5vw,72px)/1 var(--d);color:#FFD23F;text-shadow:0 0 18px rgba(255,210,63,.35)}
+.clock i{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;color:#888;font-style:normal}
+.status{margin-top:12px;font-weight:700;color:#ff8a8a}.status.ok{color:#7dff9e}
+form.send{margin:10px clamp(16px,4vw,48px) 0;background:#fff;color:var(--ink);padding:clamp(22px,3vw,40px);display:grid;grid-template-columns:1.4fr 1fr;gap:26px}
+form.send h2{grid-column:1/-1;font:400 clamp(34px,4vw,54px)/1 var(--d);margin:0}
+textarea{width:100%;min-height:320px;border:3px solid var(--ink);padding:16px;font:17px/1.6 var(--b);resize:vertical;color:var(--ink)}
+textarea:focus{outline:4px solid var(--sun)}
+.count{font-size:13px;color:#555;margin-top:6px}
+.side{display:flex;flex-direction:column;gap:14px}
+.drop{display:block;border:3px dashed var(--ink);padding:22px;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
+.drop:hover,.drop.over{background:#FFF8CF;transform:translate(-3px,-3px);box-shadow:6px 6px 0 var(--ink)}
+.drop.has{border-style:solid;background:#EFFFF2}
+.drop b{display:block;font:400 24px var(--d)}.drop span{color:#555;font-size:14px;word-break:break-all}.drop input{display:none}
+.go{margin-top:auto;background:var(--red);color:#fff;border:0;font:400 28px var(--d);padding:20px;cursor:pointer;box-shadow:7px 7px 0 var(--ink);transition:transform .1s,box-shadow .1s,background .2s}
+.go:hover{transform:translate(-2px,-2px);box-shadow:9px 9px 0 var(--ink)}.go:active{transform:translate(5px,5px);box-shadow:2px 2px 0 var(--ink)}
+.go:disabled{opacity:.7;cursor:wait}.go.done{background:#1E7B3A}
+.fmsg{grid-column:1/-1;margin:0;min-height:1.4em;font-weight:700;color:var(--red)}
+.sentlist{margin:30px clamp(16px,4vw,48px) 0;border:3px solid #1c2c48;padding:20px 22px}
+.sentlist h3{font:400 26px var(--d);color:var(--sun);margin:0 0 10px}
+.sentlist ul{margin:0;padding:0;list-style:none}.sentlist li{padding:8px 0;border-top:1px solid #1c2c48}
+.past{padding:70px clamp(16px,4vw,48px) 40px}
+.past h2{font:400 clamp(44px,6vw,90px)/.9 var(--d);margin:0 0 6px}.past h2 em{font-style:normal;color:var(--sun)}
+.past>p{margin:0 0 34px;opacity:.8}
+.wall{columns:4 260px;column-gap:22px}
+.clip{break-inside:avoid;margin:0 0 26px;display:block;background:#fff;padding:8px 8px 10px;color:var(--ink);transform:rotate(var(--r));transition:transform .2s,box-shadow .2s;box-shadow:0 6px 0 rgba(0,0,0,.35);text-decoration:none}
+.clip:hover{transform:rotate(0) scale(1.04);box-shadow:12px 12px 0 var(--sun);position:relative;z-index:2}
+.clip img{width:100%;display:block}
+.clip div{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-weight:700;font-size:14px}
+.clip button{background:#25D366;border:0;font:700 13px var(--b);padding:6px 10px;cursor:pointer;color:var(--ink)}
+.more{display:block;margin:10px auto 0;background:none;border:3px solid var(--sun);color:var(--sun);font:400 22px var(--d);padding:12px 26px;cursor:pointer}
+.more:hover{background:var(--sun);color:var(--ink)}
+.empty{opacity:.8;font-size:18px}
+.sign{text-align:center;padding:60px 16px 70px;font:400 clamp(60px,12vw,180px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
+@media(max-width:820px){.hero,form.send{grid-template-columns:1fr}.top img{height:42px}}
+</style>
+</head><body>
+<header class="top"><a href="../"><img src="../img/cc-logo.png" alt="Community Corner home"></a><span>Writers Corner</span><button type="button" id="out" hidden>Log out</button></header>
+
+<!-- LOGIN -->
+<section class="login" id="login">
+  <form id="lf" autocomplete="off">
+    <h1>Writers Corner.</h1>
+    <p>Type your 6-digit PIN.</p>
+    <div class="pins" id="pins"></div>
+    <div class="msg" id="lmsg" role="status"></div>
+    <small>No PIN? Ask the Community Corner team.</small>
+  </form>
+</section>
+
+<!-- DESK -->
+<main id="desk" hidden>
+  <section class="hero"><div><h1 id="hi"></h1><p id="sub"></p></div>
+    <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div></div></section>
+  <form class="send" id="sf">
+    <h2 id="fh"></h2>
+    <div><textarea id="body" name="body" placeholder="Type or paste your column here…"></textarea><div class="count" id="cnt">0 words</div></div>
+    <div class="side">
+      <label class="drop" id="d1"><b>Word or PDF</b><span data-empty="Or drop your file here">Or drop your file here</span><input type="file" name="file" accept=".doc,.docx,.pdf,.txt,.rtf,.pages,.odt"></label>
+      <label class="drop" id="d2"><b>Your photo</b><span data-empty="New headshot? Optional">New headshot? Optional</span><input type="file" name="photo" accept="image/*"></label>
+      <button class="go" type="submit" id="go">Send it in</button>
+    </div>
+    <p class="fmsg" id="fmsg" role="status"></p>
+  </form>
+  <section class="sentlist" id="sent" hidden><h3>What you sent in</h3><ul id="sentul"></ul></section>
+  <section class="past"><h2 id="ph"></h2><p>Every one that ran in the paper. Tap Share to send one around.</p><div class="wall" id="wall"></div><button type="button" class="more" id="more" hidden>Show more</button></section>
+  <div class="sign">Keep writing.</div>
+</main>
+
+<script src="../config.js"></script>
+<script>
+const CFG=window.CC_CONFIG,$=id=>document.getElementById(id);
+const FN=CFG.supabaseUrl+'/functions/v1/writers',H={apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey};
+const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+const slugify=t=>String(t).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let PIN='',ME=null;
+
+/* ---------- PIN boxes ---------- */
+const pins=[...Array(6)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
+pins.forEach((i,k)=>{
+  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>5)break;pins[j++].value=c}if(t)pins[Math.min(j,5)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
+  i.onkeydown=e=>{if(e.key==='Backspace'&&!i.value&&k)pins[k-1].focus()};
+  i.onpaste=e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(t.length===6){e.preventDefault();t.split('').forEach((c,j)=>pins[j].value=c);login(t)}};
+});
+async function call(body,isForm){
+  const r=await fetch(FN,{method:'POST',headers:isForm?H:{...H,'Content-Type':'application/json'},body:isForm?body:JSON.stringify(body)}).catch(()=>{throw new Error("Can't reach the Community Corner right now. Check your internet and try again.")});
+  const j=await r.json().catch(()=>({error:'Something went wrong. Try again.'}));if(!r.ok||j.error)throw new Error(j.error||'Something went wrong.');return j;
+}
+async function login(pin,quiet){
+  $('lmsg').textContent=quiet?'':'Checking…';
+  try{const me=await call({action:'login',pin});PIN=pin;ME=me;try{sessionStorage.setItem('ccw',pin)}catch(e){}openDesk()}
+  catch(e){try{sessionStorage.removeItem('ccw')}catch(_){}if(quiet){$('lmsg').textContent='';return}
+    $('lmsg').textContent=e.message;$('lf').classList.remove('shake');void $('lf').offsetWidth;$('lf').classList.add('shake');pins.forEach(p=>p.value='');pins[0].focus()}
+}
+$('out').onclick=()=>{try{sessionStorage.removeItem('ccw')}catch(e){}location.reload()};
+
+/* ---------- desk ---------- */
+function nextDeadline(){const n=new Date(),d=new Date(n);d.setHours(23,59,0,0);let add=(1-d.getDay()+7)%7;if(add===0&&n>d)add=7;d.setDate(d.getDate()+add);return d}
+let clockT;
+function openDesk(){
+  $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
+  const first=ME.name.split(' ')[0],col=ME.col||'column';
+  $('hi').textContent='Hey '+first+'.';$('sub').textContent=`Your ${col} for issue #${ME.next} is due Monday night.`;
+  $('due').textContent=`#${ME.next} deadline · Monday 11:59 PM`;$('fh').textContent=`This week's ${col}`;
+  clearInterval(clockT);const go=()=>{let s=Math.max(0,(nextDeadline()-new Date())/1000|0);const D=s/86400|0;s%=86400;const h=s/3600|0;s%=3600;
+    $('clock').innerHTML=`<div><b>${D}</b><i>Days</i></div><div><b>${pad(h)}</b><i>Hrs</i></div><div><b>${pad(s/60|0)}</b><i>Min</i></div><div><b>${pad(s%60)}</b><i>Sec</i></div>`};go();clockT=setInterval(go,1000);
+  drawSent();loadPast();
+}
+function drawSent(){
+  const mine=ME.posts||[],now=mine.filter(p=>p.issue===ME.next);
+  $('st').textContent=now.length?`Sent! You're all set for #${ME.next}`:'Not sent yet';$('st').classList.toggle('ok',!!now.length);
+  $('sent').hidden=!mine.length;
+  $('sentul').innerHTML=mine.slice(0,8).map(p=>`<li><b>#${p.issue}</b> · ${new Date(p.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · ${[p.words?p.words+' words':'',p.file?esc(p.file):'',p.photo?'photo':''].filter(Boolean).join(' + ')}</li>`).join('');
+}
+$('body').oninput=()=>{const n=$('body').value.trim()?$('body').value.trim().split(/\s+/).length:0;$('cnt').textContent=n+' word'+(n===1?'':'s')};
+document.querySelectorAll('.drop').forEach(l=>{
+  const inp=l.querySelector('input'),sp=l.querySelector('span');
+  const show=()=>{const f=inp.files[0];sp.textContent=f?f.name:sp.dataset.empty;l.classList.toggle('has',!!f)};
+  inp.onchange=show;
+  l.ondragover=e=>{e.preventDefault();l.classList.add('over')};l.ondragleave=()=>l.classList.remove('over');
+  l.ondrop=e=>{e.preventDefault();l.classList.remove('over');if(e.dataTransfer.files.length){inp.files=e.dataTransfer.files;show()}};
+});
+$('sf').onsubmit=async e=>{
+  e.preventDefault();const f=$('sf'),btn=$('go');
+  if(!$('body').value.trim()&&!f.file.files[0]){$('fmsg').textContent='Type your column or attach a file first.';return}
+  const big=[...f.querySelectorAll('input[type=file]')].find(i=>i.files[0]&&i.files[0].size>15*1024*1024);if(big){$('fmsg').textContent='That file is too big (15 MB max).';return}
+  const fd=new FormData(f);fd.append('action','submit');fd.append('pin',PIN);
+  btn.disabled=true;btn.textContent='Sending…';$('fmsg').textContent='';
+  try{const r=await call(fd,true);ME.posts=r.posts;btn.textContent='Sent! Thanks, '+ME.name.split(' ')[0];btn.classList.add('done');f.reset();$('cnt').textContent='0 words';
+    document.querySelectorAll('.drop').forEach(l=>{l.classList.remove('has');const s=l.querySelector('span');s.textContent=s.dataset.empty});drawSent();
+    setTimeout(()=>{btn.textContent='Send another';btn.classList.remove('done');btn.disabled=false},4000)}
+  catch(err){$('fmsg').textContent=err.message;btn.textContent='Send it in';btn.disabled=false}
+};
+
+/* ---------- every column of theirs that ran in the paper (same data as the site's Columns page) ---------- */
+const BYFIX={'chanalee':'Chanalee, The Challah Fairy','the rabbi details':'The Rabbi','gabriella & mikayla':'Gabriella and Mikayla','gabriella':'Gabriella and Mikayla'};
+const COLFIX={'eg riddles':'EG Riddles','kaylee’s riddles':"Kaylee's Riddles","kaylee's riddles":"Kaylee's Riddles","what's up? all about":"What's Up?",'what’s up? all about':"What's Up?",'poem of the week':'Poem of the Week'};
+const fixBy=n=>BYFIX[String(n||'').toLowerCase()]||n||'',fixCol=n=>COLFIX[String(n).toLowerCase()]||n;
+let PAST=[],SHOWN=0;
+async function loadPast(){
+  const [d,rows,iss]=await Promise.all([
+    fetch('../columns.json').then(r=>r.json()).catch(()=>({entries:[],columns:[],slugs:[]})),
+    fetch(`${CFG.supabaseUrl}/rest/v1/issues?select=num,date,columns&published=eq.true&columns=not.is.null`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+    fetch(`${CFG.supabaseUrl}/rest/v1/issues?select=num,date&published=eq.true`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+  const date=new Map(iss.map(i=>[i.num,i.date])),me=slugify(ME.name),have=new Set();
+  const ent=d.entries.map(e=>({num:e[0],col:d.columns[e[1]],slug:d.slugs[e[1]],by:fixBy(e[2]),src:`../columns/${e[0]}/${d.slugs[e[1]]}.jpg`}));
+  ent.forEach(e=>have.add(e.num+'/'+e.slug));
+  rows.forEach(i=>(i.columns||[]).forEach(c=>{if(!c||!c.name||!c.img)return;const nm=fixCol(c.name),sl=slugify(nm);if(!have.has(i.num+'/'+sl))ent.push({num:i.num,col:nm,slug:sl,by:fixBy(c.by),src:c.img})}));
+  PAST=ent.filter(e=>slugify(e.by)===me).sort((a,b)=>b.num-a.num).map(e=>({...e,date:date.get(e.num)}));
+  $('ph').innerHTML=PAST.length?`Your <em>${PAST.length}</em> column${PAST.length===1?'':'s'}`:'Your columns';
+  $('wall').innerHTML=PAST.length?'':'<p class="empty">Once your first column runs in the paper, it shows up here.</p>';SHOWN=0;drawPast();
+}
+function drawPast(){
+  const next=PAST.slice(SHOWN,SHOWN+24);SHOWN+=next.length;
+  $('wall').insertAdjacentHTML('beforeend',next.map((c,k)=>`<a class="clip" href="../#c-${c.slug}-${c.num}" target="_blank" rel="noopener" style="--r:${[-1.6,1.2,-.6,1.8,-1.1,.7][(SHOWN+k)%6]}deg"><img src="${esc(c.src)}" alt="${esc(c.col)}, issue ${c.num}" loading="lazy"><div><span>#${c.num}${c.date?' · '+fmtDate(c.date):''}</span><button type="button" data-share="${c.slug}-${c.num}" data-t="${esc(c.col)}">Share</button></div></a>`).join(''));
+  $('more').hidden=SHOWN>=PAST.length;
+}
+$('more').onclick=drawPast;
+$('wall').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-share]');if(!b)return;e.preventDefault();
+  const url=`https://community-corner.org/c/${b.dataset.share}/`,text=`My ${b.dataset.t} in the Community Corner`;
+  if(navigator.share&&/Mobi|Android|iPhone/i.test(navigator.userAgent)){try{await navigator.share({title:text,text,url});return}catch(err){if(err&&err.name==='AbortError')return}}
+  window.open('https://wa.me/?text='+encodeURIComponent(text+' '+url),'_blank','noopener');
+});
+
+/* stay logged in for this browser tab */
+try{const s=sessionStorage.getItem('ccw');if(s)login(s,true);else pins[0].focus()}catch(e){pins[0].focus()}
+</script>
+</body></html>

@@ -232,7 +232,7 @@ main.wrap>*{max-width:none}
 .card{background:none;border:0;border-top:2px solid var(--cp-ink);border-radius:0;padding:24px 0 30px;margin-bottom:26px}
 .card h2{font-size:40px;line-height:1.05;margin-bottom:6px}
 .card h3{font-size:22px;letter-spacing:-.02em}
-section>div>h2,#v-funs h2,#v-stats h2,#v-subs h2,#v-inbox h2{font-size:56px!important;line-height:1;letter-spacing:-.04em}
+section>div>h2,#v-funs h2,#v-stats h2,#v-subs h2,#v-inbox h2,#v-writers>div>h2{font-size:56px!important;line-height:1;letter-spacing:-.04em}
 .hint{color:var(--cp-muted);font-size:14px}
 label{font-size:13px;font-weight:600;color:var(--cp-ink)}
 input,textarea,select{border-radius:0;border:1px solid #D2D2D7;padding:11px 13px;font-size:15px}
@@ -289,6 +289,13 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
   .cp-stats{grid-template-columns:1fr 1fr;gap:20px}.cp-stats b{font-size:44px}
   .qdrop{flex-direction:column;align-items:flex-start;padding:28px 22px}
 }
+.pinbox{margin-top:18px;background:#0B1F3A;color:#fff;padding:20px 22px}
+.pinbox b.pin{display:block;font:800 64px/1 var(--body);letter-spacing:10px;color:#F6E58D;margin:6px 0 12px}
+.pinbox textarea{width:100%;min-height:70px;font:14px var(--body);margin:8px 0}
+.wpost{border-top:2px solid #eee;padding:14px 0}.wpost:first-child{border-top:0}
+.wpost .txt{white-space:pre-wrap;max-height:120px;overflow:hidden;background:#F5F6F8;padding:10px 12px;margin:8px 0;font-size:14px;cursor:pointer}
+.wpost .txt.open{max-height:none}
+.wpost.isdone{opacity:.55}
 </style>
 </head>
 <body>
@@ -297,6 +304,7 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
+    <button data-go="writers">Writers <span id="wr-n"></span></button>
     <button data-go="spons">Sponsors</button>
     <button data-go="funs">Fun Stuff</button>
     <button data-go="stats">Analytics</button>
@@ -490,6 +498,27 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
     <div id="in-list"></div>
   </section>
 
+  <!-- WRITERS CORNER -->
+  <section id="v-writers" hidden>
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <div><h2>Writers</h2><p class="hint" style="margin:0">Writers log in at <a href="../writers/" target="_blank" rel="noopener">community-corner.org/writers</a> with their PIN and send in their column. It lands here and in your email.</p></div>
+    </div>
+    <p class="msg" id="wr-msg" role="status"></p>
+    <div class="card"><h3 style="margin:0 0 10px">Sent in</h3><div id="wr-posts"></div></div>
+    <div class="card"><h3 style="margin:0 0 10px">Add a writer</h3>
+      <form id="wr-add" class="row" style="align-items:flex-end;flex-wrap:wrap;gap:12px">
+        <label style="flex:1 1 200px">Name (as printed in the paper)<input id="wr-name" list="wr-names" required></label>
+        <label style="flex:1 1 180px">Their column<input id="wr-col" list="wr-cols"></label>
+        <label style="flex:1 1 220px">Email (for the Sunday reminder)<input id="wr-email" type="email"></label>
+        <button class="btn" type="submit">Add + make PIN</button>
+      </form>
+      <datalist id="wr-names"></datalist><datalist id="wr-cols"></datalist>
+      <div id="wr-pin" class="pinbox" hidden></div>
+    </div>
+    <div class="card"><h3 style="margin:0 0 10px">All writers</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Column</th><th>Email</th><th>Last sent</th><th>Status</th><th></th></tr></thead><tbody id="wr-list"></tbody></table></div></div>
+  </section>
+
   <!-- ANALYTICS -->
   <section id="v-funs" hidden>
     <div style="margin-bottom:14px"><h2 style="font-size:30px">Fun Stuff check</h2><p class="hint" style="margin:0">Every issue's Parsha Question, answer, Word of the Week and cool fact. These show on the website's flip cards and Spin the Wheel. Red means something is missing or looks wrong: click Fix to open that issue.</p></div>
@@ -576,7 +605,7 @@ const $=id=>document.getElementById(id);
 const CFG=window.CC_CONFIG||{};
 // this browser belongs to staff: the website stops counting its visits
 try{localStorage.setItem('cc_staff','1')}catch(e){}
-const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs'];
+const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs','writers'];
 function show(v){views.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='edit'&&b.dataset.go==='list')));scrollTo(0,0)}
 function say(id,text,kind){const m=$(id);m.textContent=text||'';m.className='msg'+(kind?' '+kind:'')}
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -617,7 +646,7 @@ $('v-reset').onsubmit=async e=>{
   say('r-msg','Password saved.','ok');setTimeout(start,800);
 };
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns})[b.dataset.go]());
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters})[b.dataset.go]());
 
 /* ---------- Fun Stuff check ---------- */
 async function loadFuns(){
@@ -1491,6 +1520,62 @@ async function loadInbox(){
     const {error}=await sb.from('submissions').delete().eq('id',b.dataset.sdel);error?say('in-msg',error.message,'err'):(loadInbox(),inboxCount())});
 }
 $('in-all').onchange=loadInbox;
+
+/* ---------- Writers Corner: add writers (PIN), see what they sent in ---------- */
+const sha256=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+let WRITERS=[];
+async function newPin(id){ // a 6-digit PIN no other writer has
+  for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
+    let clash=false;for(const w of WRITERS)if(w.pin_hash===await sha256(w.id+':'+pin)){clash=true;break}
+    if(!clash)return {pin,hash:await sha256(id+':'+pin)}}
+}
+function showPin(w,pin){
+  const msg=`Hi ${w.name.split(' ')[0]}! You can now send in your ${w.col||'column'} online at community-corner.org/writers\nYour PIN: ${pin}\nIt also shows every column you've written. Thanks for writing for the Community Corner!`;
+  $('wr-pin').hidden=false;
+  $('wr-pin').innerHTML=`<div>PIN for <b>${esc(w.name)}</b> (it only shows once, so send it now):</div><b class="pin">${pin}</b>
+    <textarea readonly id="wr-msgtxt">${esc(msg)}</textarea>
+    <div class="row"><button class="btn small" type="button" id="wr-copy">Copy message</button><a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send on WhatsApp</a></div>`;
+  $('wr-copy').onclick=()=>{navigator.clipboard.writeText(msg);$('wr-copy').textContent='Copied!'};
+  $('wr-pin').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function loadWriters(){
+  show('writers');say('wr-msg','Loading…');
+  const [w,p]=await Promise.all([sb.from('writers').select('*').order('name'),sb.from('writer_posts').select('*').order('created_at',{ascending:false}).limit(60)]);
+  if(w.error){say('wr-msg',/does not exist|schema cache/.test(w.error.message)?'Writers Corner is not set up yet. Run writers.sql in Supabase.':w.error.message,'err');return}
+  say('wr-msg','');WRITERS=w.data;const by=new Map(WRITERS.map(x=>[x.id,x]));
+  const last=new Map();(p.data||[]).forEach(x=>{if(!last.has(x.writer_id))last.set(x.writer_id,x)});
+  // name + column suggestions from the Columns archive
+  fetch('../columns.json').then(r=>r.json()).then(d=>{const names=new Set(d.entries.map(e=>e[2]).filter(Boolean));
+    $('wr-names').innerHTML=[...names].sort().map(n=>`<option value="${esc(n)}">`).join('');$('wr-cols').innerHTML=d.columns.map(c=>`<option value="${esc(c)}">`).join('')}).catch(()=>{});
+  $('wr-list').innerHTML=WRITERS.map(x=>{const l=last.get(x.id);return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.col)}</td><td>${esc(x.email)}</td>
+    <td>${l?'#'+l.issue+' · '+new Date(l.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'<span class="hint">Never</span>'}</td>
+    <td><span class="pill ${x.active?'live':'draft'}">${x.active?'On':'Off'}</span></td>
+    <td style="white-space:nowrap"><button class="btn alt small" data-wpin="${x.id}">New PIN</button> <button class="btn alt small" data-woff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button></td></tr>`}).join('')||'<tr><td colspan="6" class="hint">No writers yet. Add one above.</td></tr>';
+  const posts=p.data||[],urls={};
+  await Promise.all(posts.flatMap(x=>[x.file,x.photo].filter(Boolean)).map(async f=>{const r=await sb.storage.from('writers').createSignedUrl(f,3600);if(r.data)urls[f]=r.data.signedUrl}));
+  const open=posts.filter(x=>!x.done).length;$('wr-n').textContent=open?`(${open})`:'';
+  $('wr-posts').innerHTML=posts.map(x=>{const w=by.get(x.writer_id)||{name:'?',col:''};return `<div class="wpost ${x.done?'isdone':''}">
+    <div class="row" style="justify-content:space-between"><div><span class="pill live">#${x.issue}</span> <b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <span class="hint">· ${new Date(x.created_at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></div>
+    <div class="row">${x.file&&urls[x.file]?`<a class="btn small" href="${esc(urls[x.file])}" target="_blank" rel="noopener">Download file</a>`:''}${x.photo&&urls[x.photo]?`<a class="btn alt small" href="${esc(urls[x.photo])}" target="_blank" rel="noopener">Photo</a>`:''}
+    ${x.body?`<button class="btn alt small" data-wcopy="${x.id}">Copy text</button>`:''}<button class="btn alt small" data-wdone="${x.id}" data-v="${x.done?0:1}">${x.done?'Move back':'Mark as used'}</button></div></div>
+    ${x.body?`<div class="txt" title="Click to see it all">${esc(x.body)}</div>`:''}</div>`}).join('')||'<p class="hint">Nothing sent in yet.</p>';
+  $('wr-posts').querySelectorAll('.txt').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
+  $('wr-posts').querySelectorAll('[data-wcopy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(posts.find(x=>x.id==b.dataset.wcopy).body);b.textContent='Copied!'});
+  $('wr-posts').querySelectorAll('[data-wdone]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('writer_posts').update({done:b.dataset.v==='1'}).eq('id',b.dataset.wdone);error?say('wr-msg',error.message,'err'):loadWriters()});
+  $('wr-list').querySelectorAll('[data-woff]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('writers').update({active:b.dataset.v==='1'}).eq('id',b.dataset.woff);error?say('wr-msg',error.message,'err'):loadWriters()});
+  $('wr-list').querySelectorAll('[data-wpin]').forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again: old PIN stops working';setTimeout(()=>{delete b.dataset.armed;b.textContent='New PIN'},4000);return}
+    const w=by.get(b.dataset.wpin),{pin,hash}=await newPin(w.id);
+    const {error}=await sb.from('writers').update({pin_hash:hash}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
+    await loadWriters();showPin(w,pin)});
+}
+$('wr-add').onsubmit=async e=>{
+  e.preventDefault();const name=$('wr-name').value.trim();if(!name)return;
+  const id=crypto.randomUUID(),{pin,hash}=await newPin(id);
+  const w={id,name,col:$('wr-col').value.trim(),email:$('wr-email').value.trim(),pin_hash:hash};
+  const {error}=await sb.from('writers').insert(w);if(error){say('wr-msg',error.message,'err');return}
+  e.target.reset();await loadWriters();showPin(w,pin);
+};
 
 /* ---------- repair: put the cover first on issues whose PDF was saved inside-pages-first ---------- */
 $('fix-covers').onclick=async()=>{
