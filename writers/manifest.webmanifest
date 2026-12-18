@@ -1,0 +1,10 @@
+{
+  "name": "Writers Corner · Community Corner",
+  "short_name": "Writers",
+  "start_url": "/writers/",
+  "scope": "/writers/",
+  "display": "standalone",
+  "background_color": "#0B1F3A",
+  "theme_color": "#0B1F3A",
+  "icons": [{ "src": "/writers/icon.png", "sizes": "512x512", "type": "image/png" }]
+}

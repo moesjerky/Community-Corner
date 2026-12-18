@@ -1,20 +1,28 @@
-// Writers Corner robot. The writer page (/writers/) talks to this; writers never touch the database directly.
-//   login  {pin}                       -> who they are + what they've sent in lately
-//   submit (form data: pin, body, file, photo) -> saves their column for the next issue and emails the team
-//   remind {}                          -> Sunday evening timer: emails writers who haven't sent in yet (once a week)
-// A PIN is checked against each writer's scrambled hash. Too many wrong PINs locks logins for 10 minutes.
+// Writers Corner robot. The writer page (/writers/) and the editors page (/writers/editors/) talk to this;
+// nobody there touches the database directly. Writers and editors each log in with a 6-digit PIN.
+//
+// Writers:  login {pin} · submit (form: pin, body, file, photo) · chat {pin, room:'me'|'group', after} · say {pin, room, body} · push {pin, sub}
+// Editors:  elogin {pin} · chat {pin, room:<writer id>|'group', after} · say {pin, room, body} · due {pin, due, writer?} · done {pin, id, done} · push {pin, sub}
+// Timer:    remind {} (every hour): email + phone pop-up to writers whose deadline is under 24 hours away and who haven't sent in (once per issue)
+//
+// Secrets: RESEND_API_KEY (email), VAPID_PRIVATE_KEY (phone pop-ups; without it, pop-ups are just skipped).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 const TEAM = ["moshbeils@gmail.com", "submissions@ourcommunitycorner.com"];
 const FROM = "Community Corner <news@community-corner.org>";
 const SITE = "https://community-corner.org";
+const VAPID_PUBLIC = "BJU_F1EMGnb-PZrWGJlnuVdUBbxK4OQe-z3FqO9DjzpoPBLK_67m5FCa-8Cm7peVANkspu7Cya6S4qR5Qjhw12k";
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const MAX = 15 * 1024 * 1024; // 15 MB per file
+type DB = ReturnType<typeof createClient>;
 
+// ---------- email ----------
 async function mail(key: string, to: string[], subject: string, html: string, replyTo?: string) {
+  if (!key || !to.length) return;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: FROM, to, subject, html, ...(replyTo && /@/.test(replyTo) ? { reply_to: replyTo } : {}) }),
@@ -22,7 +30,6 @@ async function mail(key: string, to: string[], subject: string, html: string, re
   if (!r.ok) throw new Error(`Resend: ${await r.text()}`);
   await new Promise((ok) => setTimeout(ok, 600));
 }
-// same navy frame as the other robot emails
 const frame = (label: string, body: string, btn?: { text: string; href: string }) => `<!doctype html><html><body style="margin:0;background:#EDE5D0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EDE5D0"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">
@@ -33,6 +40,41 @@ const frame = (label: string, body: string, btn?: { text: string; href: string }
 ${btn ? `<table role="presentation" style="margin-top:24px"><tr><td style="background:#C3262E"><a href="${btn.href}" style="display:inline-block;padding:14px 26px;font:bold 16px Arial,sans-serif;color:#fff;text-decoration:none">${esc(btn.text)} &rarr;</a></td></tr></table>` : ""}
 </td></tr></table></td></tr></table></body></html>`;
 
+// ---------- phone pop-ups ----------
+const vapidPriv = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
+if (vapidPriv) webpush.setVapidDetails("mailto:submissions@ourcommunitycorner.com", VAPID_PUBLIC, vapidPriv);
+async function push(db: DB, owners: { kind: "writer" | "editor"; ids?: string[] }, title: string, body: string, url: string, skip?: string) {
+  if (!vapidPriv) return;
+  let q = db.from("writer_push").select("endpoint,owner_id,sub").eq("kind", owners.kind);
+  if (owners.ids) { if (!owners.ids.length) return; q = q.in("owner_id", owners.ids); }
+  const subs = ((await q).data ?? []).filter((s) => s.owner_id !== skip);
+  await Promise.all(subs.map(async (s) => {
+    try { await webpush.sendNotification(s.sub, JSON.stringify({ title, body, url })); }
+    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) await db.from("writer_push").delete().eq("endpoint", s.endpoint); }
+  }));
+}
+
+// ---------- deadlines ----------
+// default: the coming Monday at 11:59 PM New York time. Editors can set a different one per issue, and per writer.
+function nyOffset(d: Date) { // minutes New York is behind UTC on that date
+  const ny = new Date(d.toLocaleString("en-US", { timeZone: "America/New_York" })), utc = new Date(d.toLocaleString("en-US", { timeZone: "UTC" }));
+  return (utc.getTime() - ny.getTime()) / 60000;
+}
+function defaultDue() {
+  const now = new Date(), ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const d = new Date(ny); d.setHours(23, 59, 0, 0);
+  let add = (1 - d.getDay() + 7) % 7; if (add === 0 && ny > d) add = 7; d.setDate(d.getDate() + add);
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59) + nyOffset(now) * 60000).toISOString();
+}
+async function dues(db: DB, next: number) {
+  const v = (await db.from("settings").select("value").eq("key", "writers_due").maybeSingle()).data?.value ?? {};
+  const base = v.issue === next && v.due ? v.due : defaultDue();
+  const per: Record<string, string> = v.issue === next ? v.writers ?? {} : {};
+  return { base, per, of: (id: string) => per[id] || base, raw: v };
+}
+
+const room = (r: string) => r === "group" ? "group" : /^[0-9a-f-]{36}$/.test(r) ? r : "";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -42,51 +84,87 @@ Deno.serve(async (req) => {
     const form = (req.headers.get("content-type") || "").includes("multipart/form-data") ? await req.formData() : null;
     const data: Record<string, unknown> = form ? Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")) : await req.json().catch(() => ({}));
     const action = String(data.action || "");
-
     const latest = (await db.from("issues").select("num").eq("published", true).order("num", { ascending: false }).limit(1).maybeSingle()).data?.num ?? 0;
     const next = latest + 1;
+    const D = await dues(db, next);
 
-    // ---------- Sunday reminder ----------
+    // ---------- hourly timer ----------
     if (action === "remind") {
-      const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
-      const week = ny.toISOString().slice(0, 10);
-      const g = (await db.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
-      if (g.reminded === next) return json({ skipped: "already reminded for this issue" });
+      const st = (await db.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
+      const done: string[] = st.issue === next ? st.reminded ?? [] : [];
       const ws = (await db.from("writers").select("id,name,col,email").eq("active", true)).data ?? [];
       const sent = new Set(((await db.from("writer_posts").select("writer_id").eq("issue", next)).data ?? []).map((p) => p.writer_id));
-      let n = 0;
+      const now = Date.now(); let n = 0;
       for (const w of ws) {
-        if (sent.has(w.id) || !/@/.test(w.email) || !key) continue;
-        await mail(key, [w.email], `Your ${w.col || "column"} for issue #${next} is due tomorrow`, frame("Writers Corner",
+        const due = new Date(D.of(w.id)).getTime();
+        if (sent.has(w.id) || done.includes(w.id) || now < due - 24 * 3600e3 || now > due) continue;
+        const when = new Date(due).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "long", hour: "numeric", minute: "2-digit" });
+        if (/@/.test(w.email)) await mail(key, [w.email], `Your ${w.col || "column"} for issue #${next} is due ${when}`, frame("Writers Corner",
           `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#C3262E">Issue #${next}</div>
-           <div style="font:bold 30px/1.1 Arial,sans-serif;margin:6px 0 14px">Hey ${esc(w.name.split(" ")[0])}, your ${esc(w.col || "column")} is due Monday night.</div>
+           <div style="font:bold 30px/1.1 Arial,sans-serif;margin:6px 0 14px">Hey ${esc(w.name.split(" ")[0])}, your ${esc(w.col || "column")} is due ${esc(when)}.</div>
            <p style="margin:0">Takes two minutes: open the Writers Corner, paste it in or attach your file, hit Send. Already sent it another way? Ignore this.</p>`,
           { text: "Open the Writers Corner", href: `${SITE}/writers/` }));
-        n++;
+        await push(db, { kind: "writer", ids: [w.id] }, `Due ${when}`, `Your ${w.col || "column"} for issue #${next}. Tap to send it in.`, "/writers/");
+        done.push(w.id); n++;
       }
-      await db.from("settings").upsert({ key: "writers_state", value: { ...g, reminded: next, remindedOn: week } });
+      await db.from("settings").upsert({ key: "writers_state", value: { ...st, issue: next, reminded: done } });
       return json({ reminded: n });
     }
 
-    // ---------- everything else needs a PIN ----------
+    // ---------- PIN check (writers and editors) ----------
     const pin = String(data.pin || "").replace(/\D/g, "");
     if (pin.length !== 6) return json({ error: "Type your 6-digit PIN." }, 400);
     const guard = (await db.from("settings").select("value").eq("key", "writers_guard").maybeSingle()).data?.value ?? {};
     const now = Date.now();
     if (guard.until && now < guard.until) return json({ error: "Too many wrong PINs. Try again in 10 minutes." }, 429);
-    const ws = (await db.from("writers").select("id,name,col,email,pin_hash").eq("active", true)).data ?? [];
-    let me: typeof ws[number] | undefined;
-    for (const w of ws) if (w.pin_hash === await sha(`${w.id}:${pin}`)) { me = w; break; }
+    const isEd = action.startsWith("e") || ["due", "done"].includes(action) || data.as === "editor";
+    const people = (await db.from(isEd ? "editors" : "writers").select(isEd ? "id,name,pin_hash" : "id,name,col,email,pin_hash").eq("active", true)).data ?? [];
+    let me: Record<string, string> | undefined;
+    for (const p of people as Record<string, string>[]) if (p.pin_hash === await sha(`${p.id}:${pin}`)) { me = p; break; }
     if (!me) {
-      const fails = (guard.since && now - guard.since < 10 * 60 * 1000 ? guard.fails || 0 : 0) + 1;
-      await db.from("settings").upsert({ key: "writers_guard", value: { fails, since: fails === 1 ? now : guard.since, until: fails >= 20 ? now + 10 * 60 * 1000 : 0 } });
-      await new Promise((ok) => setTimeout(ok, 800)); // slows down guessing
+      const fails = (guard.since && now - guard.since < 10 * 60e3 ? guard.fails || 0 : 0) + 1;
+      await db.from("settings").upsert({ key: "writers_guard", value: { fails, since: fails === 1 ? now : guard.since, until: fails >= 20 ? now + 10 * 60e3 : 0 } });
+      await new Promise((ok) => setTimeout(ok, 800));
       return json({ error: "That PIN didn't work. Check it and try again." }, 401);
     }
-    const posts = async () => ((await db.from("writer_posts").select("issue,body,file,photo,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(20)).data ?? [])
-      .map((p) => ({ issue: p.issue, at: p.created_at, words: p.body.trim() ? p.body.trim().split(/\s+/).length : 0, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo }));
+    const who = isEd ? "editor" : "writer";
 
-    if (action === "login") return json({ name: me.name, col: me.col, next, posts: await posts() });
+    // ---------- chat (both) ----------
+    if (action === "chat" || action === "echat") {
+      let r = String(data.room || "");
+      if (!isEd) r = r === "group" ? "group" : me.id;   // a writer only sees their own chat + the group
+      r = room(r); if (!r) return json({ error: "Which chat?" }, 400);
+      const after = Number(data.after) || 0;
+      let q = db.from("writer_msgs").select("id,who,author_id,author,body,created_at").eq("room", r);
+      q = after ? q.gt("id", after).order("id").limit(200) : q.order("id", { ascending: false }).limit(100);
+      const rows = (await q).data ?? [];
+      return json({ room: r, msgs: after ? rows : rows.reverse() });
+    }
+    if (action === "say" || action === "esay") {
+      let r = String(data.room || ""); if (!isEd) r = r === "group" ? "group" : me.id; r = room(r);
+      const body = String(data.body || "").trim().slice(0, 4000);
+      if (!r || !body) return json({ error: "Type a message first." }, 400);
+      const ins = await db.from("writer_msgs").insert({ room: r, who, author_id: me.id, author: me.name, body }).select("id,who,author_id,author,body,created_at").single();
+      if (ins.error) throw new Error(ins.error.message);
+      const short = body.length > 120 ? body.slice(0, 117) + "..." : body;
+      if (r === "group") {
+        await push(db, { kind: "writer" }, `${me.name} in the writers chat`, short, "/writers/#chat", me.id);
+        await push(db, { kind: "editor" }, `${me.name} in the writers chat`, short, "/writers/editors/#chat", me.id);
+      } else if (isEd) await push(db, { kind: "writer", ids: [r] }, `Message from ${me.name} (editor)`, short, "/writers/#chat");
+      else await push(db, { kind: "editor" }, `${me.name} wrote you`, short, `/writers/editors/#w-${me.id}`);
+      return json({ msg: ins.data });
+    }
+    if (action === "push" || action === "epush") {
+      const sub = data.sub as { endpoint?: string } | undefined;
+      if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint)) return json({ error: "No subscription" }, 400);
+      await db.from("writer_push").upsert({ endpoint: sub.endpoint, owner_id: me.id, kind: who, sub });
+      return json({ ok: true, key: VAPID_PUBLIC });
+    }
+
+    // ---------- writers ----------
+    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(40)).data ?? [])
+      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo }));
+    if (action === "login") return json({ id: me.id, name: me.name, col: me.col, next, due: D.of(me.id), posts: await myPosts(), vapid: VAPID_PUBLIC });
 
     if (action === "submit") {
       if (!form) return json({ error: "Send it as a form." }, 400);
@@ -105,18 +183,47 @@ Deno.serve(async (req) => {
       if (!body && !file) return json({ error: "Type your column or attach a file first." }, 400);
       const ins = await db.from("writer_posts").insert({ writer_id: me.id, issue: next, body, file, photo });
       if (ins.error) throw new Error(ins.error.message);
-      if (key) {
-        const link = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 24 * 7)).data?.signedUrl ?? "" : "";
-        const fl = await link(file), ph = await link(photo);
-        await mail(key, TEAM, `New column: ${me.col || "Column"} by ${me.name} (#${next})`, frame("Writers Corner",
-          `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#C3262E">For issue #${next}</div>
-           <div style="font:bold 28px/1.15 Arial,sans-serif;margin:6px 0 16px">${esc(me.name)} sent in ${esc(me.col || "their column")}</div>
-           ${fl ? `<p style="margin:0 0 8px"><a href="${fl}" style="color:#0E4C8A;font-weight:bold">Download the file</a> <span style="color:#667180">(link works 7 days)</span></p>` : ""}
-           ${ph ? `<p style="margin:0 0 8px"><a href="${ph}"><img src="${ph}" width="160" alt="Their photo" style="border:3px solid #0B1F3A;display:block"></a></p>` : ""}
-           ${body ? `<div style="white-space:pre-wrap;margin-top:14px;padding:16px 18px;background:#F5F6F8;border-left:5px solid #F6E58D">${esc(body)}</div>` : ""}`,
-          { text: "Open the admin", href: `${SITE}/admin/` }), me.email);
-      }
-      return json({ ok: true, next, posts: await posts() });
+      const link = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 24 * 7)).data?.signedUrl ?? "" : "";
+      const fl = await link(file), ph = await link(photo);
+      await mail(key, TEAM, `New column: ${me.col || "Column"} by ${me.name} (#${next})`, frame("Writers Corner",
+        `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#C3262E">For issue #${next}</div>
+         <div style="font:bold 28px/1.15 Arial,sans-serif;margin:6px 0 16px">${esc(me.name)} sent in ${esc(me.col || "their column")}</div>
+         ${fl ? `<p style="margin:0 0 8px"><a href="${fl}" style="color:#0E4C8A;font-weight:bold">Download the file</a> <span style="color:#667180">(link works 7 days)</span></p>` : ""}
+         ${ph ? `<p style="margin:0 0 8px"><a href="${ph}"><img src="${ph}" width="160" alt="Their photo" style="border:3px solid #0B1F3A;display:block"></a></p>` : ""}
+         ${body ? `<div style="white-space:pre-wrap;margin-top:14px;padding:16px 18px;background:#F5F6F8;border-left:5px solid #F6E58D">${esc(body)}</div>` : ""}`,
+        { text: "Open the Editors page", href: `${SITE}/writers/editors/` }), me.email);
+      await push(db, { kind: "editor" }, `${me.name} sent in ${me.col || "their column"}`, `For issue #${next}`, `/writers/editors/`);
+      return json({ ok: true, next, posts: await myPosts() });
+    }
+
+    // ---------- editors ----------
+    if (action === "elogin") {
+      const ws = (await db.from("writers").select("id,name,col,email").eq("active", true).order("name")).data ?? [];
+      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,created_at").order("created_at", { ascending: false }).limit(80)).data ?? [];
+      const sign = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 4)).data?.signedUrl ?? "" : "";
+      const out = await Promise.all(posts.map(async (p) => ({ ...p, file: p.file ? { name: p.file.split("/").pop()!.replace(/^\d+-/, ""), url: await sign(p.file) } : null, photo: p.photo ? await sign(p.photo) : "" })));
+      const last = (await db.from("writer_msgs").select("room,id,who,created_at").order("id", { ascending: false }).limit(400)).data ?? [];
+      const lastBy: Record<string, { id: number; who: string; at: string }> = {};
+      for (const m of last) if (!lastBy[m.room]) lastBy[m.room] = { id: m.id, who: m.who, at: m.created_at };
+      return json({ id: me.id, name: me.name, next, due: D.base, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
+    }
+    if (action === "due") {
+      const due = String(data.due || ""), w = String(data.writer || "");
+      if (due && isNaN(Date.parse(due))) return json({ error: "That date didn't work." }, 400);
+      const v = D.raw.issue === next ? D.raw : {};
+      const nv = { ...v, issue: next, writers: { ...(v.writers ?? {}) } };
+      if (w) { if (due) nv.writers[w] = new Date(due).toISOString(); else delete nv.writers[w]; }
+      else nv.due = due ? new Date(due).toISOString() : "";
+      await db.from("settings").upsert({ key: "writers_due", value: nv });
+      // a new deadline means a new reminder
+      const st = (await db.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
+      if (st.issue === next) await db.from("settings").upsert({ key: "writers_state", value: { ...st, reminded: w ? (st.reminded ?? []).filter((x: string) => x !== w) : [] } });
+      return json({ ok: true, due: nv.due || defaultDue(), writers: nv.writers });
+    }
+    if (action === "done") {
+      const { error } = await db.from("writer_posts").update({ done: !!data.done }).eq("id", Number(data.id));
+      if (error) throw new Error(error.message);
+      return json({ ok: true });
     }
     return json({ error: "Unknown action" }, 400);
   } catch (e) {

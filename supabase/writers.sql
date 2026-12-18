@@ -36,11 +36,48 @@ insert into storage.buckets (id, name, public) values ('writers', 'writers', fal
 drop policy if exists "admins read writer files" on storage.objects;
 create policy "admins read writer files" on storage.objects for select using (bucket_id = 'writers' and is_admin());
 
--- Sunday 7 PM New York (midnight Monday UTC in winter): remind writers who haven't sent in yet
+-- editors: their own PIN, separate from the full admin (they can only use the Editors page)
+create table if not exists editors (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null,
+  pin_hash   text not null,                 -- sha256 of id + ':' + PIN
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table editors enable row level security;
+drop policy if exists "admins manage editors" on editors;
+create policy "admins manage editors" on editors for all using (is_admin()) with check (is_admin());
+
+-- chat: room 'group' is everyone; any other room is one writer's private chat with the editors (room = the writer's id)
+create table if not exists writer_msgs (
+  id         bigint generated always as identity primary key,
+  room       text not null,
+  who        text not null check (who in ('writer','editor')),
+  author_id  uuid,
+  author     text not null default '',
+  body       text not null check (length(body) between 1 and 4000),
+  created_at timestamptz not null default now()
+);
+create index if not exists writer_msgs_room on writer_msgs (room, id desc);
+alter table writer_msgs enable row level security;
+drop policy if exists "admins read writer chat" on writer_msgs;
+create policy "admins read writer chat" on writer_msgs for select using (is_admin());
+
+-- phones/browsers that turned on pop-up reminders
+create table if not exists writer_push (
+  endpoint   text primary key,
+  owner_id   uuid not null,
+  kind       text not null check (kind in ('writer','editor')),
+  sub        jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table writer_push enable row level security;   -- only the robot touches this
+
+-- Every hour: the robot reminds any writer whose deadline is less than 24 hours away and who hasn't sent in yet (once per issue)
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.unschedule('cc-writers-remind') where exists (select 1 from cron.job where jobname = 'cc-writers-remind');
-select cron.schedule('cc-writers-remind', '0 0 * * 1', $$
+select cron.schedule('cc-writers-remind', '7 * * * *', $$
   select net.http_post(
     url := 'https://yamagpbcprjeltjbukad.supabase.co/functions/v1/writers',
     headers := '{"Content-Type":"application/json","apikey":"sb_publishable_gQ3GGYaJV8Q3nxx2uI7O_g_v2TAr1G3","Authorization":"Bearer sb_publishable_gQ3GGYaJV8Q3nxx2uI7O_g_v2TAr1G3"}'::jsonb,

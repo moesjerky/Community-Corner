@@ -517,6 +517,10 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
     </div>
     <div class="card"><h3 style="margin:0 0 10px">All writers</h3>
       <div style="overflow-x:auto"><table><thead><tr><th>Name</th><th>Column</th><th>Email</th><th>Last sent</th><th>Status</th><th></th></tr></thead><tbody id="wr-list"></tbody></table></div></div>
+    <div class="card"><h3 style="margin:0 0 4px">Editors</h3><p class="hint" style="margin:0 0 12px">Editors log in at <a href="../writers/editors/" target="_blank" rel="noopener">community-corner.org/writers/editors</a> with their own PIN: they see everything sent in, chat with writers and set deadlines. They can't touch issues, sponsors or settings.</p>
+      <form id="ed-add" class="row" style="align-items:flex-end;gap:12px"><label style="flex:1 1 240px">Editor's name<input id="ed-name" required></label><button class="btn" type="submit">Add + make PIN</button></form>
+      <div id="ed-pin" class="pinbox" hidden></div>
+      <div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Name</th><th>Status</th><th></th></tr></thead><tbody id="ed-list"></tbody></table></div></div>
   </section>
 
   <!-- ANALYTICS -->
@@ -1542,7 +1546,7 @@ async function loadWriters(){
   show('writers');say('wr-msg','Loading…');
   const [w,p]=await Promise.all([sb.from('writers').select('*').order('name'),sb.from('writer_posts').select('*').order('created_at',{ascending:false}).limit(60)]);
   if(w.error){say('wr-msg',/does not exist|schema cache/.test(w.error.message)?'Writers Corner is not set up yet. Run writers.sql in Supabase.':w.error.message,'err');return}
-  say('wr-msg','');WRITERS=w.data;const by=new Map(WRITERS.map(x=>[x.id,x]));
+  say('wr-msg','');WRITERS=w.data;loadEditors();const by=new Map(WRITERS.map(x=>[x.id,x]));
   const last=new Map();(p.data||[]).forEach(x=>{if(!last.has(x.writer_id))last.set(x.writer_id,x)});
   // name + column suggestions from the Columns archive
   fetch('../columns.json').then(r=>r.json()).then(d=>{const names=new Set(d.entries.map(e=>e[2]).filter(Boolean));
@@ -1569,6 +1573,33 @@ async function loadWriters(){
     const {error}=await sb.from('writers').update({pin_hash:hash}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
     await loadWriters();showPin(w,pin)});
 }
+/* editors: own PIN for the Editors page */
+let EDITORS=[];
+function showEdPin(w,pin){
+  const msg=`Hi ${w.name.split(' ')[0]}! Your Community Corner editor login: community-corner.org/writers/editors\nYour editor PIN: ${pin}\nYou'll see every column writers send in, can chat with them and set deadlines.`;
+  $('ed-pin').hidden=false;
+  $('ed-pin').innerHTML=`<div>Editor PIN for <b>${esc(w.name)}</b> (it only shows once, so send it now):</div><b class="pin">${pin}</b>
+    <textarea readonly>${esc(msg)}</textarea><div class="row"><button class="btn small" type="button" id="ed-copy">Copy message</button><a class="btn small" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Send on WhatsApp</a></div>`;
+  $('ed-copy').onclick=()=>{navigator.clipboard.writeText(msg);$('ed-copy').textContent='Copied!'};
+  $('ed-pin').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function edPin(id){for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);let clash=false;
+  for(const w of EDITORS)if(w.pin_hash===await sha256(w.id+':'+pin)){clash=true;break}if(!clash)return {pin,hash:await sha256(id+':'+pin)}}}
+async function loadEditors(){
+  const {data,error}=await sb.from('editors').select('*').order('name');if(error){$('ed-list').innerHTML=`<tr><td colspan="3" class="hint">${esc(error.message)}</td></tr>`;return}
+  EDITORS=data;
+  $('ed-list').innerHTML=data.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td><span class="pill ${x.active?'live':'draft'}">${x.active?'On':'Off'}</span></td>
+    <td style="white-space:nowrap"><button class="btn alt small" data-epin="${x.id}">New PIN</button> <button class="btn alt small" data-eoff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button></td></tr>`).join('')||'<tr><td colspan="3" class="hint">No editors yet.</td></tr>';
+  $('ed-list').querySelectorAll('[data-eoff]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('editors').update({active:b.dataset.v==='1'}).eq('id',b.dataset.eoff);error?say('wr-msg',error.message,'err'):loadEditors()});
+  $('ed-list').querySelectorAll('[data-epin]').forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again: old PIN stops working';setTimeout(()=>{delete b.dataset.armed;b.textContent='New PIN'},4000);return}
+    const w=EDITORS.find(x=>x.id===b.dataset.epin),{pin,hash}=await edPin(w.id);
+    const {error}=await sb.from('editors').update({pin_hash:hash}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
+    await loadEditors();showEdPin(w,pin)});
+}
+$('ed-add').onsubmit=async e=>{e.preventDefault();const name=$('ed-name').value.trim();if(!name)return;
+  const id=crypto.randomUUID(),{pin,hash}=await edPin(id);const {error}=await sb.from('editors').insert({id,name,pin_hash:hash});
+  if(error){say('wr-msg',error.message,'err');return}e.target.reset();await loadEditors();showEdPin({name},pin)};
 $('wr-add').onsubmit=async e=>{
   e.preventDefault();const name=$('wr-name').value.trim();if(!name)return;
   const id=crypto.randomUUID(),{pin,hash}=await newPin(id);

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Editors | Writers Corner</title>
+<link rel="icon" href="../../img/cc-logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0B1F3A">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<style>
+:root{--ink:#0B1F3A;--plum:#0E4C8A;--sun:#F6E58D;--red:#C3262E;--green:#1E7B3A;--d:"Lilita One","Arial Black",sans-serif;--b:"Helvetica Neue",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--ink);color:#fff;font:16px/1.5 var(--b)}
+[hidden]{display:none!important}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px);border-bottom:4px solid var(--sun)}
+.top img{height:54px;display:block}.top span{font:700 13px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun)}
+.top button{background:none;border:0;color:#fff;font:700 14px var(--b);text-decoration:underline;cursor:pointer}
+.login{min-height:calc(100vh - 96px);display:grid;place-items:center;padding:40px 16px;text-align:center}
+.login h1{font:400 clamp(60px,10vw,140px)/.85 var(--d);color:var(--sun);margin:0}
+.login p{font-size:19px;opacity:.9;margin:18px 0 30px}
+.pins{display:flex;gap:10px;justify-content:center}
+.pins input{width:clamp(46px,9vw,74px);height:clamp(64px,12vw,96px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F}
+.pins input:focus{outline:0;border-color:var(--sun)}
+.login .msg{min-height:1.5em;margin-top:18px;font-weight:700;color:#ff9b9b}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
+/* scoreboard */
+.hero{padding:clamp(30px,5vw,64px) clamp(16px,4vw,48px) 24px;display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:end}
+.hero h1{font:400 clamp(56px,8vw,120px)/.85 var(--d);margin:0;color:var(--sun)}
+.hero p{font-size:19px;margin:14px 0 0;opacity:.9}
+.board{background:#000;border:6px solid #1c2c48;padding:20px}
+.board small{display:block;font:700 12px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun);margin-bottom:10px}
+.nums{display:flex;gap:10px}.nums div{flex:1;text-align:center;background:#0d0d0d;border:2px solid #222;padding:10px 0 6px}
+.nums b{display:block;font:400 clamp(40px,5vw,68px)/1 var(--d);color:#FFD23F;text-shadow:0 0 18px rgba(255,210,63,.35)}
+.nums i{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;color:#888;font-style:normal}
+.dueset{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.dueset input{font:16px var(--b);padding:8px;border:2px solid var(--sun);background:#111;color:#fff;color-scheme:dark}
+.btn{background:var(--sun);color:var(--ink);border:0;font:700 14px var(--b);padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{background:#fff}.btn.alt{background:none;color:var(--sun);border:2px solid var(--sun);padding:8px 12px}.btn.alt:hover{background:var(--sun);color:var(--ink)}
+.btn.red{background:var(--red);color:#fff}
+.note{font-size:13px;opacity:.7;margin-top:6px}
+/* layout */
+.cols{display:grid;grid-template-columns:340px 1fr;gap:28px;padding:10px clamp(16px,4vw,48px) 40px}
+.panel{background:#fff;color:var(--ink)}
+.panel h2{font:400 28px var(--d);margin:0;padding:14px 18px;background:var(--sun)}
+.wlist button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:#fff;border:0;border-bottom:2px solid #e6e6e6;padding:12px 16px;cursor:pointer;font:15px var(--b);color:var(--ink);transition:background .12s}
+.wlist button:hover{background:#FFF8CF}.wlist button.on{background:var(--ink);color:#fff}
+.wlist .dot{width:14px;height:14px;flex:0 0 14px;border:2px solid var(--ink);background:#fff}.wlist .dot.ok{background:var(--green);border-color:var(--green)}
+.wlist b{display:block}.wlist small{opacity:.7}
+.wlist i{margin-left:auto;background:var(--red);color:#fff;font:700 12px var(--b);font-style:normal;padding:2px 8px;border-radius:9px}
+.wlist .grp{background:#F3F4F7;font-weight:700}
+.main{display:flex;flex-direction:column;gap:28px}
+.chat{display:grid;grid-template-rows:auto 1fr auto;height:520px}
+.chat h2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chat h2 .wdue{font:700 13px var(--b)}
+.wdue{display:flex;gap:6px;align-items:center}.wdue input{font:13px var(--b);padding:4px;border:2px solid var(--ink)}
+.msgs{overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px;background:#F3F4F7}
+.m{max-width:78%;padding:10px 14px;background:#fff;border:2px solid var(--ink);align-self:flex-start;white-space:pre-wrap;word-wrap:break-word}
+.m.me{align-self:flex-end;background:var(--ink);color:#fff}.m.ed{border-color:var(--red)}
+.m small{display:block;font-size:12px;font-weight:700;opacity:.7;margin-bottom:2px}
+.m.pop{animation:pop .25s}@keyframes pop{from{transform:scale(.8);opacity:0}}
+.nochat{margin:auto;color:#667;text-align:center}
+.say{display:flex;border-top:4px solid var(--ink)}
+.say textarea{flex:1;height:62px;border:0;padding:14px;font:16px var(--b);resize:none}
+.say button{background:var(--red);color:#fff;border:0;font:400 22px var(--d);padding:0 26px;cursor:pointer}.say button:hover{background:var(--ink)}
+.posts .p{border-bottom:2px solid #e6e6e6;padding:16px 18px}.posts .p.done{opacity:.5}
+.posts .row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.posts .tag{background:var(--ink);color:var(--sun);font:400 18px var(--d);padding:2px 10px;margin-right:6px}
+.posts pre{white-space:pre-wrap;font:15px/1.6 var(--b);background:#F5F6F8;padding:12px 14px;margin:10px 0 0;max-height:140px;overflow:hidden;cursor:pointer;border-left:5px solid var(--sun)}
+.posts pre.open{max-height:none}
+.posts .acts{display:flex;gap:6px;flex-wrap:wrap}.posts .acts .btn{font-size:13px;padding:7px 10px}
+.posts .acts .btn.alt{color:var(--ink);border-color:var(--ink)}
+.posts img{height:60px;border:2px solid var(--ink);vertical-align:middle}
+.empty{padding:20px;color:#667}
+.sign{text-align:center;padding:50px 16px 60px;font:400 clamp(56px,10vw,150px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
+@media(max-width:900px){.hero,.cols{grid-template-columns:1fr}}
+</style>
+</head><body>
+<header class="top"><a href="../../"><img src="../../img/cc-logo.png" alt="Community Corner home"></a><span>Editors</span><button type="button" id="out" hidden>Log out</button></header>
+
+<section class="login" id="login"><form id="lf" autocomplete="off">
+  <h1>Editors.</h1><p>Type your 6-digit editor PIN.</p><div class="pins" id="pins"></div><div class="msg" id="lmsg" role="status"></div>
+</form></section>
+
+<main id="desk" hidden>
+  <section class="hero">
+    <div><h1 id="hi"></h1><p id="sub"></p><button type="button" class="btn alt" id="rem" hidden style="margin-top:16px">Turn on phone alerts</button></div>
+    <div class="board"><small id="bl"></small>
+      <div class="nums"><div><b id="n-in">0</b><i>Sent in</i></div><div><b id="n-out">0</b><i>Still out</i></div><div><b id="n-left">0</b><i id="n-unit">Hrs left</i></div></div>
+      <div class="dueset"><label for="due" style="font-weight:700;font-size:14px">Deadline for everyone</label><input type="datetime-local" id="due"><button class="btn" type="button" id="dueSave">Save</button><button class="btn alt" type="button" id="dueReset">Back to Monday night</button></div>
+      <div class="note" id="dueMsg"></div>
+    </div>
+  </section>
+  <section class="cols">
+    <aside class="panel"><h2>Writers</h2><div class="wlist" id="wlist"></div></aside>
+    <div class="main">
+      <section class="panel chat" id="chat"><h2><span id="ch"></span><span class="wdue" id="wdue" hidden><label for="wd">Their own deadline</label><input type="datetime-local" id="wd"><button class="btn" type="button" id="wdSave">Set</button><button class="btn alt" type="button" id="wdClear" style="color:var(--ink);border-color:var(--ink)">Clear</button></span></h2>
+        <div class="msgs" id="msgs"></div>
+        <form class="say" id="sayf"><textarea id="sayt" placeholder="Write a message…" aria-label="Message"></textarea><button type="submit">Send</button></form></section>
+      <section class="panel posts"><h2>Sent in</h2><div id="posts"></div></section>
+    </div>
+  </section>
+  <div class="sign">Good Shabbos.</div>
+</main>
+
+<script src="../../config.js"></script>
+<script>
+const CFG=window.CC_CONFIG,$=id=>document.getElementById(id);
+const FN=CFG.supabaseUrl+'/functions/v1/writers',H={apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey};
+const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const when=d=>new Date(d).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const local=iso=>{if(!iso)return '';const d=new Date(iso);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+let PIN='',ED=null,ROOM='group',LAST={},chatT,pollT;
+
+const pins=[...Array(6)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
+pins.forEach((i,k)=>{
+  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>5)break;pins[j++].value=c}if(t)pins[Math.min(j,5)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
+  i.onkeydown=e=>{if(e.key==='Backspace'&&!i.value&&k)pins[k-1].focus()};
+});
+async function call(body){
+  const r=await fetch(FN,{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw new Error("Can't reach the Community Corner right now. Check your internet and try again.")});
+  const j=await r.json().catch(()=>({error:'Something went wrong. Try again.'}));if(!r.ok||j.error)throw new Error(j.error||'Something went wrong.');return j;
+}
+async function login(pin,quiet){
+  $('lmsg').textContent=quiet?'':'Checking…';
+  try{ED=await call({action:'elogin',pin});PIN=pin;try{sessionStorage.setItem('cce',pin)}catch(e){}open()}
+  catch(e){try{sessionStorage.removeItem('cce')}catch(_){}if(quiet){$('lmsg').textContent='';return}
+    $('lmsg').textContent=e.message;$('lf').classList.remove('shake');void $('lf').offsetWidth;$('lf').classList.add('shake');pins.forEach(p=>p.value='');pins[0].focus()}
+}
+$('out').onclick=()=>{try{sessionStorage.removeItem('cce')}catch(e){}location.reload()};
+
+function open(){
+  $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
+  $('hi').textContent='Hey '+ED.name.split(' ')[0]+'.';
+  draw();const h=location.hash.match(/^#w-(.+)$/);openChat(h&&ED.writers.some(w=>w.id===h[1])?h[1]:'group');
+  setupPush();clearInterval(pollT);pollT=setInterval(refresh,60000);
+}
+async function refresh(){if(document.hidden)return;try{const j=await call({action:'elogin',pin:PIN});ED=j;draw()}catch(e){}}
+function draw(){
+  const ws=ED.writers,inn=ws.filter(w=>w.sent).length,hrs=Math.max(0,(new Date(ED.due)-new Date())/36e5);
+  $('sub').textContent=`Issue #${ED.next} is due ${when(ED.due)}.`;$('bl').textContent=`Issue #${ED.next} · ${ws.length} writers`;
+  $('n-in').textContent=inn;$('n-out').textContent=ws.length-inn;
+  $('n-left').textContent=hrs>48?Math.round(hrs/24):Math.floor(hrs);$('n-unit').textContent=hrs>48?'Days left':'Hrs left';
+  if(document.activeElement!==$('due'))$('due').value=local(ED.due);
+  const unread=r=>{const l=ED.last&&ED.last[r];if(!l)return 0;let s=0;try{s=+localStorage.getItem('cce-seen-'+r)||0}catch(e){}return l.id>s&&l.who==='writer'?1:0};
+  $('wlist').innerHTML=`<button type="button" class="grp ${ROOM==='group'?'on':''}" data-room="group"><span class="dot" style="border-style:dashed"></span><span><b>Everyone</b><small>Group chat</small></span>${unread('group')?'<i>new</i>':''}</button>`+
+    ws.map(w=>`<button type="button" class="${ROOM===w.id?'on':''}" data-room="${w.id}"><span class="dot ${w.sent?'ok':''}" title="${w.sent?'Sent in':'Not yet'}"></span><span><b>${esc(w.name)}</b><small>${esc(w.col||'')}${w.due?' · own deadline':''}</small></span>${unread(w.id)?'<i>new</i>':''}</button>`).join('');
+  $('wlist').querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openChat(b.dataset.room));
+  const byId=new Map(ws.map(w=>[w.id,w]));
+  $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''};return `<div class="p ${p.done?'done':''}">
+    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small></div>
+    <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
+    ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
+    ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}</div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
+  $('posts').querySelectorAll('pre').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
+  $('posts').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(ED.posts.find(p=>p.id==b.dataset.copy).body);b.textContent='Copied!'});
+  $('posts').querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await call({action:'done',pin:PIN,id:+b.dataset.done,done:b.dataset.v==='1'});refresh()}catch(e){alert(e.message)}});
+}
+/* deadlines */
+$('dueSave').onclick=async()=>{if(!$('due').value)return;try{const j=await call({action:'due',pin:PIN,due:new Date($('due').value).toISOString()});ED.due=j.due;$('dueMsg').textContent='Saved. Writers see the new deadline and get a fresh reminder 24 hours before.';draw()}catch(e){$('dueMsg').textContent=e.message}};
+$('dueReset').onclick=async()=>{try{const j=await call({action:'due',pin:PIN,due:''});ED.due=j.due;$('dueMsg').textContent='Back to Monday 11:59 PM.';draw()}catch(e){$('dueMsg').textContent=e.message}};
+$('wdSave').onclick=async()=>{if(!$('wd').value)return;try{await call({action:'due',pin:PIN,writer:ROOM,due:new Date($('wd').value).toISOString()});await refresh();openChat(ROOM)}catch(e){alert(e.message)}};
+$('wdClear').onclick=async()=>{try{await call({action:'due',pin:PIN,writer:ROOM,due:''});await refresh();openChat(ROOM)}catch(e){alert(e.message)}};
+/* chat */
+function drawMsgs(list,append){
+  const box=$('msgs');if(!append)box.innerHTML='';
+  if(!append&&!list.length)box.innerHTML=`<p class="nochat">${ROOM==='group'?'The room for all writers and editors.':'No messages yet. Only this writer and the editors see this chat.'}</p>`;
+  if(append&&list.length)box.querySelector('.nochat')?.remove();
+  box.insertAdjacentHTML('beforeend',list.map(m=>{const mine=m.who==='editor'&&m.author_id===ED.id;
+    return `<div class="m ${mine?'me':''} ${m.who==='editor'&&!mine?'ed':''} ${append?'pop':''}"><small>${mine?'You':esc(m.author)+(m.who==='editor'?' · editor':'')} · ${when(m.created_at)}</small>${esc(m.body)}</div>`}).join(''));
+  box.scrollTop=box.scrollHeight;
+}
+function seen(r){try{localStorage.setItem('cce-seen-'+r,LAST[r]||0)}catch(e){}}
+async function openChat(r){
+  ROOM=r;const w=ED.writers.find(x=>x.id===r);
+  $('ch').textContent=w?`${w.name}${w.col?' · '+w.col:''}`:'Everyone';$('wdue').hidden=!w;if(w)$('wd').value=local(w.due);
+  history.replaceState(null,'',w?'#w-'+w.id:'#chat');
+  try{const j=await call({action:'echat',pin:PIN,room:r});drawMsgs(j.msgs);LAST[r]=j.msgs.length?j.msgs[j.msgs.length-1].id:0;seen(r)}catch(e){$('msgs').innerHTML=`<p class="nochat">${esc(e.message)}</p>`}
+  draw();clearInterval(chatT);chatT=setInterval(async()=>{if(document.hidden)return;try{const j=await call({action:'echat',pin:PIN,room:ROOM,after:LAST[ROOM]||0});if(j.msgs.length){drawMsgs(j.msgs,true);LAST[ROOM]=j.msgs[j.msgs.length-1].id;seen(ROOM)}}catch(e){}},10000);
+}
+$('sayf').onsubmit=async e=>{e.preventDefault();const t=$('sayt').value.trim();if(!t)return;$('sayt').value='';
+  try{const j=await call({action:'esay',pin:PIN,room:ROOM,body:t});if(j.msg.id>(LAST[ROOM]||0)){drawMsgs([j.msg],true);LAST[ROOM]=j.msg.id;seen(ROOM)}}catch(err){$('sayt').value=t;alert(err.message)}};
+$('sayt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('sayf').requestSubmit()}};
+/* phone alerts */
+const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+async function setupPush(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window))return;
+  const reg=await navigator.serviceWorker.register('sw.js'),btn=$('rem'),has=await reg.pushManager.getSubscription();btn.hidden=false;
+  if(has&&Notification.permission==='granted'){btn.textContent='Phone alerts are on';btn.disabled=true;call({action:'epush',pin:PIN,sub:has.toJSON()}).catch(()=>{});return}
+  btn.onclick=async()=>{try{if(await Notification.requestPermission()!=='granted'){btn.textContent='Alerts blocked in your settings';return}
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(ED.vapid)});await call({action:'epush',pin:PIN,sub:sub.toJSON()});btn.textContent='Phone alerts are on';btn.disabled=true}
+    catch(e){btn.textContent="Couldn't turn on alerts here"}};
+}
+try{const s=sessionStorage.getItem('cce');if(s)login(s,true);else pins[0].focus()}catch(e){pins[0].focus()}
+</script>
+</body></html>
