@@ -50,7 +50,7 @@
 .wlist i{margin-left:auto;background:var(--red);color:#fff;font:700 12px var(--b);font-style:normal;padding:2px 8px;border-radius:9px}
 .wlist .grp{background:#F3F4F7;font-weight:700}
 .main{display:flex;flex-direction:column;gap:28px}
-.chat{display:grid;grid-template-rows:auto 1fr auto;height:520px}
+.chat{display:grid;grid-template-rows:auto auto 1fr auto;height:560px}
 .chat h2{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .chat h2 .wdue{font:700 13px var(--b)}
 .wdue{display:flex;gap:6px;align-items:center}.wdue input{font:13px var(--b);padding:4px;border:2px solid var(--ink)}
@@ -72,6 +72,15 @@
 .posts .acts .btn.alt{color:var(--ink);border-color:var(--ink)}
 .posts img{height:60px;border:2px solid var(--ink);vertical-align:middle}
 .empty{padding:20px;color:#667}
+.pinned{background:var(--sun);padding:10px 16px;border-bottom:4px solid var(--ink);font-weight:700;white-space:pre-wrap;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.pinned small{display:block;font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;opacity:.7}
+.pinned button,.m .pinb{background:none;border:0;font:700 12px var(--b);text-decoration:underline;cursor:pointer;color:inherit;padding:0}
+.m .pinb{display:block;margin-top:4px;opacity:.6}.m .pinb:hover{opacity:1}
+.m img{display:block;max-width:260px;max-height:260px;margin-top:6px;border:2px solid var(--ink)}
+.say .pic{display:grid;place-items:center;width:62px;background:#eee;border-left:2px solid var(--ink);font:700 13px var(--b);cursor:pointer}
+.say .pic.has{background:var(--sun)}.say .pic input{display:none}
+.oldv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:#999;color:#fff;padding:2px 7px;margin-left:6px}
+.newv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:var(--green);color:#fff;padding:2px 7px;margin-left:6px}
 .sign{text-align:center;padding:50px 16px 60px;font:400 clamp(56px,10vw,150px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
 @media(max-width:900px){.hero,.cols{grid-template-columns:1fr}}
 </style>
@@ -88,6 +97,7 @@
     <div class="board"><small id="bl"></small>
       <div class="nums"><div><b id="n-in">0</b><i>Sent in</i></div><div><b id="n-out">0</b><i>Still out</i></div><div><b id="n-left">0</b><i id="n-unit">Hrs left</i></div></div>
       <div class="dueset"><label for="due" style="font-weight:700;font-size:14px">Deadline for everyone</label><input type="datetime-local" id="due"><button class="btn" type="button" id="dueSave">Save</button><button class="btn alt" type="button" id="dueReset">Back to Monday night</button></div>
+      <div class="dueset"><label for="wl" style="font-weight:700;font-size:14px">Word limit</label><input type="number" id="wl" min="0" max="5000" step="25" placeholder="none" style="width:110px"><button class="btn" type="button" id="wlSave">Save</button></div>
       <div class="note" id="dueMsg"></div>
     </div>
   </section>
@@ -95,8 +105,8 @@
     <aside class="panel"><h2>Writers</h2><div class="wlist" id="wlist"></div></aside>
     <div class="main">
       <section class="panel chat" id="chat"><h2><span id="ch"></span><span class="wdue" id="wdue" hidden><label for="wd">Their own deadline</label><input type="datetime-local" id="wd"><button class="btn" type="button" id="wdSave">Set</button><button class="btn alt" type="button" id="wdClear" style="color:var(--ink);border-color:var(--ink)">Clear</button></span></h2>
-        <div class="msgs" id="msgs"></div>
-        <form class="say" id="sayf"><textarea id="sayt" placeholder="Write a message…" aria-label="Message"></textarea><button type="submit">Send</button></form></section>
+        <div class="pinned" id="pinned" hidden></div><div class="msgs" id="msgs"></div>
+        <form class="say" id="sayf"><textarea id="sayt" placeholder="Write a message…" aria-label="Message"></textarea><label class="pic" id="picl" title="Add a photo">Photo<input type="file" id="pic" accept="image/*"></label><button type="submit">Send</button></form></section>
       <section class="panel posts"><h2>Sent in</h2><div id="posts"></div></section>
     </div>
   </section>
@@ -121,6 +131,10 @@ async function call(body){
   const r=await fetch(FN,{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify(body)}).catch(()=>{throw new Error("Can't reach the Community Corner right now. Check your internet and try again.")});
   const j=await r.json().catch(()=>({error:'Something went wrong. Try again.'}));if(!r.ok||j.error)throw new Error(j.error||'Something went wrong.');return j;
 }
+async function callForm(fd){
+  const r=await fetch(FN,{method:'POST',headers:H,body:fd}).catch(()=>{throw new Error("Can't reach the Community Corner right now.")});
+  const j=await r.json().catch(()=>({error:'Something went wrong. Try again.'}));if(!r.ok||j.error)throw new Error(j.error||'Something went wrong.');return j;
+}
 async function login(pin,quiet){
   $('lmsg').textContent=quiet?'':'Checking…';
   try{ED=await call({action:'elogin',pin});PIN=pin;try{sessionStorage.setItem('cce',pin)}catch(e){}open()}
@@ -141,14 +155,15 @@ function draw(){
   $('sub').textContent=`Issue #${ED.next} is due ${when(ED.due)}.`;$('bl').textContent=`Issue #${ED.next} · ${ws.length} writers`;
   $('n-in').textContent=inn;$('n-out').textContent=ws.length-inn;
   $('n-left').textContent=hrs>48?Math.round(hrs/24):Math.floor(hrs);$('n-unit').textContent=hrs>48?'Days left':'Hrs left';
-  if(document.activeElement!==$('due'))$('due').value=local(ED.due);
+  if(document.activeElement!==$('due'))$('due').value=local(ED.due);if(document.activeElement!==$('wl'))$('wl').value=ED.words||'';
   const unread=r=>{const l=ED.last&&ED.last[r];if(!l)return 0;let s=0;try{s=+localStorage.getItem('cce-seen-'+r)||0}catch(e){}return l.id>s&&l.who==='writer'?1:0};
   $('wlist').innerHTML=`<button type="button" class="grp ${ROOM==='group'?'on':''}" data-room="group"><span class="dot" style="border-style:dashed"></span><span><b>Everyone</b><small>Group chat</small></span>${unread('group')?'<i>new</i>':''}</button>`+
     ws.map(w=>`<button type="button" class="${ROOM===w.id?'on':''}" data-room="${w.id}"><span class="dot ${w.sent?'ok':''}" title="${w.sent?'Sent in':'Not yet'}"></span><span><b>${esc(w.name)}</b><small>${esc(w.col||'')}${w.due?' · own deadline':''}</small></span>${unread(w.id)?'<i>new</i>':''}</button>`).join('');
   $('wlist').querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openChat(b.dataset.room));
   const byId=new Map(ws.map(w=>[w.id,w]));
-  $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''};return `<div class="p ${p.done?'done':''}">
-    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small></div>
+  const seenV=new Map(),cnt=new Map();ED.posts.forEach(p=>{const k=p.writer_id+'/'+p.issue;cnt.set(k,(cnt.get(k)||0)+1)});
+  $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''},k=p.writer_id+'/'+p.issue,old=seenV.has(k);seenV.set(k,1);const tagV=old?'<span class="oldv">Older version</span>':cnt.get(k)>1?'<span class="newv">Newest</span>':'';return `<div class="p ${p.done||old?'done':''}">
+    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}</div>
     <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
     ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
     ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}</div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
@@ -158,6 +173,7 @@ function draw(){
 }
 /* deadlines */
 $('dueSave').onclick=async()=>{if(!$('due').value)return;try{const j=await call({action:'due',pin:PIN,due:new Date($('due').value).toISOString()});ED.due=j.due;$('dueMsg').textContent='Saved. Writers see the new deadline and get a fresh reminder 24 hours before.';draw()}catch(e){$('dueMsg').textContent=e.message}};
+$('wlSave').onclick=async()=>{try{const j=await call({action:'words',pin:PIN,words:+$('wl').value||0});ED.words=j.words;$('dueMsg').textContent=j.words?`Word limit set to ${j.words}. Writers see a counter that turns red if they go over.`:'No word limit.'}catch(e){$('dueMsg').textContent=e.message}};
 $('dueReset').onclick=async()=>{try{const j=await call({action:'due',pin:PIN,due:''});ED.due=j.due;$('dueMsg').textContent='Back to Monday 11:59 PM.';draw()}catch(e){$('dueMsg').textContent=e.message}};
 $('wdSave').onclick=async()=>{if(!$('wd').value)return;try{await call({action:'due',pin:PIN,writer:ROOM,due:new Date($('wd').value).toISOString()});await refresh();openChat(ROOM)}catch(e){alert(e.message)}};
 $('wdClear').onclick=async()=>{try{await call({action:'due',pin:PIN,writer:ROOM,due:''});await refresh();openChat(ROOM)}catch(e){alert(e.message)}};
@@ -167,19 +183,24 @@ function drawMsgs(list,append){
   if(!append&&!list.length)box.innerHTML=`<p class="nochat">${ROOM==='group'?'The room for all writers and editors.':'No messages yet. Only this writer and the editors see this chat.'}</p>`;
   if(append&&list.length)box.querySelector('.nochat')?.remove();
   box.insertAdjacentHTML('beforeend',list.map(m=>{const mine=m.who==='editor'&&m.author_id===ED.id;
-    return `<div class="m ${mine?'me':''} ${m.who==='editor'&&!mine?'ed':''} ${append?'pop':''}"><small>${mine?'You':esc(m.author)+(m.who==='editor'?' · editor':'')} · ${when(m.created_at)}</small>${esc(m.body)}</div>`}).join(''));
+    return `<div class="m ${mine?'me':''} ${m.who==='editor'&&!mine?'ed':''} ${append?'pop':''}"><small>${mine?'You':esc(m.author)+(m.who==='editor'?' · editor':'')} · ${when(m.created_at)}</small>${esc(m.body)}${m.photo?`<a href="${esc(m.photo)}" target="_blank" rel="noopener"><img src="${esc(m.photo)}" alt="Photo from ${esc(m.author)}"></a>`:''}${ROOM==='group'&&m.body?`<button class="pinb" type="button" data-pin="${m.id}">Pin to top</button>`:''}</div>`}).join(''));
   box.scrollTop=box.scrollHeight;
 }
+function drawPin(p){$('pinned').hidden=!(ROOM==='group'&&p);if(p)$('pinned').innerHTML=`<div><small>Pinned by ${esc(p.author)}</small>${esc(p.body)}</div><button type="button" id="unpin">Unpin</button>`;const u=$('unpin');if(u)u.onclick=async()=>{await call({action:'pin',pin:PIN,id:0});drawPin(null)}}
+$('msgs').addEventListener('click',async e=>{const b=e.target.closest('[data-pin]');if(!b)return;try{const j=await call({action:'pin',pin:PIN,id:+b.dataset.pin});drawPin(j.pinned)}catch(err){alert(err.message)}});
 function seen(r){try{localStorage.setItem('cce-seen-'+r,LAST[r]||0)}catch(e){}}
 async function openChat(r){
   ROOM=r;const w=ED.writers.find(x=>x.id===r);
   $('ch').textContent=w?`${w.name}${w.col?' · '+w.col:''}`:'Everyone';$('wdue').hidden=!w;if(w)$('wd').value=local(w.due);
   history.replaceState(null,'',w?'#w-'+w.id:'#chat');
-  try{const j=await call({action:'echat',pin:PIN,room:r});drawMsgs(j.msgs);LAST[r]=j.msgs.length?j.msgs[j.msgs.length-1].id:0;seen(r)}catch(e){$('msgs').innerHTML=`<p class="nochat">${esc(e.message)}</p>`}
+  try{const j=await call({action:'echat',pin:PIN,room:r});drawMsgs(j.msgs);drawPin(j.pinned);LAST[r]=j.msgs.length?j.msgs[j.msgs.length-1].id:0;seen(r)}catch(e){$('msgs').innerHTML=`<p class="nochat">${esc(e.message)}</p>`}
   draw();clearInterval(chatT);chatT=setInterval(async()=>{if(document.hidden)return;try{const j=await call({action:'echat',pin:PIN,room:ROOM,after:LAST[ROOM]||0});if(j.msgs.length){drawMsgs(j.msgs,true);LAST[ROOM]=j.msgs[j.msgs.length-1].id;seen(ROOM)}}catch(e){}},10000);
 }
-$('sayf').onsubmit=async e=>{e.preventDefault();const t=$('sayt').value.trim();if(!t)return;$('sayt').value='';
-  try{const j=await call({action:'esay',pin:PIN,room:ROOM,body:t});if(j.msg.id>(LAST[ROOM]||0)){drawMsgs([j.msg],true);LAST[ROOM]=j.msg.id;seen(ROOM)}}catch(err){$('sayt').value=t;alert(err.message)}};
+$('pic').onchange=()=>$('picl').classList.toggle('has',!!$('pic').files[0]);
+$('sayf').onsubmit=async e=>{e.preventDefault();const t=$('sayt').value.trim(),ph=$('pic').files[0];if(!t&&!ph)return;$('sayt').value='';
+  if(ph&&ph.size>15*1024*1024){alert('That photo is too big (15 MB max).');return}
+  const fd=new FormData();fd.append('action','esay');fd.append('pin',PIN);fd.append('room',ROOM);fd.append('body',t);if(ph)fd.append('photo',ph);$('pic').value='';$('picl').classList.remove('has');
+  try{const j=await callForm(fd);if(j.msg.id>(LAST[ROOM]||0)){drawMsgs([j.msg],true);LAST[ROOM]=j.msg.id;seen(ROOM)}}catch(err){$('sayt').value=t;alert(err.message)}};
 $('sayt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('sayf').requestSubmit()}};
 /* phone alerts */
 const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));

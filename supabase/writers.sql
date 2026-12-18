@@ -24,8 +24,12 @@ create table if not exists writer_posts (
   file       text not null default '',      -- path in the private 'writers' storage bucket
   photo      text not null default '',
   done       boolean not null default false,
+  due        timestamptz,                   -- the deadline when it was sent (for the on-time streak)
+  seen_at    timestamptz,                   -- when an editor first saw it (writer sees "Got it")
   created_at timestamptz not null default now()
 );
+alter table writer_posts add column if not exists due timestamptz;
+alter table writer_posts add column if not exists seen_at timestamptz;
 create index if not exists writer_posts_issue on writer_posts (issue desc);
 alter table writer_posts enable row level security;
 drop policy if exists "admins manage writer posts" on writer_posts;
@@ -55,9 +59,11 @@ create table if not exists writer_msgs (
   who        text not null check (who in ('writer','editor')),
   author_id  uuid,
   author     text not null default '',
-  body       text not null check (length(body) between 1 and 4000),
+  body       text not null default '' check (length(body) <= 4000),
+  photo      text not null default '',      -- picture in the chat (path in the 'writers' bucket)
   created_at timestamptz not null default now()
 );
+alter table writer_msgs add column if not exists photo text not null default '';
 create index if not exists writer_msgs_room on writer_msgs (room, id desc);
 alter table writer_msgs enable row level security;
 drop policy if exists "admins read writer chat" on writer_msgs;

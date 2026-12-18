@@ -1,8 +1,9 @@
 // Writers Corner robot. The writer page (/writers/) and the editors page (/writers/editors/) talk to this;
 // nobody there touches the database directly. Writers and editors each log in with a 6-digit PIN.
 //
-// Writers:  login {pin} · submit (form: pin, body, file, photo) · chat {pin, room:'me'|'group', after} · say {pin, room, body} · push {pin, sub}
-// Editors:  elogin {pin} · chat {pin, room:<writer id>|'group', after} · say {pin, room, body} · due {pin, due, writer?} · done {pin, id, done} · push {pin, sub}
+// Writers:  login {pin} · submit (form: pin, body, file, photo; again = edit, until the deadline) · chat {pin, room:'me'|'group', after} · say (form or json: pin, room, body, photo) · push {pin, sub}
+// Editors:  elogin {pin} · echat · esay · due {pin, due, writer?} · words {pin, words} · pin {pin, id} (pin a group message, 0 = unpin) · done {pin, id, done} · epush
+// Only editors can post in the group room. Writers see "Got it" once an editor has opened the Editors page after they sent in.
 // Timer:    remind {} (every hour): email + phone pop-up to writers whose deadline is under 24 hours away and who haven't sent in (once per issue)
 //
 // Secrets: RESEND_API_KEY (email), VAPID_PRIVATE_KEY (phone pop-ups; without it, pop-ups are just skipped).
@@ -70,9 +71,12 @@ async function dues(db: DB, next: number) {
   const v = (await db.from("settings").select("value").eq("key", "writers_due").maybeSingle()).data?.value ?? {};
   const base = v.issue === next && v.due ? v.due : defaultDue();
   const per: Record<string, string> = v.issue === next ? v.writers ?? {} : {};
-  return { base, per, of: (id: string) => per[id] || base, raw: v };
+  return { base, per, of: (id: string) => per[id] || base, raw: v, words: v.issue === next ? Number(v.words) || 0 : 0 };
 }
 
+async function withPhotos(db: DB, rows: Record<string, unknown>[]) {
+  return Promise.all(rows.map(async (m) => m.photo ? { ...m, photo: (await db.storage.from("writers").createSignedUrl(String(m.photo), 60 * 60 * 24)).data?.signedUrl ?? "" } : m));
+}
 const room = (r: string) => r === "group" ? "group" : /^[0-9a-f-]{36}$/.test(r) ? r : "";
 
 Deno.serve(async (req) => {
@@ -117,7 +121,7 @@ Deno.serve(async (req) => {
     const guard = (await db.from("settings").select("value").eq("key", "writers_guard").maybeSingle()).data?.value ?? {};
     const now = Date.now();
     if (guard.until && now < guard.until) return json({ error: "Too many wrong PINs. Try again in 10 minutes." }, 429);
-    const isEd = action.startsWith("e") || ["due", "done"].includes(action) || data.as === "editor";
+    const isEd = action.startsWith("e") || ["due", "done", "words", "pin"].includes(action);
     const people = (await db.from(isEd ? "editors" : "writers").select(isEd ? "id,name,pin_hash" : "id,name,col,email,pin_hash").eq("active", true)).data ?? [];
     let me: Record<string, string> | undefined;
     for (const p of people as Record<string, string>[]) if (p.pin_hash === await sha(`${p.id}:${pin}`)) { me = p; break; }
@@ -135,24 +139,35 @@ Deno.serve(async (req) => {
       if (!isEd) r = r === "group" ? "group" : me.id;   // a writer only sees their own chat + the group
       r = room(r); if (!r) return json({ error: "Which chat?" }, 400);
       const after = Number(data.after) || 0;
-      let q = db.from("writer_msgs").select("id,who,author_id,author,body,created_at").eq("room", r);
+      let q = db.from("writer_msgs").select("id,who,author_id,author,body,photo,created_at").eq("room", r);
       q = after ? q.gt("id", after).order("id").limit(200) : q.order("id", { ascending: false }).limit(100);
-      const rows = (await q).data ?? [];
-      return json({ room: r, msgs: after ? rows : rows.reverse() });
+      const rows = await withPhotos(db, (await q).data ?? []);
+      const pinned = r === "group" ? (await db.from("settings").select("value").eq("key", "writers_pin").maybeSingle()).data?.value ?? null : null;
+      return json({ room: r, msgs: after ? rows : rows.reverse(), pinned: pinned && pinned.id ? pinned : null });
     }
     if (action === "say" || action === "esay") {
       let r = String(data.room || ""); if (!isEd) r = r === "group" ? "group" : me.id; r = room(r);
+      if (r === "group" && !isEd) return json({ error: "Only editors post in the group room. Message the editors in your own chat." }, 403);
       const body = String(data.body || "").trim().slice(0, 4000);
-      if (!r || !body) return json({ error: "Type a message first." }, 400);
-      const ins = await db.from("writer_msgs").insert({ room: r, who, author_id: me.id, author: me.name, body }).select("id,who,author_id,author,body,created_at").single();
+      const pf = form?.get("photo");
+      let photo = "";
+      if (pf instanceof File && pf.size) {
+        if (pf.size > MAX) return json({ error: "That photo is too big (15 MB max)." }, 400);
+        if (!/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(pf.name)) return json({ error: "That photo type isn't allowed." }, 400);
+        photo = `chat/${r}/${Date.now()}-${pf.name.replace(/[^\w.\-]+/g, "_").slice(-60)}`;
+        const up = await db.storage.from("writers").upload(photo, pf, { contentType: pf.type || undefined });
+        if (up.error) throw new Error(up.error.message);
+      }
+      if (!r || (!body && !photo)) return json({ error: "Type a message first." }, 400);
+      const ins = await db.from("writer_msgs").insert({ room: r, who, author_id: me.id, author: me.name, body, photo }).select("id,who,author_id,author,body,photo,created_at").single();
       if (ins.error) throw new Error(ins.error.message);
-      const short = body.length > 120 ? body.slice(0, 117) + "..." : body;
+      const short = !body ? "Sent a photo" : body.length > 120 ? body.slice(0, 117) + "..." : body;
       if (r === "group") {
         await push(db, { kind: "writer" }, `${me.name} in the writers chat`, short, "/writers/#chat", me.id);
         await push(db, { kind: "editor" }, `${me.name} in the writers chat`, short, "/writers/editors/#chat", me.id);
       } else if (isEd) await push(db, { kind: "writer", ids: [r] }, `Message from ${me.name} (editor)`, short, "/writers/#chat");
       else await push(db, { kind: "editor" }, `${me.name} wrote you`, short, `/writers/editors/#w-${me.id}`);
-      return json({ msg: ins.data });
+      return json({ msg: (await withPhotos(db, [ins.data]))[0] });
     }
     if (action === "push" || action === "epush") {
       const sub = data.sub as { endpoint?: string } | undefined;
@@ -162,9 +177,19 @@ Deno.serve(async (req) => {
     }
 
     // ---------- writers ----------
-    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(40)).data ?? [])
-      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo }));
-    if (action === "login") return json({ id: me.id, name: me.name, col: me.col, next, due: D.of(me.id), posts: await myPosts(), vapid: VAPID_PUBLIC });
+    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,seen_at,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
+      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at }));
+    // on-time streak: issues in a row (newest first) where their first send beat the deadline
+    const streak = async () => {
+      const all = (await db.from("writer_posts").select("issue,due,created_at").eq("writer_id", me!.id).order("created_at")).data ?? [];
+      const first = new Map<number, { due: string | null; created_at: string }>();
+      for (const p of all) if (!first.has(p.issue)) first.set(p.issue, p);
+      let n = 0, i = first.has(next) ? next : next - 1;
+      while (first.has(i)) { const p = first.get(i)!; if (p.due && p.created_at > p.due) break; n++; i--; }
+      return n;
+    };
+    const mine = async () => ({ id: me!.id, name: me!.name, col: me!.col, next, due: D.of(me!.id), words: D.words, streak: await streak(), posts: await myPosts(), vapid: VAPID_PUBLIC });
+    if (action === "login") return json(await mine());
 
     if (action === "submit") {
       if (!form) return json({ error: "Send it as a form." }, 400);
@@ -178,11 +203,18 @@ Deno.serve(async (req) => {
         if (up.error) throw new Error(up.error.message);
         return path;
       };
-      const file = await save(form.get("file"), "file", /\.(docx?|pdf|txt|rtf|pages|odt)$/i);
-      const photo = await save(form.get("photo"), "photo", /\.(jpe?g|png|heic|heif|webp|gif)$/i);
+      const prev = (await db.from("writer_posts").select("file,photo").eq("writer_id", me.id).eq("issue", next).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
+      const due = D.of(me.id);
+      if (prev && Date.now() > Date.parse(due)) return json({ error: "The deadline passed, so it can't be changed here anymore. Message the editors if something needs fixing." }, 403);
+      const file = await save(form.get("file"), "file", /\.(docx?|pdf|txt|rtf|pages|odt)$/i) || (prev && data.keepfile !== "0" ? prev.file : "");
+      const photo = await save(form.get("photo"), "photo", /\.(jpe?g|png|heic|heif|webp|gif)$/i) || (prev ? prev.photo : "");
       if (!body && !file) return json({ error: "Type your column or attach a file first." }, 400);
-      const ins = await db.from("writer_posts").insert({ writer_id: me.id, issue: next, body, file, photo });
+      const ins = await db.from("writer_posts").insert({ writer_id: me.id, issue: next, body, file, photo, due });
       if (ins.error) throw new Error(ins.error.message);
+      if (prev) { // an edit: no email, just a pop-up for the editors
+        await push(db, { kind: "editor" }, `${me.name} updated ${me.col || "their column"}`, `For issue #${next}`, `/writers/editors/`);
+        return json({ ok: true, edited: true, ...(await mine()) });
+      }
       const link = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 24 * 7)).data?.signedUrl ?? "" : "";
       const fl = await link(file), ph = await link(photo);
       await mail(key, TEAM, `New column: ${me.col || "Column"} by ${me.name} (#${next})`, frame("Writers Corner",
@@ -193,19 +225,20 @@ Deno.serve(async (req) => {
          ${body ? `<div style="white-space:pre-wrap;margin-top:14px;padding:16px 18px;background:#F5F6F8;border-left:5px solid #F6E58D">${esc(body)}</div>` : ""}`,
         { text: "Open the Editors page", href: `${SITE}/writers/editors/` }), me.email);
       await push(db, { kind: "editor" }, `${me.name} sent in ${me.col || "their column"}`, `For issue #${next}`, `/writers/editors/`);
-      return json({ ok: true, next, posts: await myPosts() });
+      return json({ ok: true, ...(await mine()) });
     }
 
     // ---------- editors ----------
     if (action === "elogin") {
       const ws = (await db.from("writers").select("id,name,col,email").eq("active", true).order("name")).data ?? [];
-      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,created_at").order("created_at", { ascending: false }).limit(80)).data ?? [];
+      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,created_at").order("created_at", { ascending: false }).limit(120)).data ?? [];
+      await db.from("writer_posts").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
       const sign = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 4)).data?.signedUrl ?? "" : "";
       const out = await Promise.all(posts.map(async (p) => ({ ...p, file: p.file ? { name: p.file.split("/").pop()!.replace(/^\d+-/, ""), url: await sign(p.file) } : null, photo: p.photo ? await sign(p.photo) : "" })));
       const last = (await db.from("writer_msgs").select("room,id,who,created_at").order("id", { ascending: false }).limit(400)).data ?? [];
       const lastBy: Record<string, { id: number; who: string; at: string }> = {};
       for (const m of last) if (!lastBy[m.room]) lastBy[m.room] = { id: m.id, who: m.who, at: m.created_at };
-      return json({ id: me.id, name: me.name, next, due: D.base, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
+      return json({ id: me.id, name: me.name, next, due: D.base, words: D.words, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
     }
     if (action === "due") {
       const due = String(data.due || ""), w = String(data.writer || "");
@@ -219,6 +252,21 @@ Deno.serve(async (req) => {
       const st = (await db.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
       if (st.issue === next) await db.from("settings").upsert({ key: "writers_state", value: { ...st, reminded: w ? (st.reminded ?? []).filter((x: string) => x !== w) : [] } });
       return json({ ok: true, due: nv.due || defaultDue(), writers: nv.writers });
+    }
+    if (action === "words") {
+      const n = Math.max(0, Math.min(5000, Math.round(Number(data.words) || 0)));
+      const v = D.raw.issue === next ? D.raw : {};
+      await db.from("settings").upsert({ key: "writers_due", value: { ...v, issue: next, words: n } });
+      return json({ ok: true, words: n });
+    }
+    if (action === "pin") {
+      const id = Number(data.id) || 0;
+      if (!id) { await db.from("settings").upsert({ key: "writers_pin", value: {} }); return json({ ok: true, pinned: null }); }
+      const m = (await db.from("writer_msgs").select("id,author,body,created_at").eq("id", id).eq("room", "group").maybeSingle()).data;
+      if (!m) return json({ error: "Only group messages can be pinned." }, 400);
+      await db.from("settings").upsert({ key: "writers_pin", value: m });
+      await push(db, { kind: "writer" }, "Pinned by the editors", m.body.slice(0, 120), "/writers/#chat");
+      return json({ ok: true, pinned: m });
     }
     if (action === "done") {
       const { error } = await db.from("writer_posts").update({ done: !!data.done }).eq("id", Number(data.id));
