@@ -42,6 +42,17 @@ form.send h2{grid-column:1/-1;font:400 clamp(34px,4vw,54px)/1 var(--d);margin:0}
 textarea{width:100%;min-height:320px;border:3px solid var(--ink);padding:16px;font:17px/1.6 var(--b);resize:vertical;color:var(--ink)}
 textarea:focus{outline:4px solid var(--sun)}
 .count{font-size:13px;color:#555;margin-top:6px}
+/* the send box looks like their real column in the paper */
+.paper{--pc:#1f5fa8;background:#FFF7E2;border:4px solid var(--pc);border-radius:10px;overflow:hidden;position:relative;box-shadow:10px 10px 0 var(--ink)}
+.phead{position:relative;display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-height:74px;padding:10px 150px 10px 20px;background:var(--pc);clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 140px) 100%,calc(100% - 160px) 70%,0 70%,0 0);padding-bottom:30px}
+.ptitle{font:400 34px/1 var(--d);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.3);letter-spacing:.5px}
+.pby{font:italic 600 19px var(--b);color:#fff}
+.pface{position:absolute;top:8px;right:14px;width:122px;height:122px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%);z-index:2}
+.pface i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 44px var(--d);font-style:normal;color:var(--pc)}
+.paper textarea#body{border:0;background:transparent;min-height:380px;padding:4px 22px 20px;font:17px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:none;overflow:hidden;margin-top:-6px}
+.paper textarea#body:focus{outline:0}
+.paper:focus-within{outline:4px solid var(--sun);outline-offset:4px}
+.paper .tip{position:absolute;right:16px;bottom:10px;font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;color:var(--pc);opacity:.6}
 .side{display:flex;flex-direction:column;gap:14px}
 .drop{display:block;border:3px dashed var(--ink);padding:22px;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
 .drop:hover,.drop.over{background:#FFF8CF;transform:translate(-3px,-3px);box-shadow:6px 6px 0 var(--ink)}
@@ -130,7 +141,7 @@ textarea:focus{outline:4px solid var(--sun)}
     <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div><div class="streak" id="stk" hidden></div><button type="button" class="remind" id="rem" hidden>Turn on phone reminders</button><button type="button" class="skipb" id="skip">Skip this week</button></div></section>
   <form class="send" id="sf">
     <h2 id="fh"></h2>
-    <div><textarea id="body" name="body" placeholder="Type or paste your column here…"></textarea><div class="count" id="cnt">0 words</div></div>
+    <div><div class="paper" id="paper"><div class="phead"><span class="ptitle" id="ptitle">Your Column</span><span class="pby" id="pby"></span></div><div class="pface"><i id="pface"></i></div><textarea id="body" name="body" placeholder="Start typing your column here. This is how it looks in the paper…" aria-label="Your column"></textarea><span class="tip">How it looks in the paper</span></div><div class="count" id="cnt">0 words</div></div>
     <div class="side">
       <label class="drop" id="d1"><b>Word or PDF</b><span data-empty="Or drop your file here">Or drop your file here</span><input type="file" name="file" accept=".doc,.docx,.pdf,.txt,.rtf,.pages,.odt"></label>
       <label class="drop" id="d2"><b>Your photo</b><span data-empty="New headshot? Optional">New headshot? Optional</span><input type="file" name="photo" accept="image/*"></label>
@@ -183,7 +194,8 @@ function openDesk(){
   $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
   const first=ME.name.split(' ')[0],col=ME.col||'column';
   $('hi').textContent='Hey '+first+'.';$('sub').textContent=`Your ${col} for issue #${ME.next} is due ${dueTxt()}.`;
-  $('due').textContent=`#${ME.next} deadline · ${dueTxt()}`;$('fh').textContent=`This week's ${col}`;
+  $('due').textContent=`#${ME.next} deadline · ${dueTxt()}`;
+  $('ptitle').textContent=col;$('pby').textContent='By: '+ME.name;$('pface').textContent=ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);$('fh').textContent=`This week's ${col}`;
   clearInterval(clockT);const go=()=>{let s=Math.max(0,(nextDeadline()-new Date())/1000|0);const D=s/86400|0;s%=86400;const h=s/3600|0;s%=3600;
     $('clock').innerHTML=`<div><b>${D}</b><i>Days</i></div><div><b>${pad(h)}</b><i>Hrs</i></div><div><b>${pad(s/60|0)}</b><i>Min</i></div><div><b>${pad(s%60)}</b><i>Sec</i></div>`};go();clockT=setInterval(go,1000);
   const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`;
@@ -207,7 +219,9 @@ function drawSent(){
     return `<li>${p.body||fin?`<details ${fin&&p.issue===ME.next?'open':''}><summary>${info}${fin?' <span class="stamp">Final ready</span>':''}</summary>${fin}${p.body?(fin?'<div class="finalh" style="color:#aaa">What you sent</div>':'')+`<pre>${esc(p.body)}</pre>`:''}</details>`:info}</li>`}).join('');
 }
 $('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};
-$('body').oninput=()=>{const n=$('body').value.trim()?$('body').value.trim().split(/\s+/).length:0,g=ME&&ME.words;
+const grow=()=>{const b=$('body');b.style.height='auto';b.style.height=Math.max(380,b.scrollHeight)+'px'};
+$('body').addEventListener('input',grow);
+$('body').oninput=()=>{grow();const n=$('body').value.trim()?$('body').value.trim().split(/\s+/).length:0,g=ME&&ME.words;
   $('cnt').textContent=g?`${n} / ${g} words${n>g?' · '+(n-g)+' over':''}`:n+' word'+(n===1?'':'s');$('cnt').classList.toggle('over',!!g&&n>g)};
 document.querySelectorAll('.drop').forEach(l=>{
   const inp=l.querySelector('input'),sp=l.querySelector('span');
@@ -246,7 +260,24 @@ async function loadPast(){
   PAST=ent.filter(e=>slugify(e.by)===me).sort((a,b)=>b.num-a.num).map(e=>({...e,date:date.get(e.num)}));
   $('ph').innerHTML=PAST.length?`Your <em>${PAST.length}</em> column${PAST.length===1?'':'s'}`:'Your columns';
   $('wall').innerHTML=PAST.length?'':'<p class="empty">Once your first column runs in the paper, it shows up here.</p>';SHOWN=0;drawPast();
+  if(PAST[0])paperFrom(PAST[0].src);
   if(location.hash==='#new'&&PAST[0]&&PAST[0].num===ME.latest)document.querySelector('.past').scrollIntoView({behavior:'smooth'});
+}
+/* cut the face + header color out of their newest column image */
+function paperFrom(src){
+  const im=new Image();im.crossOrigin='anonymous';
+  im.onload=()=>{try{
+    const w=im.naturalWidth,c=document.createElement('canvas'),x=c.getContext('2d');
+    // header color: most colorful pixel in a strip right of the byline
+    c.width=w;c.height=im.naturalHeight;x.drawImage(im,0,0);let best=null,bs=-1;
+    for(let px=w*.5;px<w*.7;px+=w*.02)for(const py of [w*.02,w*.03,w*.045]){const [r,g,b]=x.getImageData(px|0,py|0,1,1).data,sat=Math.max(r,g,b)-Math.min(r,g,b);if(sat>bs&&Math.max(r,g,b)<235){bs=sat;best=[r,g,b]}}
+    if(best&&bs>40)$('paper').style.setProperty('--pc',`rgb(${best.join(',')})`);
+    // face: the hexagon in the top-right corner
+    const f=document.createElement('canvas'),sx=w*.775,sy=w*.008,sz=w*.21;f.width=f.height=240;
+    f.getContext('2d').drawImage(im,sx,sy,sz,sz,0,0,240,240);
+    $('pface').style.backgroundImage=`url(${f.toDataURL('image/jpeg',.9)})`;$('pface').textContent='';
+  }catch(e){}};
+  im.src=src;
 }
 function drawPast(){
   const next=PAST.slice(SHOWN,SHOWN+24);SHOWN+=next.length;
