@@ -93,6 +93,20 @@ alter table writer_skips enable row level security;
 drop policy if exists "admins read writer skips" on writer_skips;
 create policy "admins read writer skips" on writer_skips for select using (is_admin());
 
+-- Editors' private notes on an article (writers never see these)
+create table if not exists writer_notes (
+  id         bigint generated always as identity primary key,
+  post_id    bigint not null references writer_posts(id) on delete cascade,
+  editor_id  uuid,
+  author     text not null default '',
+  body       text not null check (length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index if not exists writer_notes_post on writer_notes (post_id);
+alter table writer_notes enable row level security;
+drop policy if exists "admins read writer notes" on writer_notes;
+create policy "admins read writer notes" on writer_notes for select using (is_admin());
+
 -- Every hour: the robot reminds any writer whose deadline is less than 24 hours away and who hasn't sent in yet (once per issue)
 create extension if not exists pg_cron;
 create extension if not exists pg_net;

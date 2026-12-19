@@ -4,7 +4,7 @@
 // Writers:  login {pin} · submit (form: pin, body, file, photo; again = edit, until the deadline) · chat {pin, room:'me'|'group', after} · say (form or json: pin, room, body, photo) · push {pin, sub}
 // Editors:  elogin {pin} · echat · esay · due {pin, due, writer?} · words {pin, words} · pin {pin, id} (pin a group message, 0 = unpin) · done {pin, id, done} · epush
 // Only editors can post in the group room. Writers see "Got it" once an editor has opened the Editors page after they sent in.
-// Writers also: skip {pin, on} (skip this week). Editors also: final {pin, id, final} (how it'll run).
+// Writers also: skip {pin, on} (skip this week); login includes a leaderboard. Editors also: final {pin, id, final} (how it'll run) · note {pin, id, body} (private editor note).
 // Timer:    remind {} (every hour): email + phone pop-up to writers whose deadline is under 24 hours away and who haven't sent in or skipped (once per issue);
 //           and when a new issue comes out, a pop-up to every writer (once per issue)
 //
@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     const guard = (await db.from("settings").select("value").eq("key", "writers_guard").maybeSingle()).data?.value ?? {};
     const now = Date.now();
     if (guard.until && now < guard.until) return json({ error: "Too many wrong PINs. Try again in 10 minutes." }, 429);
-    const isEd = action.startsWith("e") || ["due", "done", "words", "pin", "final"].includes(action);
+    const isEd = action.startsWith("e") || ["due", "done", "words", "pin", "final", "note"].includes(action);
     const people = (await db.from(isEd ? "editors" : "writers").select(isEd ? "id,name,pin_hash" : "id,name,col,email,pin_hash").eq("active", true)).data ?? [];
     let me: Record<string, string> | undefined;
     for (const p of people as Record<string, string>[]) if (p.pin_hash === await sha(`${p.id}:${pin}`)) { me = p; break; }
@@ -193,19 +193,24 @@ Deno.serve(async (req) => {
     // ---------- writers ----------
     const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
       .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "" }));
-    // on-time streak: issues in a row (newest first) where their first send beat the deadline
-    const streak = async () => {
-      const all = (await db.from("writer_posts").select("issue,due,created_at").eq("writer_id", me!.id).order("created_at")).data ?? [];
+    // on-time streak: issues in a row (newest first) where their first send beat the deadline (skipped weeks don't break it)
+    const allPosts = (await db.from("writer_posts").select("writer_id,issue,due,created_at").order("created_at")).data ?? [];
+    const allSkips = (await db.from("writer_skips").select("writer_id,issue")).data ?? [];
+    const streakOf = (id: string) => {
       const first = new Map<number, { due: string | null; created_at: string }>();
-      for (const p of all) if (!first.has(p.issue)) first.set(p.issue, p);
-      const skips = new Set(((await db.from("writer_skips").select("issue").eq("writer_id", me!.id)).data ?? []).map((k) => k.issue));
+      for (const p of allPosts) if (p.writer_id === id && !first.has(p.issue)) first.set(p.issue, p);
+      const skips = new Set(allSkips.filter((k) => k.writer_id === id).map((k) => k.issue));
       let n = 0, i = first.has(next) || skips.has(next) ? next : next - 1;
       while (first.has(i) || skips.has(i)) { const p = first.get(i); if (p) { if (p.due && p.created_at > p.due) break; n++; } i--; }
       return n;
     };
+    const streak = async () => streakOf(me!.id);
     const mine = async () => ({ id: me!.id, name: me!.name, col: me!.col, next, latest, due: D.of(me!.id), words: D.words,
       skip: !!(await db.from("writer_skips").select("issue").eq("writer_id", me!.id).eq("issue", next).maybeSingle()).data, streak: await streak(), posts: await myPosts(), vapid: VAPID_PUBLIC });
-    if (action === "login") return json(await mine());
+    if (action === "login") {
+      const ws = (await db.from("writers").select("id,name,col").eq("active", true)).data ?? [];
+      return json({ ...(await mine()), board: ws.map((w) => ({ name: w.name, col: w.col, streak: streakOf(w.id), me: w.id === me!.id })) });
+    }
     if (action === "skip") {
       if (data.on) {
         await db.from("writer_skips").upsert({ writer_id: me.id, issue: next });
@@ -264,7 +269,8 @@ Deno.serve(async (req) => {
       const lastBy: Record<string, { id: number; who: string; at: string }> = {};
       for (const m of last) if (!lastBy[m.room]) lastBy[m.room] = { id: m.id, who: m.who, at: m.created_at };
       const skips = new Set(((await db.from("writer_skips").select("writer_id").eq("issue", next)).data ?? []).map((k) => k.writer_id));
-      return json({ id: me.id, name: me.name, next, due: D.base, words: D.words, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next), skip: skips.has(w.id) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
+      const notes = posts.length ? (await db.from("writer_notes").select("id,post_id,author,body,created_at").in("post_id", posts.map((p) => p.id)).order("id")).data ?? [] : [];
+      return json({ id: me.id, name: me.name, next, due: D.base, words: D.words, notes, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next), skip: skips.has(w.id) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
     }
     if (action === "due") {
       const due = String(data.due || ""), w = String(data.writer || "");
@@ -294,9 +300,19 @@ Deno.serve(async (req) => {
       await push(db, { kind: "writer" }, "Pinned by the editors", m.body.slice(0, 120), "/writers/#chat");
       return json({ ok: true, pinned: m });
     }
+    if (action === "note") {
+      const body = String(data.body || "").trim().slice(0, 2000);
+      if (!body) return json({ error: "Type a note first." }, 400);
+      const ins = await db.from("writer_notes").insert({ post_id: Number(data.id), editor_id: me.id, author: me.name, body }).select("id,post_id,author,body,created_at").single();
+      if (ins.error) throw new Error(ins.error.message);
+      return json({ note: ins.data });
+    }
     if (action === "final") {
       const final = String(data.final || "").slice(0, 60000);
-      const row = (await db.from("writer_posts").update({ final }).eq("id", Number(data.id)).select("writer_id,issue").single()).data;
+      const upd: Record<string, string> = { final };
+      if (typeof data.title === "string" && data.title.trim()) upd.title = data.title.trim().slice(0, 120);
+      if (typeof data.byline === "string" && data.byline.trim()) upd.byline = data.byline.trim().slice(0, 120);
+      const row = (await db.from("writer_posts").update(upd).eq("id", Number(data.id)).select("writer_id,issue").single()).data;
       if (row && final) await push(db, { kind: "writer", ids: [row.writer_id] }, "Here's how it'll run", `The editors finished your column for #${row.issue}.`, "/writers/#sent");
       return json({ ok: true });
     }

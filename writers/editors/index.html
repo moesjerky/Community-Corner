@@ -83,8 +83,35 @@
 .oldv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:#999;color:#fff;padding:2px 7px;margin-left:6px}
 .newv{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:var(--green);color:#fff;padding:2px 7px;margin-left:6px}
 .wlist .dot.skip{background:repeating-linear-gradient(45deg,#999 0 3px,#fff 3px 6px);border-color:#999}
-.finbox{margin-top:10px;display:none}.finbox.open{display:block}
-.finbox textarea{width:100%;min-height:160px;font:15px/1.6 var(--b);padding:10px;border:2px solid var(--ink)}
+.finbox{margin-top:14px;display:none}.finbox.open{display:block}
+.finbox .btn.red{margin-top:16px}
+/* the final version is edited right inside their column, like it prints */
+.paper{--pc:#1f5fa8;background:#FFF7E2;border:4px solid var(--pc);border-radius:10px;overflow:hidden;position:relative;box-shadow:8px 8px 0 var(--ink);max-width:760px}
+.phead{position:relative;display:flex;align-items:baseline;align-content:center;gap:6px 16px;flex-wrap:wrap;min-height:100px;padding:16px 130px 12px 18px;background:var(--pc)}
+.ptitle{font:400 30px/1 var(--d);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.3)}
+.pby{font:italic 600 17px var(--b);color:#fff}
+.ptitle[contenteditable],.pby span[contenteditable]{outline:0;border-bottom:2px dashed rgba(255,255,255,.55)}
+.pface{position:absolute;top:6px;right:12px;width:90px;height:90px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%)}
+.pface i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 36px var(--d);font-style:normal;color:var(--pc)}
+.paper textarea{width:100%;border:0;background:transparent;min-height:300px;padding:16px 18px 20px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:vertical}
+.paper textarea:focus{outline:0}.paper:focus-within{outline:4px solid var(--sun);outline-offset:3px}
+/* private editor notes */
+.notes{margin-top:12px;border-left:5px solid var(--red);padding:6px 0 6px 12px;background:#FFF5F5}
+.notes .nh{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;color:var(--red)}
+.notes .n{font-size:14px;margin:4px 0}.notes .n small{opacity:.6}
+.nadd{display:flex;gap:6px;margin-top:6px}.nadd input{flex:1;font:14px var(--b);padding:7px 9px;border:2px solid var(--ink)}
+.nadd .btn{font-size:13px;padding:7px 10px}
+/* lineup card */
+.lineup{margin:0 clamp(16px,4vw,48px) 28px;background:#FFF7E2;color:var(--ink);border:6px solid var(--sun);box-shadow:12px 12px 0 #000}
+.lineup h2{font:400 clamp(40px,5vw,70px)/.9 var(--d);margin:0;padding:18px 22px 12px;border-bottom:4px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.lineup h2 span{font:700 14px var(--b);letter-spacing:2px;text-transform:uppercase;opacity:.7}
+.lrow{display:grid;grid-template-columns:56px 1.3fr 1fr 1.2fr 130px;gap:14px;align-items:center;padding:12px 22px;border-bottom:2px solid #E6DCC0;cursor:pointer;transition:background .12s}
+.lrow:hover{background:#FFEFB0}
+.lrow .no{font:400 34px var(--d);color:#B9AE90}
+.lrow .c{font:400 26px/1 var(--d)}.lrow .w{font-weight:700}.lrow .d{font-size:14px;opacity:.75}
+.lst{justify-self:end;font:400 22px var(--d);padding:2px 12px;border:4px solid;transform:rotate(-4deg)}
+.lst.in{color:var(--green)}.lst.out{color:var(--red)}.lst.skip{color:#888}
+@media(max-width:900px){.lrow{grid-template-columns:40px 1fr 110px}.lrow .w,.lrow .d{grid-column:2}.lrow .lst{grid-row:1/4;grid-column:3}}
 .hasfin{font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;background:var(--ink);color:var(--sun);padding:2px 7px;margin-left:6px}
 .sign{text-align:center;padding:50px 16px 60px;font:400 clamp(56px,10vw,150px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
 @media(max-width:900px){.hero,.cols{grid-template-columns:1fr}}
@@ -106,6 +133,7 @@
       <div class="note" id="dueMsg"></div>
     </div>
   </section>
+  <section class="lineup"><h2 id="lh"></h2><div id="lineup"></div></section>
   <section class="cols">
     <aside class="panel"><h2>Writers</h2><div class="wlist" id="wlist"></div></aside>
     <div class="main">
@@ -148,6 +176,24 @@ async function login(pin,quiet){
 }
 $('out').onclick=()=>{try{sessionStorage.removeItem('cce')}catch(e){}location.reload()};
 
+/* their newest column in the paper: header color + face for the template */
+const slug=t=>String(t||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let COLS=null;const LOOK={};
+async function loadCols(){if(COLS)return COLS;
+  const [d,rows]=await Promise.all([fetch('../../columns.json').then(r=>r.json()).catch(()=>({entries:[],columns:[],slugs:[]})),
+    fetch(`${CFG.supabaseUrl}/rest/v1/issues?select=num,columns&published=eq.true&columns=not.is.null`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+  COLS={};const put=(by,num,src)=>{const k=slug(by);if(!COLS[k]||COLS[k].num<num)COLS[k]={num,src}};
+  d.entries.forEach(e=>put(e[2],e[0],`../../columns/${e[0]}/${d.slugs[e[1]]}.jpg`));
+  rows.forEach(i=>(i.columns||[]).forEach(c=>{if(c&&c.img&&c.by)put(c.by,i.num,c.img)}));return COLS}
+async function dressPaper(el){
+  const who=slug(el.dataset.who);if(!LOOK[who]){const c=(await loadCols())[who];if(!c)return;
+    LOOK[who]=await new Promise(ok=>{const im=new Image();im.crossOrigin='anonymous';im.onerror=()=>ok({});im.onload=()=>{try{
+      const w=im.naturalWidth,cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=w;cv.height=im.naturalHeight;x.drawImage(im,0,0);let best=null,bs=-1;
+      for(let px=w*.5;px<w*.7;px+=w*.02)for(const py of [w*.02,w*.03,w*.045]){const [r,g,b]=x.getImageData(px|0,py|0,1,1).data,sat=Math.max(r,g,b)-Math.min(r,g,b);if(sat>bs&&Math.max(r,g,b)<235){bs=sat;best=[r,g,b]}}
+      const f=document.createElement('canvas');f.width=f.height=200;f.getContext('2d').drawImage(im,w*.775,w*.008,w*.21,w*.21,0,0,200,200);
+      ok({color:best&&bs>40?`rgb(${best.join(',')})`:'',face:f.toDataURL('image/jpeg',.9)})}catch(e){ok({})}};im.src=c.src})}
+  const L=LOOK[who];if(L.color)el.style.setProperty('--pc',L.color);if(L.face){const i=el.querySelector('.pface i');i.style.backgroundImage=`url(${L.face})`;i.textContent=''}
+}
 function open(){
   $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
   $('hi').textContent='Hey '+ED.name.split(' ')[0]+'.';
@@ -165,6 +211,15 @@ function draw(){
   $('wlist').innerHTML=`<button type="button" class="grp ${ROOM==='group'?'on':''}" data-room="group"><span class="dot" style="border-style:dashed"></span><span><b>Everyone</b><small>Group chat</small></span>${unread('group')?'<i>new</i>':''}</button>`+
     ws.map(w=>`<button type="button" class="${ROOM===w.id?'on':''}" data-room="${w.id}"><span class="dot ${w.sent?'ok':w.skip?'skip':''}" title="${w.sent?'Sent in':w.skip?'Skipping':'Not yet'}"></span><span><b>${esc(w.name)}</b><small>${w.skip&&!w.sent?'<b style="display:inline;color:var(--red)">Skipping</b> · ':''}${esc(w.col||'')}${w.due?' · own deadline':''}</small></span>${unread(w.id)?'<i>new</i>':''}</button>`).join('');
   $('wlist').querySelectorAll('[data-room]').forEach(b=>b.onclick=()=>openChat(b.dataset.room));
+  /* lineup: every column slot for this issue */
+  const cur=new Map();[...ED.posts].reverse().forEach(p=>{if(p.issue===ED.next)cur.set(p.writer_id,p)});
+  const order=w=>w.sent?2:w.skip?1:0;
+  $('lh').innerHTML=`Issue #${ED.next} lineup<span>${inn} in · ${ws.length-inn-skp} out${skp?` · ${skp} skipping`:''}</span>`;
+  $('lineup').innerHTML=[...ws].sort((a,b)=>order(a)-order(b)||a.col.localeCompare(b.col)).map((w,i)=>{const p=cur.get(w.id);
+    return `<div class="lrow" data-go="${w.id}"><span class="no">${i+1}</span><span class="c">${esc(p&&p.title||w.col||'Column')}</span><span class="w">${esc(w.name)}</span><span class="d">${w.sent&&p?'Sent '+when(p.created_at):w.skip?'Skipping this week':'Due '+when(w.due||ED.due)}</span><span class="lst ${w.sent?'in':w.skip?'skip':'out'}">${w.sent?'IN':w.skip?'SKIP':'OUT'}</span></div>`}).join('')||'<p class="empty">No writers yet. Add them in the admin\'s Writers tab.</p>';
+  $('lineup').querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{openChat(r.dataset.go);$('chat').scrollIntoView({behavior:'smooth',block:'center'})});
+  // don't wipe an editor's half-written final version or note
+  if([...document.querySelectorAll('.finbox.open,.nadd input')].some(e=>e.classList.contains('open')||e.value))return;
   const byId=new Map(ws.map(w=>[w.id,w]));
   const seenV=new Map(),cnt=new Map();ED.posts.forEach(p=>{const k=p.writer_id+'/'+p.issue;cnt.set(k,(cnt.get(k)||0)+1)});
   $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''},k=p.writer_id+'/'+p.issue,old=seenV.has(k);seenV.set(k,1);const tagV=old?'<span class="oldv">Older version</span>':cnt.get(k)>1?'<span class="newv">Newest</span>':'';return `<div class="p ${p.done||old?'done':''}">
@@ -172,11 +227,16 @@ function draw(){
     <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
     ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}${old?'':`<button class="btn alt" type="button" data-fin="${p.id}">${p.final?'Edit final':'Final version'}</button>`}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
     ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}
-    <div class="finbox" id="fb-${p.id}"><p style="margin:0 0 6px;font-size:14px"><b>How it'll run.</b> Paste the edited text. The writer sees it under their article.</p><textarea>${esc(p.final||p.body||'')}</textarea><button class="btn red" type="button" data-fsave="${p.id}">Send to writer</button></div></div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
+    ${old?'':`<div class="notes"><div class="nh">Editors only</div>${(ED.notes||[]).filter(n=>n.post_id===p.id).map(n=>`<div class="n"><b>${esc(n.author)}:</b> ${esc(n.body)} <small>${when(n.created_at)}</small></div>`).join('')}<form class="nadd" data-note="${p.id}"><input placeholder="Private note for the other editors…" aria-label="Private note"><button class="btn alt" type="submit">Add note</button></form></div>`}
+    <div class="finbox" id="fb-${p.id}"><p style="margin:0 0 10px;font-size:14px"><b>How it'll run.</b> Fix it right in the column. The writer sees this version.</p>
+      <div class="paper" data-who="${esc(w.name)}"><div class="phead"><span class="ptitle" contenteditable="plaintext-only" spellcheck="false">${esc(p.title||w.col||'Column')}</span><span class="pby">By: <span contenteditable="plaintext-only" spellcheck="false">${esc(p.byline||w.name)}</span></span></div><div class="pface"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div><textarea aria-label="Final text">${esc(p.final||p.body||'')}</textarea></div>
+      <button class="btn red" type="button" data-fsave="${p.id}">Send to writer</button></div></div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
   $('posts').querySelectorAll('pre').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
   $('posts').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(ED.posts.find(p=>p.id==b.dataset.copy).body);b.textContent='Copied!'});
-  $('posts').querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>$('fb-'+b.dataset.fin).classList.toggle('open'));
-  $('posts').querySelectorAll('[data-fsave]').forEach(b=>b.onclick=async()=>{const t=$('fb-'+b.dataset.fsave).querySelector('textarea').value;b.disabled=true;try{await call({action:'final',pin:PIN,id:+b.dataset.fsave,final:t});b.textContent='Sent!';setTimeout(refresh,800)}catch(e){alert(e.message);b.disabled=false}});
+  $('posts').querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{const fb=$('fb-'+b.dataset.fin);fb.classList.toggle('open');if(fb.classList.contains('open'))dressPaper(fb.querySelector('.paper'))});
+  $('posts').querySelectorAll('.nadd').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const i=f.querySelector('input'),t=i.value.trim();if(!t)return;
+    try{const j=await call({action:'note',pin:PIN,id:+f.dataset.note,body:t});(ED.notes=ED.notes||[]).push(j.note);f.insertAdjacentHTML('beforebegin',`<div class="n"><b>${esc(j.note.author)}:</b> ${esc(j.note.body)} <small>just now</small></div>`);i.value=''}catch(err){alert(err.message)}});
+  $('posts').querySelectorAll('[data-fsave]').forEach(b=>b.onclick=async()=>{const fb=$('fb-'+b.dataset.fsave),t=fb.querySelector('textarea').value,[ti,by]=fb.querySelectorAll('[contenteditable]');b.disabled=true;try{await call({action:'final',pin:PIN,id:+b.dataset.fsave,final:t,title:ti.textContent.trim(),byline:by.textContent.trim()});fb.classList.remove('open');b.textContent='Sent!';setTimeout(refresh,800)}catch(e){alert(e.message);b.disabled=false}});
   $('posts').querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await call({action:'done',pin:PIN,id:+b.dataset.done,done:b.dataset.v==='1'});refresh()}catch(e){alert(e.message)}});
 }
 /* deadlines */

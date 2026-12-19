@@ -121,6 +121,17 @@ textarea:focus{outline:4px solid var(--sun)}
 .finalh{font:700 12px var(--b);letter-spacing:2px;text-transform:uppercase;color:#7dff9e;margin-top:10px}
 .clip{position:relative}
 .clip .newst{position:absolute;top:-12px;right:-10px;background:var(--red);color:#fff;font:400 22px var(--d);padding:4px 12px;transform:rotate(6deg);box-shadow:3px 3px 0 var(--ink);z-index:2}
+.lb{margin:40px clamp(16px,4vw,48px) 0;background:#000;border:8px solid #1c2c48;padding:clamp(20px,3vw,36px)}
+.lb h2{font:400 clamp(44px,6vw,84px)/.9 var(--d);color:var(--sun);margin:0 0 22px}
+.lbcols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.lbcols h3{font:700 13px var(--b);letter-spacing:3px;text-transform:uppercase;color:#888;margin:0 0 10px}
+.lbrow{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;padding:8px 0;border-bottom:2px solid #1a1a1a}
+.lbrow .rk{font:400 26px var(--d);color:#555;text-align:right}
+.lbrow b{display:block;font-size:17px}.lbrow small{color:#888}
+.lbrow .num{font:400 44px/1 var(--d);color:#FFD23F;text-shadow:0 0 18px rgba(255,210,63,.35);min-width:70px;text-align:right}
+.lbrow.me{background:#1c2c48;margin:0 -12px;padding:8px 12px}.lbrow.me .rk{color:var(--sun)}
+.lbrow:first-of-type .rk{color:var(--sun)}
+@media(max-width:820px){.lbcols{grid-template-columns:1fr}}
 .sign{text-align:center;padding:60px 16px 70px;font:400 clamp(60px,12vw,180px)/.85 var(--d);color:var(--sun);border-top:4px solid var(--sun)}
 @media(max-width:820px){.hero,form.send{grid-template-columns:1fr}.top img{height:42px}}
 </style>
@@ -156,6 +167,7 @@ textarea:focus{outline:4px solid var(--sun)}
   <section class="chat" id="chat"><div class="ctabs"><button type="button" class="on" data-room="me">Editors<i id="u-me" hidden></i></button><button type="button" data-room="group">Everyone<i id="u-group" hidden></i></button></div>
     <div class="pinned" id="pinned" hidden></div><div class="msgs" id="msgs"></div>
     <form class="say" id="sayf"><textarea id="sayt" placeholder="Write a message…" aria-label="Message"></textarea><label class="pic" id="picl" title="Add a photo">Photo<input type="file" id="pic" accept="image/*"></label><button type="submit">Send</button></form><p class="readonly" id="ro" hidden>Only editors post here. Questions? Use the Editors tab.</p></section>
+  <section class="lb" id="lb" hidden><h2>Leaderboard</h2><div class="lbcols"><div><h3>Weeks in a row on time</h3><div id="lbS"></div></div><div><h3>Columns in the paper</h3><div id="lbC"></div></div></div></section>
   <section class="past"><h2 id="ph"></h2><p>Every one that ran in the paper. Tap Share to send one around.</p><div class="wall" id="wall"></div><button type="button" class="more" id="more" hidden>Show more</button></section>
   <div class="sign">Keep writing.</div>
 </main>
@@ -256,7 +268,15 @@ $('sf').onsubmit=async e=>{
 const BYFIX={'chanalee':'Chanalee, The Challah Fairy','the rabbi details':'The Rabbi','gabriella & mikayla':'Gabriella and Mikayla','gabriella':'Gabriella and Mikayla'};
 const COLFIX={'eg riddles':'EG Riddles','kaylee’s riddles':"Kaylee's Riddles","kaylee's riddles":"Kaylee's Riddles","what's up? all about":"What's Up?",'what’s up? all about':"What's Up?",'poem of the week':'Poem of the Week'};
 const fixBy=n=>BYFIX[String(n||'').toLowerCase()]||n||'',fixCol=n=>COLFIX[String(n).toLowerCase()]||n;
-let PAST=[],SHOWN=0;
+let PAST=[],SHOWN=0,COUNTS=null;
+/* leaderboard: every active writer, by on-time streak and by columns that ran */
+function drawBoard(){
+  const b=ME.board||[];if(!b.length||!COUNTS)return;$('lb').hidden=false;
+  const row=(w,i,n)=>`<div class="lbrow ${w.me?'me':''}"><span class="rk">${i+1}</span><span><b>${esc(w.me?'You':w.name)}</b><small>${esc(w.col||'')}</small></span><span class="num">${n}</span></div>`;
+  const top=(key,list)=>{const s=[...list].sort((a,c)=>key(c)-key(a)||a.name.localeCompare(c.name));let out=s.slice(0,8);const mi=s.findIndex(w=>w.me);if(mi>=8)out=[...out.slice(0,7),s[mi]];return out.map(w=>row(w,s.indexOf(w),key(w))).join('')};
+  const cnt=w=>COUNTS[slugify(fixBy(w.name))]||0;
+  $('lbS').innerHTML=top(w=>w.streak||0,b);$('lbC').innerHTML=top(cnt,b);
+}
 async function loadPast(){
   const [d,rows,iss]=await Promise.all([
     fetch('../columns.json').then(r=>r.json()).catch(()=>({entries:[],columns:[],slugs:[]})),
@@ -266,6 +286,7 @@ async function loadPast(){
   const ent=d.entries.map(e=>({num:e[0],col:d.columns[e[1]],slug:d.slugs[e[1]],by:fixBy(e[2]),src:`../columns/${e[0]}/${d.slugs[e[1]]}.jpg`}));
   ent.forEach(e=>have.add(e.num+'/'+e.slug));
   rows.forEach(i=>(i.columns||[]).forEach(c=>{if(!c||!c.name||!c.img)return;const nm=fixCol(c.name),sl=slugify(nm);if(!have.has(i.num+'/'+sl))ent.push({num:i.num,col:nm,slug:sl,by:fixBy(c.by),src:c.img})}));
+  COUNTS={};ent.forEach(e=>{const k=slugify(e.by);COUNTS[k]=(COUNTS[k]||0)+1});drawBoard();
   PAST=ent.filter(e=>slugify(e.by)===me).sort((a,b)=>b.num-a.num).map(e=>({...e,date:date.get(e.num)}));
   $('ph').innerHTML=PAST.length?`Your <em>${PAST.length}</em> column${PAST.length===1?'':'s'}`:'Your columns';
   $('wall').innerHTML=PAST.length?'':'<p class="empty">Once your first column runs in the paper, it shows up here.</p>';SHOWN=0;drawPast();
