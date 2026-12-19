@@ -30,6 +30,8 @@ create table if not exists writer_posts (
 );
 alter table writer_posts add column if not exists due timestamptz;
 alter table writer_posts add column if not exists seen_at timestamptz;
+alter table writer_posts add column if not exists title text not null default '';    -- article name they typed in the header
+alter table writer_posts add column if not exists byline text not null default '';   -- their name as they typed it
 alter table writer_posts add column if not exists final text not null default '';   -- how it'll run (editor pastes the edited text)
 create index if not exists writer_posts_issue on writer_posts (issue desc);
 alter table writer_posts enable row level security;

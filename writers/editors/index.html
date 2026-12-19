@@ -168,7 +168,7 @@ function draw(){
   const byId=new Map(ws.map(w=>[w.id,w]));
   const seenV=new Map(),cnt=new Map();ED.posts.forEach(p=>{const k=p.writer_id+'/'+p.issue;cnt.set(k,(cnt.get(k)||0)+1)});
   $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''},k=p.writer_id+'/'+p.issue,old=seenV.has(k);seenV.set(k,1);const tagV=old?'<span class="oldv">Older version</span>':cnt.get(k)>1?'<span class="newv">Newest</span>':'';return `<div class="p ${p.done||old?'done':''}">
-    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(w.col||'Column')}</b> by ${esc(w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}${p.final&&!old?'<span class="hasfin">Final sent</span>':''}</div>
+    <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(p.title||w.col||'Column')}</b> by ${esc(p.byline||w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}${p.final&&!old?'<span class="hasfin">Final sent</span>':''}</div>
     <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
     ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}${old?'':`<button class="btn alt" type="button" data-fin="${p.id}">${p.final?'Edit final':'Final version'}</button>`}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
     ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}

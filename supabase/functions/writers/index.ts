@@ -191,8 +191,8 @@ Deno.serve(async (req) => {
     }
 
     // ---------- writers ----------
-    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,seen_at,final,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
-      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "" }));
+    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
+      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "" }));
     // on-time streak: issues in a row (newest first) where their first send beat the deadline
     const streak = async () => {
       const all = (await db.from("writer_posts").select("issue,due,created_at").eq("writer_id", me!.id).order("created_at")).data ?? [];
@@ -232,7 +232,8 @@ Deno.serve(async (req) => {
       const file = await save(form.get("file"), "file", /\.(docx?|pdf|txt|rtf|pages|odt)$/i) || (prev && data.keepfile !== "0" ? prev.file : "");
       const photo = await save(form.get("photo"), "photo", /\.(jpe?g|png|heic|heif|webp|gif)$/i) || (prev ? prev.photo : "");
       if (!body && !file) return json({ error: "Type your column or attach a file first." }, 400);
-      const ins = await db.from("writer_posts").insert({ writer_id: me.id, issue: next, body, file, photo, due });
+      const title = String(data.title || "").trim().slice(0, 120), byline = String(data.byline || "").trim().slice(0, 120);
+      const ins = await db.from("writer_posts").insert({ writer_id: me.id, issue: next, body, file, photo, due, title, byline });
       await db.from("writer_skips").delete().eq("writer_id", me.id).eq("issue", next);
       if (ins.error) throw new Error(ins.error.message);
       if (prev) { // an edit: no email, just a pop-up for the editors
@@ -241,9 +242,9 @@ Deno.serve(async (req) => {
       }
       const link = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 24 * 7)).data?.signedUrl ?? "" : "";
       const fl = await link(file), ph = await link(photo);
-      await mail(key, TEAM, `New column: ${me.col || "Column"} by ${me.name} (#${next})`, frame("Writers Corner",
+      await mail(key, TEAM, `New column: ${title || me.col || "Column"} by ${byline || me.name} (#${next})`, frame("Writers Corner",
         `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#C3262E">For issue #${next}</div>
-         <div style="font:bold 28px/1.15 Arial,sans-serif;margin:6px 0 16px">${esc(me.name)} sent in ${esc(me.col || "their column")}</div>
+         <div style="font:bold 28px/1.15 Arial,sans-serif;margin:6px 0 16px">${esc(me.name)} sent in ${esc(title || me.col || "their column")}</div>${byline && byline !== me.name ? `<p style="margin:0 0 8px">Byline: <b>${esc(byline)}</b></p>` : ""}
          ${fl ? `<p style="margin:0 0 8px"><a href="${fl}" style="color:#0E4C8A;font-weight:bold">Download the file</a> <span style="color:#667180">(link works 7 days)</span></p>` : ""}
          ${ph ? `<p style="margin:0 0 8px"><a href="${ph}"><img src="${ph}" width="160" alt="Their photo" style="border:3px solid #0B1F3A;display:block"></a></p>` : ""}
          ${body ? `<div style="white-space:pre-wrap;margin-top:14px;padding:16px 18px;background:#F5F6F8;border-left:5px solid #F6E58D">${esc(body)}</div>` : ""}`,
@@ -255,7 +256,7 @@ Deno.serve(async (req) => {
     // ---------- editors ----------
     if (action === "elogin") {
       const ws = (await db.from("writers").select("id,name,col,email").eq("active", true).order("name")).data ?? [];
-      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,final,created_at").order("created_at", { ascending: false }).limit(120)).data ?? [];
+      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,final,title,byline,created_at").order("created_at", { ascending: false }).limit(120)).data ?? [];
       await db.from("writer_posts").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
       const sign = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 4)).data?.signedUrl ?? "" : "";
       const out = await Promise.all(posts.map(async (p) => ({ ...p, file: p.file ? { name: p.file.split("/").pop()!.replace(/^\d+-/, ""), url: await sign(p.file) } : null, photo: p.photo ? await sign(p.photo) : "" })));

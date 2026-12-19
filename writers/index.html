@@ -44,12 +44,15 @@ textarea:focus{outline:4px solid var(--sun)}
 .count{font-size:13px;color:#555;margin-top:6px}
 /* the send box looks like their real column in the paper */
 .paper{--pc:#1f5fa8;background:#FFF7E2;border:4px solid var(--pc);border-radius:10px;overflow:hidden;position:relative;box-shadow:10px 10px 0 var(--ink)}
-.phead{position:relative;display:flex;align-items:center;gap:18px;flex-wrap:wrap;min-height:74px;padding:10px 150px 10px 20px;background:var(--pc);clip-path:polygon(0 0,100% 0,100% 100%,calc(100% - 140px) 100%,calc(100% - 160px) 70%,0 70%,0 0);padding-bottom:30px}
+.phead{position:relative;display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;min-height:112px;padding:18px 140px 12px 20px;background:var(--pc);align-content:center;border-bottom-right-radius:0}
 .ptitle{font:400 34px/1 var(--d);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.3);letter-spacing:.5px}
 .pby{font:italic 600 19px var(--b);color:#fff}
-.pface{position:absolute;top:8px;right:14px;width:122px;height:122px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%);z-index:2}
+.ptitle[contenteditable],.pby span[contenteditable]{outline:0;border-bottom:2px dashed rgba(255,255,255,.55);min-width:60px;cursor:text}
+.ptitle[contenteditable]:focus,.pby span[contenteditable]:focus{border-bottom-color:#fff;background:rgba(255,255,255,.12)}
+.pface{cursor:not-allowed}
+.pface{position:absolute;top:6px;right:14px;width:100px;height:100px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%);z-index:2}
 .pface i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 44px var(--d);font-style:normal;color:var(--pc)}
-.paper textarea#body{border:0;background:transparent;min-height:380px;padding:4px 22px 20px;font:17px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:none;overflow:hidden;margin-top:-6px}
+.paper textarea#body{border:0;background:transparent;min-height:380px;padding:16px 22px 20px;font:17px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:none;overflow:hidden;margin-top:-6px}
 .paper textarea#body:focus{outline:0}
 .paper:focus-within{outline:4px solid var(--sun);outline-offset:4px}
 .paper .tip{position:absolute;right:16px;bottom:10px;font:700 11px var(--b);letter-spacing:2px;text-transform:uppercase;color:var(--pc);opacity:.6}
@@ -141,7 +144,7 @@ textarea:focus{outline:4px solid var(--sun)}
     <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div><div class="streak" id="stk" hidden></div><button type="button" class="remind" id="rem" hidden>Turn on phone reminders</button><button type="button" class="skipb" id="skip">Skip this week</button></div></section>
   <form class="send" id="sf">
     <h2 id="fh"></h2>
-    <div><div class="paper" id="paper"><div class="phead"><span class="ptitle" id="ptitle">Your Column</span><span class="pby" id="pby"></span></div><div class="pface"><i id="pface"></i></div><textarea id="body" name="body" placeholder="Start typing your column here. This is how it looks in the paper…" aria-label="Your column"></textarea><span class="tip">How it looks in the paper</span></div><div class="count" id="cnt">0 words</div></div>
+    <div><div class="paper" id="paper"><div class="phead"><span class="ptitle" id="ptitle" contenteditable="plaintext-only" spellcheck="false" aria-label="Article name" title="Tap to change the article name">Your Column</span><span class="pby">By: <span id="pby" contenteditable="plaintext-only" spellcheck="false" aria-label="Your name" title="Tap to change how your name shows"></span></span></div><div class="pface"><i id="pface"></i></div><textarea id="body" name="body" placeholder="Start typing your column here. This is how it looks in the paper…" aria-label="Your column"></textarea><span class="tip">How it looks in the paper</span></div><div class="count" id="cnt">0 words</div></div>
     <div class="side">
       <label class="drop" id="d1"><b>Word or PDF</b><span data-empty="Or drop your file here">Or drop your file here</span><input type="file" name="file" accept=".doc,.docx,.pdf,.txt,.rtf,.pages,.odt"></label>
       <label class="drop" id="d2"><b>Your photo</b><span data-empty="New headshot? Optional">New headshot? Optional</span><input type="file" name="photo" accept="image/*"></label>
@@ -195,7 +198,7 @@ function openDesk(){
   const first=ME.name.split(' ')[0],col=ME.col||'column';
   $('hi').textContent='Hey '+first+'.';$('sub').textContent=`Your ${col} for issue #${ME.next} is due ${dueTxt()}.`;
   $('due').textContent=`#${ME.next} deadline · ${dueTxt()}`;
-  $('ptitle').textContent=col;$('pby').textContent='By: '+ME.name;$('pface').textContent=ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);$('fh').textContent=`This week's ${col}`;
+  $('ptitle').textContent=col;$('pby').textContent=ME.name;$('pface').textContent=ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);$('fh').textContent=`This week's ${col}`;
   clearInterval(clockT);const go=()=>{let s=Math.max(0,(nextDeadline()-new Date())/1000|0);const D=s/86400|0;s%=86400;const h=s/3600|0;s%=3600;
     $('clock').innerHTML=`<div><b>${D}</b><i>Days</i></div><div><b>${pad(h)}</b><i>Hrs</i></div><div><b>${pad(s/60|0)}</b><i>Min</i></div><div><b>${pad(s%60)}</b><i>Sec</i></div>`};go();clockT=setInterval(go,1000);
   const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`;
@@ -209,7 +212,7 @@ function drawSent(){
   /* edit until the deadline */
   const cur=now[0],late=new Date()>nextDeadline(),f=$('sf');
   f.classList.toggle('locked',!!cur&&late);
-  if(cur&&!late){$('fh').textContent='Fix it up until the deadline';if(!$('body').dataset.loaded){$('body').value=cur.body||'';$('body').dataset.loaded=1;$('body').oninput()}
+  if(cur&&!late){$('fh').textContent='Fix it up until the deadline';if(!$('body').dataset.loaded){$('body').value=cur.body||'';if(cur.title)$('ptitle').textContent=cur.title;if(cur.byline)$('pby').textContent=cur.byline;$('body').dataset.loaded=1;$('body').oninput()}
     $('go').textContent='Save changes';const s=$('d1').querySelector('span');if(cur.file&&!$('d1').classList.contains('has'))s.textContent='Keeping '+cur.file+'. Drop a new one to swap it'}
   else if(cur&&late){$('fh').textContent='Locked: the deadline passed';$('go').textContent='Locked';$('go').disabled=true;$('fmsg').textContent='Need a fix? Message the editors below.'}
   const words=t=>t&&t.trim()?t.trim().split(/\s+/).length:0;
@@ -219,6 +222,12 @@ function drawSent(){
     return `<li>${p.body||fin?`<details ${fin&&p.issue===ME.next?'open':''}><summary>${info}${fin?' <span class="stamp">Final ready</span>':''}</summary>${fin}${p.body?(fin?'<div class="finalh" style="color:#aaa">What you sent</div>':'')+`<pre>${esc(p.body)}</pre>`:''}</details>`:info}</li>`}).join('');
 }
 $('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};
+const selAll=el=>{const r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)};
+['ptitle','pby'].forEach(id=>{const el=$(id);let fresh=false;
+  el.addEventListener('focus',()=>{fresh=true;selAll(el)});
+  el.addEventListener('mouseup',e=>{if(fresh){e.preventDefault();selAll(el);fresh=false}});
+  el.addEventListener('blur',()=>{fresh=false;if(!el.textContent.trim())el.textContent=id==='ptitle'?(ME.col||'Your Column'):ME.name});});
+['ptitle','pby'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$(id==='ptitle'?'pby':'body').focus()}}));
 const grow=()=>{const b=$('body');b.style.height='auto';b.style.height=Math.max(380,b.scrollHeight)+'px'};
 $('body').addEventListener('input',grow);
 $('body').oninput=()=>{grow();const n=$('body').value.trim()?$('body').value.trim().split(/\s+/).length:0,g=ME&&ME.words;
@@ -234,7 +243,7 @@ $('sf').onsubmit=async e=>{
   e.preventDefault();const f=$('sf'),btn=$('go');
   if(!$('body').value.trim()&&!f.file.files[0]){$('fmsg').textContent='Type your column or attach a file first.';return}
   const big=[...f.querySelectorAll('input[type=file]')].find(i=>i.files[0]&&i.files[0].size>15*1024*1024);if(big){$('fmsg').textContent='That file is too big (15 MB max).';return}
-  const fd=new FormData(f);fd.append('action','submit');fd.append('pin',PIN);
+  const fd=new FormData(f);fd.append('action','submit');fd.append('pin',PIN);fd.append('title',$('ptitle').textContent.trim());fd.append('byline',$('pby').textContent.trim());
   btn.disabled=true;btn.textContent='Sending…';$('fmsg').textContent='';
   const was=btn.textContent;
   try{const r=await call(fd,true);Object.assign(ME,r);btn.textContent=r.edited?'Saved!':'Sent! Thanks, '+ME.name.split(' ')[0];btn.classList.add('done');
