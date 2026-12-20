@@ -21,6 +21,8 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const sha = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const MAX = 15 * 1024 * 1024; // 15 MB per file
+// any file a writer might use, except ones that could run code when opened
+const ANYFILE = /^(?!.*\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jar|sh|app|dmg|apk|html?|svg|xhtml|php)$).+\.[a-z0-9]{1,8}$/i;
 type DB = ReturnType<typeof createClient>;
 
 // ---------- email ----------
@@ -234,7 +236,7 @@ Deno.serve(async (req) => {
       const prev = (await db.from("writer_posts").select("file,photo").eq("writer_id", me.id).eq("issue", next).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
       const due = D.of(me.id);
       if (prev && Date.now() > Date.parse(due)) return json({ error: "The deadline passed, so it can't be changed here anymore. Message the editors if something needs fixing." }, 403);
-      const file = await save(form.get("file"), "file", /\.(docx?|pdf|txt|rtf|pages|odt)$/i) || (prev && data.keepfile !== "0" ? prev.file : "");
+      const file = await save(form.get("file"), "file", ANYFILE) || (prev && data.keepfile !== "0" ? prev.file : "");
       const photo = await save(form.get("photo"), "photo", /\.(jpe?g|png|heic|heif|webp|gif)$/i) || (prev ? prev.photo : "");
       if (!body && !file) return json({ error: "Type your column or attach a file first." }, 400);
       const title = String(data.title || "").trim().slice(0, 120), byline = String(data.byline || "").trim().slice(0, 120);

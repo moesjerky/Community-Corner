@@ -1,10 +1,24 @@
 {
-  "name": "Editors · Community Corner",
+  "name": "Editors \u00b7 Community Corner",
   "short_name": "Editors",
   "start_url": "/writers/editors/",
   "scope": "/writers/editors/",
   "display": "standalone",
   "background_color": "#0B1F3A",
   "theme_color": "#0B1F3A",
-  "icons": [{ "src": "/writers/icon.png", "sizes": "512x512", "type": "image/png" }]
+  "icons": [
+    {
+      "src": "/writers/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/writers/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "/writers/editors/"
 }

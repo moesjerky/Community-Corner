@@ -14,6 +14,13 @@
 :root{--ink:#0B1F3A;--plum:#0E4C8A;--sun:#F6E58D;--red:#C3262E;--green:#1E7B3A;--d:"Lilita One","Arial Black",sans-serif;--b:"Helvetica Neue",Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--ink);color:#fff;font:16px/1.5 var(--b)}
 [hidden]{display:none!important}
+.top .app{margin-left:auto;white-space:nowrap;font:700 14px var(--b);background:var(--sun);color:var(--ink);border:0;padding:10px 16px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.top .app:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 #000}
+.top .app+#out{margin-left:0}
+.howapp{background:var(--sun);color:var(--ink);padding:22px clamp(16px,4vw,48px);display:grid;grid-template-columns:repeat(3,1fr) auto;gap:18px;align-items:start}
+.howapp div{font-size:16px}.howapp b{display:block;font:400 44px/1 var(--d)}
+.howapp button{font:700 14px var(--b);background:var(--ink);color:#fff;border:0;padding:10px 14px;cursor:pointer}
+@media(max-width:700px){.howapp{grid-template-columns:1fr}}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px);border-bottom:4px solid var(--sun)}
 .top img{height:54px;display:block}.top span{font:700 13px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun)}
 .top button{background:none;border:0;color:#fff;font:700 14px var(--b);text-decoration:underline;cursor:pointer}
@@ -117,7 +124,8 @@
 @media(max-width:900px){.hero,.cols{grid-template-columns:1fr}}
 </style>
 </head><body>
-<header class="top"><a href="../../"><img src="../../img/cc-logo.png" alt="Community Corner home"></a><span>Editors</span><button type="button" id="out" hidden>Log out</button></header>
+<header class="top"><a href="../../"><img src="../../img/cc-logo.png" alt="Community Corner home"></a><span>Editors</span><button type="button" class="app" id="getapp" hidden>Get the app</button><button type="button" id="out" hidden>Log out</button></header>
+<section class="howapp" id="howapp" hidden></section>
 
 <section class="login" id="login"><form id="lf" autocomplete="off">
   <h1>Editors.</h1><p>Type your 6-digit editor PIN.</p><div class="pins" id="pins"></div><div class="msg" id="lmsg" role="status"></div>
@@ -281,5 +289,22 @@ async function setupPush(){
     catch(e){btn.textContent="Couldn't turn on alerts here"}};
 }
 try{const s=sessionStorage.getItem('cce');if(s)login(s,true);else pins[0].focus()}catch(e){pins[0].focus()}
+</script>
+<script>
+/* "Get the app": Android/Chrome get the real install box; iPhone gets the 3 steps */
+(()=>{const inApp=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(inApp)return;
+  const b=document.getElementById('getapp'),how=document.getElementById('howapp');let ev=null;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const phone=ios||/android/i.test(navigator.userAgent);
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.hidden=false});
+  if(ios)b.hidden=false;
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  b.onclick=async()=>{if(ev){ev.prompt();const r=await ev.userChoice;if(r.outcome==='accepted')b.hidden=true;ev=null;return}
+    how.innerHTML=ios?`<div><b>1</b>Tap the Share button <span style="white-space:nowrap">(square with an arrow up)</span> at the bottom of Safari.</div><div><b>2</b>Scroll down and tap <strong>Add to Home Screen</strong>.</div><div><b>3</b>Tap <strong>Add</strong>. It shows up on your phone like any app.</div><button type="button">Got it</button>`
+      :`<div><b>1</b>Open this page on your phone in Chrome (Android) or Safari (iPhone).</div><div><b>2</b>Tap the menu or Share button.</div><div><b>3</b>Tap <strong>Add to Home Screen</strong> or <strong>Install app</strong>.</div><button type="button">Got it</button>`;
+    how.hidden=!how.hidden;how.querySelector('button').onclick=()=>how.hidden=true};
+  addEventListener('appinstalled',()=>{b.hidden=true;how.hidden=true});
+  if(!phone&&!ev)setTimeout(()=>{if(!ev)b.hidden=false},1500);
+})();
 </script>
 </body></html>

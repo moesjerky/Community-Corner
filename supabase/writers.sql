@@ -93,6 +93,10 @@ alter table writer_skips enable row level security;
 drop policy if exists "admins read writer skips" on writer_skips;
 create policy "admins read writer skips" on writer_skips for select using (is_admin());
 
+-- Readable PIN copy so the admin can always look a PIN up (admins only, like the rest of these tables)
+alter table writers add column if not exists pin text;
+alter table editors add column if not exists pin text;
+
 -- Editors' private notes on an article (writers never see these)
 create table if not exists writer_notes (
   id         bigint generated always as identity primary key,
