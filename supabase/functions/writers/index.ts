@@ -1,5 +1,5 @@
 // Writers Corner robot. The writer page (/writers/) and the editors page (/writers/editors/) talk to this;
-// nobody there touches the database directly. Writers and editors each log in with a 6-digit PIN.
+// nobody there touches the database directly. Writers and editors each log in with a 4-digit PIN.
 //
 // Writers:  login {pin} · submit (form: pin, body, file, photo; again = edit, until the deadline) · chat {pin, room:'me'|'group', after} · say (form or json: pin, room, body, photo) · push {pin, sub}
 // Editors:  elogin {pin} · echat · esay · due {pin, due, writer?} · words {pin, words} · pin {pin, id} (pin a group message, 0 = unpin) · done {pin, id, done} · epush
@@ -133,17 +133,18 @@ Deno.serve(async (req) => {
 
     // ---------- PIN check (writers and editors) ----------
     const pin = String(data.pin || "").replace(/\D/g, "");
-    if (pin.length !== 6) return json({ error: "Type your 6-digit PIN." }, 400);
+    if (pin.length !== 4) return json({ error: "Type your 4-digit PIN." }, 400);
     const guard = (await db.from("settings").select("value").eq("key", "writers_guard").maybeSingle()).data?.value ?? {};
     const now = Date.now();
-    if (guard.until && now < guard.until) return json({ error: "Too many wrong PINs. Try again in 10 minutes." }, 429);
+    if (guard.until && now < guard.until) return json({ error: "Too many wrong PINs. Try again in an hour." }, 429);
     const isEd = action.startsWith("e") || ["due", "done", "words", "pin", "final", "note"].includes(action);
     const people = (await db.from(isEd ? "editors" : "writers").select(isEd ? "id,name,pin_hash" : "id,name,col,email,pin_hash").eq("active", true)).data ?? [];
     let me: Record<string, string> | undefined;
     for (const p of people as Record<string, string>[]) if (p.pin_hash === await sha(`${p.id}:${pin}`)) { me = p; break; }
     if (!me) {
-      const fails = (guard.since && now - guard.since < 10 * 60e3 ? guard.fails || 0 : 0) + 1;
-      await db.from("settings").upsert({ key: "writers_guard", value: { fails, since: fails === 1 ? now : guard.since, until: fails >= 20 ? now + 10 * 60e3 : 0 } });
+      // 4-digit PINs: 10 wrong tries in an hour locks logins for an hour
+      const fails = (guard.since && now - guard.since < 60 * 60e3 ? guard.fails || 0 : 0) + 1;
+      await db.from("settings").upsert({ key: "writers_guard", value: { fails, since: fails === 1 ? now : guard.since, until: fails >= 10 ? now + 60 * 60e3 : 0 } });
       await new Promise((ok) => setTimeout(ok, 800));
       return json({ error: "That PIN didn't work. Check it and try again." }, 401);
     }

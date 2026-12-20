@@ -29,7 +29,7 @@
 .login h1{font:400 clamp(60px,10vw,140px)/.85 var(--d);color:var(--sun);margin:0}
 .login p{font-size:19px;opacity:.9;margin:18px 0 30px}
 .pins{display:flex;gap:10px;justify-content:center}
-.pins input{width:clamp(46px,9vw,74px);height:clamp(64px,12vw,96px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F;text-shadow:0 0 16px rgba(255,210,63,.4)}
+.pins input{width:clamp(60px,12vw,96px);height:clamp(78px,15vw,120px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F;text-shadow:0 0 16px rgba(255,210,63,.4)}
 .pins input:focus{outline:0;border-color:var(--sun)}
 .login .msg{min-height:1.5em;margin-top:18px;font-weight:700;color:#ff9b9b}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
@@ -150,7 +150,7 @@ textarea:focus{outline:4px solid var(--sun)}
 <section class="login" id="login">
   <form id="lf" autocomplete="off">
     <h1>Writers Corner.</h1>
-    <p>Type your 6-digit PIN.</p>
+    <p>Type your 4-digit PIN.</p>
     <div class="pins" id="pins"></div>
     <div class="msg" id="lmsg" role="status"></div>
     <small>No PIN? Ask the Community Corner team.</small>
@@ -191,11 +191,11 @@ const slugify=t=>String(t).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9
 let PIN='',ME=null;
 
 /* ---------- PIN boxes ---------- */
-const pins=[...Array(6)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
+const pins=[...Array(4)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
 pins.forEach((i,k)=>{
-  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>5)break;pins[j++].value=c}if(t)pins[Math.min(j,5)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
+  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>3)break;pins[j++].value=c}if(t)pins[Math.min(j,3)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
   i.onkeydown=e=>{if(e.key==='Backspace'&&!i.value&&k)pins[k-1].focus()};
-  i.onpaste=e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(t.length===6){e.preventDefault();t.split('').forEach((c,j)=>pins[j].value=c);login(t)}};
+  i.onpaste=e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,4);if(t.length===4){e.preventDefault();t.split('').forEach((c,j)=>pins[j].value=c);login(t)}};
 });
 async function call(body,isForm){
   const r=await fetch(FN,{method:'POST',headers:isForm?H:{...H,'Content-Type':'application/json'},body:isForm?body:JSON.stringify(body)}).catch(()=>{throw new Error("Can't reach the Community Corner right now. Check your internet and try again.")});

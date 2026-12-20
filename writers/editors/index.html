@@ -28,7 +28,7 @@
 .login h1{font:400 clamp(60px,10vw,140px)/.85 var(--d);color:var(--sun);margin:0}
 .login p{font-size:19px;opacity:.9;margin:18px 0 30px}
 .pins{display:flex;gap:10px;justify-content:center}
-.pins input{width:clamp(46px,9vw,74px);height:clamp(64px,12vw,96px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F}
+.pins input{width:clamp(60px,12vw,96px);height:clamp(78px,15vw,120px);text-align:center;font:400 clamp(36px,6vw,58px) var(--d);background:#000;color:#FFD23F;border:3px solid #22324f;caret-color:#FFD23F}
 .pins input:focus{outline:0;border-color:var(--sun)}
 .login .msg{min-height:1.5em;margin-top:18px;font-weight:700;color:#ff9b9b}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
@@ -128,7 +128,7 @@
 <section class="howapp" id="howapp" hidden></section>
 
 <section class="login" id="login"><form id="lf" autocomplete="off">
-  <h1>Editors.</h1><p>Type your 6-digit editor PIN.</p><div class="pins" id="pins"></div><div class="msg" id="lmsg" role="status"></div>
+  <h1>Editors.</h1><p>Type your 4-digit editor PIN.</p><div class="pins" id="pins"></div><div class="msg" id="lmsg" role="status"></div>
 </form></section>
 
 <main id="desk" hidden>
@@ -163,9 +163,9 @@ const when=d=>new Date(d).toLocaleString('en-US',{weekday:'short',month:'short',
 const local=iso=>{if(!iso)return '';const d=new Date(iso);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
 let PIN='',ED=null,ROOM='group',LAST={},chatT,pollT;
 
-const pins=[...Array(6)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
+const pins=[...Array(4)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
 pins.forEach((i,k)=>{
-  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>5)break;pins[j++].value=c}if(t)pins[Math.min(j,5)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
+  i.oninput=()=>{const t=i.value.replace(/\D/g,'');i.value='';let j=k;for(const c of t){if(j>3)break;pins[j++].value=c}if(t)pins[Math.min(j,3)].focus();if(pins.every(p=>p.value))login(pins.map(p=>p.value).join(''))};
   i.onkeydown=e=>{if(e.key==='Backspace'&&!i.value&&k)pins[k-1].focus()};
 });
 async function call(body){

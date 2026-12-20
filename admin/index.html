@@ -311,7 +311,7 @@ tr.badrow td{background:rgba(195,38,46,.07)}
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v33</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v34</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -1566,8 +1566,8 @@ let WRITERS=[];
 function pinCell(x,k){return x.pin?`<b style="font:700 18px ui-monospace,Menlo,monospace;letter-spacing:2px">${esc(x.pin)}</b> <button class="btn alt small" type="button" data-resend="${k}:${x.id}">Resend</button>`:'<span class="hint">Hidden. Click New PIN to see one</span>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-resend]');if(!b)return;const [k,id]=b.dataset.resend.split(':');
   if(k==='w'){const w=WRITERS.find(x=>x.id===id);if(w)showPin(w,w.pin)}else{const w=EDITORS.find(x=>x.id===id);if(w)showEdPin(w,w.pin)}});
-async function newPin(id){ // a 6-digit PIN no other writer has
-  for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);
+async function newPin(id){ // a 4-digit PIN no other writer has
+  for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%9000+1000);
     let clash=false;for(const w of WRITERS)if(w.pin_hash===await sha256(w.id+':'+pin)){clash=true;break}
     if(!clash)return {pin,hash:await sha256(id+':'+pin)}}
 }
@@ -1621,7 +1621,7 @@ function showEdPin(w,pin){
   $('ed-copy').onclick=()=>{navigator.clipboard.writeText(msg);$('ed-copy').textContent='Copied!'};
   $('ed-pin').scrollIntoView({behavior:'smooth',block:'center'});
 }
-async function edPin(id){for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%900000+100000);let clash=false;
+async function edPin(id){for(;;){const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%9000+1000);let clash=false;
   for(const w of EDITORS)if(w.pin_hash===await sha256(w.id+':'+pin)){clash=true;break}if(!clash)return {pin,hash:await sha256(id+':'+pin)}}}
 async function loadEditors(){
   const {data,error}=await sb.from('editors').select('*').order('name');if(error){$('ed-list').innerHTML=`<tr><td colspan="3" class="hint">${esc(error.message)}</td></tr>`;return}
