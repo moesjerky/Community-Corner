@@ -67,6 +67,17 @@ button{font:inherit;cursor:pointer}
 .cb .fc{position:absolute;right:12px;top:4px;width:104px;height:104px;background:var(--pc,#1f5fa8);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%);z-index:2}
 .cb .fc i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 40px var(--d);font-style:normal;color:var(--pc,#1f5fa8)}
 .cb .tx{flex:1;padding:12px 16px 12px;font-family:Arial,Helvetica,sans-serif;line-height:1.32;white-space:pre-wrap;overflow:hidden;column-gap:22px;column-fill:auto}
+.cb .tx img.cph{display:block;width:100%;max-height:none;object-fit:cover;margin:0 0 10px;break-inside:avoid}
+.cb .tx img.cph.left{float:left;width:46%;margin:0 14px 8px 0}
+.pc.drop .cb{outline:6px dashed #FFB020;outline-offset:-6px}
+.ws{position:absolute;inset:0;display:flex;flex-direction:column;padding:10px 14px;overflow:hidden}
+.ws .wt{font:700 46px/1 "Courier New",Courier,monospace;color:#111;margin:0 0 12px;text-align:center;outline:0}
+.ws .wb{flex:1;display:flex;gap:26px;min-height:0;align-items:flex-start;justify-content:center}
+.ws table{border-collapse:collapse;font:700 var(--cs,30px)/1 "Courier New",Courier,monospace;color:#111}
+.ws td{width:calc(var(--cs,30px)*1.45);height:calc(var(--cs,30px)*1.45);text-align:center;border:1px solid #9a9a9a;padding:0}
+.ws ul{list-style:none;margin:0;padding:0;font:600 calc(var(--cs,30px)*.72)/1.45 "Courier New",Courier,monospace;color:#111;text-align:center;columns:var(--lc,1)}
+.busy{position:fixed;inset:0;background:rgba(10,22,40,.85);z-index:98;display:grid;place-items:center;font:400 40px var(--d);color:var(--sun);text-align:center}
+.busy small{display:block;font:600 16px var(--b);color:#fff;margin-top:10px}
 .cb .tx.file{display:grid;place-items:center;text-align:center;color:#777;font-style:italic}
 /* other pieces */
 .ad{position:absolute;inset:0;background:#fff;border:2px solid rgba(0,0,0,.25);display:grid;place-items:center;overflow:hidden}
@@ -161,7 +172,7 @@ async function look(name){
 /* ---------- data for the drawer ---------- */
 const newest=()=>{const m=new Map();[...ED.posts].reverse().forEach(p=>{if(p.issue===ISSUE)m.set(p.writer_id,p)});return [...m.values()]};
 const wOf=id=>ED.writers.find(w=>w.id===id)||{name:'Former writer',col:''};
-const SIZE={col:[850,600],ad:[400,250],img:[850,1100],wx:[1700,100],sb:[400,200],qr:[850,200],tb:[850,100]};
+const SIZE={ws:[850,750],col:[850,600],ad:[400,250],img:[850,1100],wx:[1700,100],sb:[400,200],qr:[850,200],tb:[850,100]};
 async function shabbos(){
   try{const d=new Date(ED.due||Date.now());d.setDate(d.getDate()+((5-d.getDay()+7)%7));
     const j=await fetch(`https://www.hebcal.com/shabbat?cfg=json&zip=10952&M=off&b=18&m=50&gy=${d.getFullYear()}&gm=${d.getMonth()+1}&gd=${d.getDate()}`).then(r=>r.json());
@@ -182,7 +193,7 @@ function drawer(){
     h='<h3>This week</h3><p class="h">Drag a column onto a page. It comes out looking like the paper.</p>'+(ps.map(p=>{const w=wOf(p.writer_id);
       return `<div class="chip ${used.has('c'+p.id)?'used':''}" draggable="true" data-add="col" data-ref="c${p.id}" data-who="${esc(w.name)}"><b>${esc(p.title||w.col||'Column')}</b><small>${esc(p.byline||w.name)}${used.has('c'+p.id)?' · on a page':''}</small></div>`}).join('')||'<p class="empty">Nothing sent in yet for this issue.</p>');}
   if(TAB==='ads'){h='<h3>Sponsors</h3><p class="h">From the admin Sponsors list.</p>'+(SP.map((a,i)=>`<div class="chip ${used.has('a'+i)?'used':''}" draggable="true" data-add="ad" data-ref="a${i}"><b>${esc(a.name||'Ad')}</b><img src="${esc(a.img)}" alt=""></div>`).join('')||'<p class="empty">No sponsors in the admin yet.</p>');}
-  if(TAB==='extra'){h='<h3>Extras</h3>'+[['wx','Weather bar','Friday, Shabbos, Sunday for Monsey'],['sb','Shabbos times','Candles + Shabbos ends'],['qr','Scan to subscribe','The yellow QR box'],['tb','Big words','A headline you type']].map(([k,t,s])=>`<div class="chip" draggable="true" data-add="${k}" style="--pc:#0E4C8A"><b>${t}</b><small>${s}</small></div>`).join('');}
+  if(TAB==='extra'){h='<h3>Extras</h3>'+[['ws','Word search','Type the words, it makes the puzzle'],['wx','Weather bar','Friday, Shabbos, Sunday for Monsey'],['sb','Shabbos times','Candles + Shabbos ends'],['qr','Scan to subscribe','The yellow QR box'],['tb','Big words','A headline you type']].map(([k,t,s])=>`<div class="chip" draggable="true" data-add="${k}" style="--pc:#0E4C8A"><b>${t}</b><small>${s}</small></div>`).join('');}
   if(TAB==='pics'){h=`<h3>Pictures</h3><p class="h">Cover, games, word search, photos. JPG or PNG.</p><label class="up">+ Upload pictures<input type="file" id="upf" accept="image/*" multiple></label><div style="margin-top:12px">`+PICS.map((p,i)=>`<div class="chip" draggable="true" data-add="img" data-pic="${i}" style="--pc:#555"><b>${esc(p.name)}</b><img src="${esc(p.url)}" alt=""></div>`).join('')+'</div>';}
   $('tab').innerHTML=h;
   $('tab').querySelectorAll('[data-add]').forEach(c=>{
@@ -198,24 +209,52 @@ function addPiece(d,sp,x,y){
   const [w,h]=SIZE[d.add];const p={id:Math.random().toString(36).slice(2,9),type:d.add,spread:sp,x,y,w,h,ref:d.ref||''};
   if(d.add==='img'){const pic=PICS[+d.pic];if(!pic)return;Object.assign(p,{path:pic.path,url:pic.url,name:pic.name})}
   if(d.add==='tb')p.text='Your headline';
+  if(d.add==='ws'){const w=prompt('Type the words for the word search, separated by commas:','CHANUKAH, MENORAH, DREIDEL, LATKES, GELT, OIL, MACCABEES, CANDLES, SUFGANIYOT, MIRACLE');if(!w)return;
+    Object.assign(p,{title:'Word Search',words:cleanWords(w),seed:Date.now()%100000})}
   snapP(p);L.pieces.push(p);SEL=p.id;dirty();render();drawer();
 }
 const step=()=>SNAP?50:5,rnd=v=>Math.round(v/step())*step();
 function snapP(p){p.x=Math.max(0,Math.min(1800-50,rnd(p.x)));p.y=Math.max(0,Math.min(1200-50,rnd(p.y)));p.w=Math.max(100,rnd(p.w));p.h=Math.max(50,rnd(p.h))}
 const WX={},SBT={};
+/* a column's photo: one the writer sent with it, or a picture dragged onto it from the Pictures tab */
+function photoOf(p,post){
+  if(!p.photo)return '';const url=p.photo==='writer'?post.photo:(PICS.find(x=>x.path===p.photo)||{}).url;
+  return url?`<img class="cph ${p.photoPos==='left'?'left':''}" src="${esc(url)}" alt="" style="${p.photoH?`height:${p.photoH}px`:''}">`:'';
+}
 function inner(p){
   if(p.type==='col'){const post=ED.posts.find(x=>'c'+x.id===p.ref);if(!post)return '<div class="cb"><div class="tx file">That column is gone.</div></div>';
     const w=wOf(post.writer_id),txt=post.final||post.body||'';
     return `<div class="cb" data-who="${esc(w.name)}"><div class="hd"><span class="t">${esc(post.title||w.col||'Column')}</span><span class="by">By: ${esc(post.byline||w.name)}</span><div class="fc"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div></div>
-      ${txt?`<div class="tx">${esc(txt)}</div>`:`<div class="tx file">Sent as a file${post.file&&post.file.name?': '+esc(post.file.name):''}.<br>Download it on the Editors page and paste the text into a Final version.</div>`}</div>`}
+      ${txt?`<div class="tx">${photoOf(p,post)}${esc(txt)}</div>`:`<div class="tx file">Sent as a file${post.file&&post.file.name?': '+esc(post.file.name):''}.<br>Download it on the Editors page and paste the text into a Final version.</div>`}</div>`}
   if(p.type==='ad'){const a=SP[+p.ref.slice(1)];return `<div class="ad">${a?`<img src="${esc(a.img)}" alt="${esc(a.name)}">`:'Ad missing'}</div>`}
   if(p.type==='img')return `<div class="im ${p.fill?'cover':''}"><img src="${esc(p.url)}" alt=""></div>`;
   if(p.type==='wx')return `<div class="wx"><span class="wl">Weather</span>${(WX.d||[]).map(d=>`<span class="d">${d.day}<b>${d.hi}°</b><span>${d.lo}°</span></span>`).join('')||'<span class="d">Loading…</span>'}</div>`;
   if(p.type==='sb')return `<div class="sb"><span class="k">${esc(SBT.parsha||'Shabbos')}</span><div class="r"><span>Candles</span>${esc(SBT.candles||'')}</div><div class="r"><span>Shabbos ends</span>${esc(SBT.ends||'')}</div></div>`;
   if(p.type==='qr')return `<div class="qr"><img src="../../../img/subscribe-qr.png" alt="QR code"><div><div class="k">Scan to subscribe</div><p>Get the Community Corner in your inbox every Friday. Free.</p></div></div>`;
+  if(p.type==='ws')return wsHtml(p);
   if(p.type==='tb')return `<div class="tb" contenteditable="plaintext-only" spellcheck="false" style="font-size:${p.fs||60}px">${esc(p.text||'')}</div>`;
   return '';
 }
+/* ---------- word search maker ---------- */
+const cleanWords=t=>[...new Set(String(t).toUpperCase().split(/[,\n]+/).map(w=>w.replace(/[^A-Z]/g,'')).filter(w=>w.length>1&&w.length<=18))].slice(0,30);
+function makeWs(words,seed,hard){
+  let s=seed||1;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+  const ws=[...words].sort((a,b)=>b.length-a.length),n=Math.max(10,Math.min(18,Math.max(ws[0]?.length||0,Math.ceil(Math.sqrt(ws.join('').length*2.2)))));
+  const dirs=hard?[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]]:[[0,1],[1,0],[1,1],[-1,1]];
+  const g=[...Array(n)].map(()=>Array(n).fill('')),placed=[];
+  for(const w of ws){let ok=false;
+    for(let t=0;t<400&&!ok;t++){const [dy,dx]=dirs[Math.floor(r()*dirs.length)],y=Math.floor(r()*n),x=Math.floor(r()*n),ey=y+dy*(w.length-1),ex=x+dx*(w.length-1);
+      if(ey<0||ey>=n||ex<0||ex>=n)continue;let fits=true;for(let i=0;i<w.length;i++){const c=g[y+dy*i][x+dx*i];if(c&&c!==w[i]){fits=false;break}}
+      if(fits){for(let i=0;i<w.length;i++)g[y+dy*i][x+dx*i]=w[i];ok=true;placed.push(w)}}}
+  const A='ABCDEFGHIJKLMNOPRSTUVWY';for(const row of g)for(let i=0;i<n;i++)if(!row[i])row[i]=A[Math.floor(r()*A.length)];
+  return {g,placed:words.filter(w=>placed.includes(w))};
+}
+function wsHtml(p){const {g,placed}=makeWs(p.words||[],p.seed,p.hard);
+  return `<div class="ws"><div class="wt" contenteditable="plaintext-only" spellcheck="false">${esc(p.title||'Word Search')}</div><div class="wb"><table>${g.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')}</table><ul>${placed.map(w=>`<li>${w}</li>`).join('')}</ul></div></div>`}
+function fitWs(el,p){const ws=el.querySelector('.ws');if(!ws)return;const n=(p.words&&makeWs(p.words,p.seed,p.hard).g.length)||12;
+  let lo=10,hi=60,best=lo;const wb=ws.querySelector('.wb');
+  while(lo<=hi){const m=(lo+hi)>>1;ws.style.setProperty('--cs',m+'px');ws.style.setProperty('--lc',1);if(wb.scrollHeight<=wb.clientHeight+1&&wb.scrollWidth<=wb.clientWidth+1){best=m;lo=m+1}else hi=m-1}
+  ws.style.setProperty('--cs',best+'px')}
 /* shrink a column's text until it fits its box (and use newspaper columns when the box is wide) */
 function fit(el,p){
   const tx=el.querySelector('.cb .tx:not(.file)');if(!tx)return;
@@ -236,7 +275,12 @@ function render(){
     const sp=row.querySelector('.spread');
     sp.ondragover=e=>{e.preventDefault();sp.classList.add('over')};sp.ondragleave=()=>sp.classList.remove('over');
     sp.ondrop=e=>{e.preventDefault();sp.classList.remove('over');let d;try{d=JSON.parse(e.dataTransfer.getData('text/plain'))}catch(_){return}
+      const hit=d.add==='img'&&document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('.pc')).find(Boolean);
+      const hp=hit&&L.pieces.find(x=>x.id===hit.dataset.id);
+      if(hp&&hp.type==='col'&&PICS[+d.pic]){hp.photo=PICS[+d.pic].path;delete hp.fs;SEL=hp.id;dirty();render();toast('Photo added to the column');return}
       const r=sp.getBoundingClientRect(),k=r.width/1800;addPiece(d,s,(e.clientX-r.left)/k-SIZE[d.add][0]/2,(e.clientY-r.top)/k-30)};
+    sp.addEventListener('dragover',e=>{document.querySelectorAll('.pc.drop').forEach(x=>x.classList.remove('drop'));const h=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest('.pc')).find(Boolean);if(h&&h.querySelector('.cb'))h.classList.add('drop')});
+    sp.addEventListener('drop',()=>document.querySelectorAll('.pc.drop').forEach(x=>x.classList.remove('drop')));
     sp.onpointerdown=e=>{if(e.target===sp){SEL=null;markSel()}};
     L.pieces.filter(p=>p.spread===s).forEach(p=>sp.append(pieceEl(p,sc)));
   }
@@ -247,11 +291,13 @@ function render(){
 function pieceEl(p){
   const el=document.createElement('div');el.className='pc'+(SEL===p.id?' sel':'');el.dataset.id=p.id;
   const place=()=>{el.style.cssText=`left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`};place();
-  const extra=p.type==='col'||p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':'';
+  const post=p.type==='col'&&ED.posts.find(x=>'c'+x.id===p.ref);
+  const extra=p.type==='col'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>'+(p.photo?'<button type="button" data-a="ppos">Photo: '+(p.photoPos==='left'?'side':'top')+'</button><button type="button" data-a="psz">Photo size</button><button type="button" data-a="pno">No photo</button>':post&&post.photo?'<button type="button" data-a="pwr">Add their photo</button>':''):p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':p.type==='ws'?'<button type="button" data-a="wsw">Edit words</button><button type="button" data-a="wsm">New mix</button><button type="button" data-a="wsh">'+(p.hard?'Harder: on':'Harder: off')+'</button>':'';
   el.innerHTML=inner(p)+`<div class="tools">${extra}<button type="button" data-a="front">To front</button><button type="button" data-a="mv">Next spread</button><button type="button" class="x" data-a="del">Remove</button></div><div class="rz"></div>`;
   if(p.type==='col'){const cb=el.querySelector('.cb');if(cb)look(cb.dataset.who).then(l=>{if(l.color)cb.style.setProperty('--pc',l.color);if(l.face){const i=cb.querySelector('.fc i');i.style.backgroundImage=`url(${l.face})`;i.textContent=''}})}
   requestAnimationFrame(()=>fit(el,p));
   if(p.type==='tb'){const t=el.querySelector('.tb');t.oninput=()=>{p.text=t.textContent;dirty()}}
+  if(p.type==='ws'){const t=el.querySelector('.wt');t.oninput=()=>{p.title=t.textContent;dirty()};requestAnimationFrame(()=>fitWs(el,p))}
   el.querySelectorAll('.tools button').forEach(b=>b.onpointerdown=e=>e.stopPropagation());
   el.querySelectorAll('.tools button').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=b.dataset.a;
     if(a==='del'){L.pieces=L.pieces.filter(x=>x!==p);SEL=null}
@@ -259,15 +305,23 @@ function pieceEl(p){
     if(a==='mv'){p.spread=(p.spread+1)%L.spreads}
     if(a==='sm'||a==='bg'){const cur=p.fs||parseFloat((el.querySelector('.tx,.tb')||{}).style?.fontSize)||20;p.fs=Math.max(7,Math.min(140,cur+(a==='bg'?1:-1)*(p.type==='tb'?6:1)))}
     if(a==='fill')p.fill=!p.fill;
+    if(a==='wsw'){const w=prompt('Words, separated by commas:',(p.words||[]).join(', '));if(w!=null){p.words=cleanWords(w);p.seed=Date.now()%100000}}
+    if(a==='wsm')p.seed=(p.seed||1)*7%100003+13;
+    if(a==='wsh'){p.hard=!p.hard;p.seed=(p.seed||1)+1}
+    if(a==='pwr')p.photo='writer';
+    if(a==='pno'){delete p.photo;delete p.photoH}
+    if(a==='ppos')p.photoPos=p.photoPos==='left'?'top':'left';
+    if(a==='psz'){const sizes=[0,180,260,360,480];p.photoH=sizes[(sizes.indexOf(p.photoH||0)+1)%sizes.length]||undefined}
+    if(/^p/.test(a)&&a!=='pno')delete p.fs;
     dirty();render();drawer()});
   // drag to move, corner to resize (pointer events work with mouse, finger and pen)
   el.onpointerdown=e=>{
-    if(e.target.closest('.tools')||(e.target.classList.contains('tb')&&SEL===p.id))return;
+    if(e.target.closest('.tools')||((e.target.classList.contains('tb')||e.target.classList.contains('wt'))&&SEL===p.id))return;
     e.preventDefault();SEL=p.id;markSel();
     const rs=e.target.classList.contains('rz'),k=el.parentElement.getBoundingClientRect().width/1800,sx=e.clientX,sy=e.clientY,o={...p};
     const mv=ev=>{const dx=(ev.clientX-sx)/k,dy=(ev.clientY-sy)/k;
       if(rs){p.w=Math.max(100,rnd(o.w+dx));p.h=Math.max(50,rnd(o.h+dy))}else{p.x=Math.max(-p.w+50,Math.min(1800-50,rnd(o.x+dx)));p.y=Math.max(-p.h+50,Math.min(1200-50,rnd(o.y+dy)))}
-      place();if(rs)fit(el,p)};
+      place();if(rs){fit(el,p);if(p.type==='ws')fitWs(el,p)}};
     const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(p.x!==o.x||p.y!==o.y||p.w!==o.w||p.h!==o.h)dirty()};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);
   };
@@ -292,7 +346,48 @@ async function save(){
   catch(e){$('st').textContent='Not saved: '+e.message}
 }
 $('save').onclick=save;
-$('dl').onclick=()=>{SEL=null;markSel();toast('In the box that opens: Destination → Save as PDF');setTimeout(()=>print(),700)};
+/* ---------- one-click PDF: draw each spread as a sharp picture (200 dots per inch) and pack them into an 18x12 inch PDF ---------- */
+const DATA={};
+async function dataUrl(src){if(!src||src.startsWith('data:'))return src;if(DATA[src])return DATA[src];
+  return DATA[src]=await fetch(src).then(r=>r.blob()).then(b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})).catch(()=>src)}
+async function spreadJpeg(sp){
+  const clone=sp.cloneNode(true);clone.style.transform='none';clone.classList.remove('grid','over');
+  clone.querySelectorAll('.rz,.tools').forEach(x=>x.remove());clone.querySelectorAll('.sel,.drop').forEach(x=>x.classList.remove('sel','drop'));
+  clone.querySelectorAll('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
+  for(const im of clone.querySelectorAll('img'))im.setAttribute('src',await dataUrl(im.getAttribute('src')));
+  for(const el of clone.querySelectorAll('[style*="url("]')){const m=el.style.backgroundImage.match(/url\("?(.*?)"?\)/);if(m)el.style.backgroundImage=`url(${await dataUrl(m[1])})`}
+  if(!DATA.font)DATA.font=await dataUrl('../../../fonts/LilitaOne-latin-6.woff2');
+  const css=`@font-face{font-family:"Lilita One";src:url(${DATA.font}) format("woff2")}`+document.querySelectorAll('style')[1].textContent.replace(/@media print\{[\s\S]*$/,'')+'.spread::after{display:none}';
+  const box=document.createElement('div');box.setAttribute('xmlns','http://www.w3.org/1999/xhtml');box.style.cssText='width:1800px;height:1200px;position:relative';
+  const st=document.createElement('style');st.textContent=css;box.append(st,clone);
+  const xml=new XMLSerializer().serializeToString(box);
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="2400" viewBox="0 0 1800 1200"><foreignObject width="1800" height="1200">${xml}</foreignObject></svg>`;
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await img.decode();
+  await new Promise(r=>setTimeout(r,150));
+  const cv=document.createElement('canvas');cv.width=3600;cv.height=2400;const x=cv.getContext('2d');x.fillStyle='#EFE0BC';x.fillRect(0,0,3600,2400);x.drawImage(img,0,0,3600,2400);
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.9));return new Uint8Array(await blob.arrayBuffer());
+}
+function makePdf(jpegs){   // tiny PDF writer: one full-page JPEG per 18x12 inch page (1296 x 864 points)
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length};
+  const obj=(n,body)=>{offs[n]=len;put(`${n} 0 obj\n`);(Array.isArray(body)?body:[body]).forEach(put);put('\nendobj\n')};
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');const n=jpegs.length,kids=[];for(let i=0;i<n;i++)kids.push(`${3+i*3} 0 R`);
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Count ${n} /Kids [${kids.join(' ')}] >>`);
+  jpegs.forEach((j,i)=>{const pg=3+i*3,ct=pg+1,im=pg+2,c=`q 1296 0 0 864 0 0 cm /Im0 Do Q`;
+    obj(pg,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1296 864] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
+    obj(ct,[`<< /Length ${c.length} >>\nstream\n`,c,'\nendstream']);
+    obj(im,[`<< /Type /XObject /Subtype /Image /Width 3600 /Height 2400 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`,j,'\nendstream'])});
+  const xref=len,total=3+n*3;put(`xref\n0 ${total}\n0000000000 65535 f \n`);for(let i=1;i<total;i++)put(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  put(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);return new Blob(parts,{type:'application/pdf'});
+}
+$('dl').onclick=async()=>{
+  SEL=null;markSel();const busy=document.createElement('div');busy.className='busy';document.body.append(busy);
+  try{const out=[];const sps=[...document.querySelectorAll('.spread')];
+    for(const [i,sp] of sps.entries()){busy.innerHTML=`Making the PDF…<small>Spread ${i+1} of ${sps.length}</small>`;out.push(await spreadJpeg(sp))}
+    const a=document.createElement('a');a.href=URL.createObjectURL(makePdf(out));a.download=`Community-Corner-${ISSUE}.pdf`;document.body.append(a);a.click();a.remove();
+    toast('Downloaded Community-Corner-'+ISSUE+'.pdf')}
+  catch(e){console.error(e);toast("This browser can't make the PDF itself. Opening the print box: pick Save as PDF.");setTimeout(()=>print(),900)}
+  finally{busy.remove()}
+};
 addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
 addEventListener('resize',()=>{clearTimeout(render.t);render.t=setTimeout(render,200)});
 
