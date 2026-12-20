@@ -112,6 +112,8 @@
 .lineup{margin:0 clamp(16px,4vw,48px) 28px;background:#FFF7E2;color:var(--ink);border:6px solid var(--sun);box-shadow:12px 12px 0 #000}
 .lineup h2{font:400 clamp(40px,5vw,70px)/.9 var(--d);margin:0;padding:18px 22px 12px;border-bottom:4px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .lineup h2 span{font:700 14px var(--b);letter-spacing:2px;text-transform:uppercase;opacity:.7}
+.buildbtn{display:inline-block;margin:16px 22px 0;background:var(--red);color:#fff;font:400 26px var(--d);padding:12px 22px;text-decoration:none;box-shadow:6px 6px 0 var(--ink);transition:transform .12s,box-shadow .12s}
+.buildbtn:hover{transform:translate(-3px,-3px);box-shadow:9px 9px 0 var(--ink)}
 .icols{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:28px;padding:26px 22px 30px;align-items:start}
 .icols .paper{max-width:none;cursor:pointer;transition:transform .15s,box-shadow .15s}
 .icols .paper:hover{transform:translate(-4px,-4px) rotate(-.4deg);box-shadow:12px 12px 0 var(--ink)}
@@ -149,7 +151,7 @@
       <div class="note" id="dueMsg"></div>
     </div>
   </section>
-  <section class="lineup"><h2 id="lh"></h2><div class="icols" id="lineup"></div></section>
+  <section class="lineup"><h2 id="lh"></h2><a class="buildbtn" href="build/">Build the issue &rarr;</a><div class="icols" id="lineup"></div></section>
   <section class="cols">
     <aside class="panel"><h2>Writers</h2><div class="wlist" id="wlist"></div></aside>
     <div class="main">

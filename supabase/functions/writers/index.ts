@@ -303,6 +303,29 @@ Deno.serve(async (req) => {
       await push(db, { kind: "writer" }, "Pinned by the editors", m.body.slice(0, 120), "/writers/#chat");
       return json({ ok: true, pinned: m });
     }
+    // ---------- issue builder: save/load the page layout, upload pictures for it ----------
+    if (action === "elayout") {
+      const iss = Number(data.issue) || next, k = `layout_${iss}`;
+      if (data.save) {
+        const v = data.save as { pieces?: unknown[] };
+        if (!v || !Array.isArray(v.pieces) || JSON.stringify(v).length > 400000) return json({ error: "That layout is too big." }, 400);
+        await db.from("settings").upsert({ key: k, value: { ...v, by: me.name, at: new Date().toISOString() } });
+        return json({ ok: true });
+      }
+      const v = (await db.from("settings").select("value").eq("key", k).maybeSingle()).data?.value ?? null;
+      if (v?.pieces) for (const pc of [...v.pieces, ...(v.pics ?? [])] as { path?: string; url?: string }[]) if (pc.path) pc.url = (await db.storage.from("writers").createSignedUrl(pc.path, 60 * 60 * 24)).data?.signedUrl ?? "";
+      return json({ issue: iss, layout: v });
+    }
+    if (action === "eupload") {
+      const f = form?.get("file");
+      if (!(f instanceof File) || !f.size) return json({ error: "Pick a picture first." }, 400);
+      if (f.size > MAX) return json({ error: "That picture is too big (15 MB max)." }, 400);
+      if (!/\.(jpe?g|png|webp|gif)$/i.test(f.name)) return json({ error: "Use a JPG or PNG picture." }, 400);
+      const path = `layout/${next}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, "_").slice(-60)}`;
+      const up = await db.storage.from("writers").upload(path, f, { contentType: f.type || undefined });
+      if (up.error) throw new Error(up.error.message);
+      return json({ path, url: (await db.storage.from("writers").createSignedUrl(path, 60 * 60 * 24)).data?.signedUrl ?? "" });
+    }
     if (action === "note") {
       const body = String(data.body || "").trim().slice(0, 2000);
       if (!body) return json({ error: "Type a note first." }, 400);

@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build the issue | Editors</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../icon.png">
+<style>@font-face{font-family:"Lilita One";font-weight:400;font-display:swap;src:url(../../../fonts/LilitaOne-latin-6.woff2) format("woff2")}</style>
+<style>
+:root{--ink:#0B1F3A;--sun:#F6E58D;--red:#C3262E;--green:#2E8B3E;--d:"Lilita One",Impact,sans-serif;--b:Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0A1628;color:#fff;font:15px/1.45 var(--b)}
+button{font:inherit;cursor:pointer}
+/* ---------- top bar ---------- */
+.bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;background:var(--ink);border-bottom:4px solid var(--sun)}
+.bar h1{font:400 30px/1 var(--d);color:var(--sun);margin:0 14px 0 0}
+.bar a.back{color:#fff;font-weight:700;text-decoration:none;margin-right:6px}
+.bar .sp{flex:1}
+.bar button,.drawer .tabs button{background:transparent;color:#fff;border:3px solid #fff;padding:8px 14px;font-weight:700;transition:transform .12s,box-shadow .12s}
+.bar button:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--sun)}
+.bar button.go{background:var(--sun);color:var(--ink);border-color:var(--sun)}
+.bar button.red{background:var(--red);border-color:var(--red)}
+.seg{display:flex}.seg button{border-width:3px}.seg button+button{border-left:0}.seg button.on{background:#fff;color:var(--ink)}
+.bar .st{font-size:13px;opacity:.75;min-width:110px}
+/* ---------- layout ---------- */
+.wrap{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 70px)}
+.drawer{background:#0F2140;border-right:4px solid #1c2c48;padding:14px;position:sticky;top:70px;height:calc(100vh - 70px);overflow:auto}
+.drawer .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.drawer .tabs button{padding:7px 8px;font-size:13px;border-width:2px}
+.drawer .tabs button.on{background:var(--sun);color:var(--ink);border-color:var(--sun)}
+.drawer h3{font:400 22px var(--d);color:var(--sun);margin:14px 0 8px}
+.drawer p.h{font-size:13px;opacity:.7;margin:0 0 10px}
+.chip{display:block;width:100%;text-align:left;background:#FFF7E2;color:var(--ink);border:0;border-left:10px solid var(--pc,#1f5fa8);padding:10px 12px;margin:0 0 8px;cursor:grab;transition:transform .12s,box-shadow .12s;user-select:none}
+.chip:hover{transform:translateX(4px);box-shadow:-4px 4px 0 #000}
+.chip b{display:block;font:400 18px/1.05 var(--d)}.chip small{font-size:12px;opacity:.7}
+.chip.used{opacity:.45}
+.chip img{display:block;max-width:100%;max-height:90px;margin-top:6px}
+.up{display:block;border:3px dashed #fff;padding:18px;text-align:center;font-weight:700;cursor:pointer}.up input{display:none}
+/* ---------- spreads ---------- */
+.desk{padding:26px;overflow:auto}
+.sprow{margin:0 auto 34px;width:max-content}
+.sphead{display:flex;align-items:center;gap:10px;margin-bottom:8px;font:400 22px var(--d);color:var(--sun)}
+.sphead button{background:none;border:2px solid #fff;color:#fff;padding:3px 10px;font:700 12px var(--b)}
+.spbox{position:relative;overflow:hidden;box-shadow:14px 14px 0 #000}
+.spread{position:absolute;left:0;top:0;width:1800px;height:1200px;transform-origin:0 0;overflow:hidden;
+  background:radial-gradient(ellipse at 30% 25%,#F8EDD0,transparent 65%),radial-gradient(ellipse at 80% 80%,#E2CC9C,transparent 70%),#EFE0BC;color:#1a1a1a}
+.spread::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;mix-blend-mode:multiply;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .45 0 0 0 0 .2 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") 0 0/600px 400px}
+.spread::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed rgba(11,31,58,.18);pointer-events:none}
+.spread.grid{background-image:linear-gradient(rgba(11,31,58,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(11,31,58,.07) 1px,transparent 1px),radial-gradient(ellipse at 30% 20%,rgba(255,250,230,.75),transparent 60%);background-size:50px 50px,50px 50px,auto}
+.spread.over{outline:6px solid var(--sun);outline-offset:-6px}
+/* ---------- pieces ---------- */
+.pc{position:absolute;cursor:move;touch-action:none}
+.pc.sel{outline:4px solid #FFB020;outline-offset:3px;z-index:20}
+.pc .rz{position:absolute;right:calc(-12px*var(--inv,1));bottom:calc(-12px*var(--inv,1));width:calc(24px*var(--inv,1));height:calc(24px*var(--inv,1));background:#FFB020;border:3px solid var(--ink);cursor:nwse-resize;display:none}
+.pc.sel .rz{display:block}
+.pc .tools{position:absolute;left:0;bottom:calc(100% + 8px*var(--inv,1));display:none;gap:calc(4px*var(--inv,1));white-space:nowrap}
+.pc.sel .tools{display:flex}
+.pc .tools button{background:var(--ink);color:#fff;border:0;padding:calc(6px*var(--inv,1)) calc(10px*var(--inv,1));font:700 calc(13px*var(--inv,1)) var(--b)}
+.pc .tools button.x{background:var(--red)}
+/* column box: like the paper */
+.cb{position:absolute;inset:0;background:#FFFDF3;border:3px solid var(--pc,#1f5fa8);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.cb .hd{position:relative;flex:none;height:62px;background:var(--pc,#1f5fa8);display:flex;align-items:center;gap:18px;padding:0 120px 0 18px;overflow:visible}
+.cb .t{font:400 30px/1 var(--d);color:#fff;text-shadow:2px 2px 0 rgba(0,0,0,.25);white-space:nowrap}
+.cb .by{font:italic 600 18px var(--b);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb .fc{position:absolute;right:12px;top:4px;width:104px;height:104px;background:var(--pc,#1f5fa8);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%);z-index:2}
+.cb .fc i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 40px var(--d);font-style:normal;color:var(--pc,#1f5fa8)}
+.cb .tx{flex:1;padding:12px 16px 12px;font-family:Arial,Helvetica,sans-serif;line-height:1.32;white-space:pre-wrap;overflow:hidden;column-gap:22px;column-fill:auto}
+.cb .tx.file{display:grid;place-items:center;text-align:center;color:#777;font-style:italic}
+/* other pieces */
+.ad{position:absolute;inset:0;background:#fff;border:2px solid rgba(0,0,0,.25);display:grid;place-items:center;overflow:hidden}
+.ad img,.im img{width:100%;height:100%;object-fit:contain;display:block}
+.im{position:absolute;inset:0;overflow:hidden}.im.cover img{object-fit:cover}
+.wx{position:absolute;inset:0;background:#6FA8DC;border-radius:6px;display:flex;align-items:center;gap:30px;padding:0 30px;color:#fff;overflow:hidden}
+.wx .wl{font:400 44px/1 var(--d);color:#fff;text-shadow:3px 3px 0 #2c5d8f}
+.wx .d{display:flex;align-items:baseline;gap:12px;font:400 26px var(--d)}.wx .d b{font-size:34px}.wx .d span{font:700 15px var(--b);opacity:.9}
+.wx .d+.d{border-left:3px solid rgba(255,255,255,.6);padding-left:30px}
+.sb{position:absolute;inset:0;background:var(--ink);color:#fff;border-radius:6px;padding:18px 22px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.sb .k{font:400 30px/1 var(--d);color:var(--sun)}
+.sb .r{display:flex;justify-content:space-between;font:400 26px var(--d)}.sb .r span{font:700 16px var(--b);letter-spacing:1px;text-transform:uppercase;opacity:.85}
+.qr{position:absolute;inset:0;background:#FBEA8C;border-radius:10px;display:flex;align-items:center;gap:22px;padding:16px 26px;overflow:hidden}
+.qr img{height:100%;aspect-ratio:1;background:#fff;padding:8px}
+.qr .k{font:400 44px/1 var(--d);color:#5B2C83}.qr p{margin:6px 0 0;font:700 19px/1.3 var(--b);color:#3a1d55}
+.tb{position:absolute;inset:0;font:400 60px/1 var(--d);color:var(--ink);display:flex;align-items:center;outline:0;overflow:hidden}
+.foot{position:absolute;right:40px;bottom:16px;font:italic 12px Arial;color:#333;pointer-events:none}
+.empty{padding:20px;opacity:.7}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--sun);color:var(--ink);font-weight:700;padding:12px 20px;z-index:99;box-shadow:6px 6px 0 #000}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.drawer{position:static;height:auto}}
+/* ---------- printing: one 18x12 inch page per spread ---------- */
+@page{size:18in 12in;margin:0}
+@media print{
+  html,body{background:#fff}
+  .bar,.drawer,.sphead,.toast,.pc .rz,.pc .tools{display:none!important}
+  .wrap{display:block}.desk{padding:0;overflow:visible}
+  .sprow{margin:0;width:auto;page-break-after:always;break-after:page}
+  .spbox{box-shadow:none;width:18in!important;height:12in!important}
+  .spread{transform:scale(.96)!important}
+  .spread.grid{background-image:radial-gradient(ellipse at 30% 20%,rgba(255,250,230,.75),transparent 60%)!important;background-size:auto!important}
+  .spread::after{display:none}
+  .pc.sel{outline:0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="../">&larr; Editors</a>
+  <h1 id="ttl">Build the issue</h1>
+  <div class="seg" title="Snap: pieces line up on a grid. Free: drop anywhere."><button type="button" id="m-snap" class="on">Snap</button><button type="button" id="m-free">Free</button></div>
+  <button type="button" id="addsp">+ Spread</button>
+  <span class="sp"></span>
+  <span class="st" id="st">Not saved yet</span>
+  <button type="button" id="save">Save</button>
+  <button type="button" class="go" id="dl">Download PDF</button>
+</header>
+<div class="wrap">
+  <aside class="drawer">
+    <div class="tabs"><button type="button" class="on" data-tab="cols">Columns</button><button type="button" data-tab="ads">Ads</button><button type="button" data-tab="extra">Extras</button><button type="button" data-tab="pics">Pictures</button></div>
+    <div id="tab"></div>
+  </aside>
+  <main class="desk" id="desk"></main>
+</div>
+<script src="../../../config.js"></script>
+<script>
+const CFG=window.CC_CONFIG,$=id=>document.getElementById(id);
+const FN=CFG.supabaseUrl+'/functions/v1/writers',H={apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey};
+const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const toast=t=>{const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)};
+let PIN='',ED=null,ISSUE=0,L={spreads:2,pieces:[]},SNAP=true,SEL=null,DIRTY=false,SP=[],PICS=[];
+try{PIN=sessionStorage.getItem('cce')||''}catch(e){}
+if(!PIN&&!/^(127\.0\.0\.1|localhost)$/.test(location.hostname))location.href='../';
+async function call(body){
+  const r=await fetch(FN,{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({pin:PIN,...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j;
+}
+async function upload(file){
+  const fd=new FormData();fd.append('action','eupload');fd.append('pin',PIN);fd.append('file',file);
+  const r=await fetch(FN,{method:'POST',headers:H,body:fd});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Upload failed.');return j;
+}
+
+/* ---------- face + header color from each writer's newest column in the paper ---------- */
+const slug=t=>String(t||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+let COLS=null;const LOOK={};
+async function loadCols(){if(COLS)return COLS;
+  const [d,rows]=await Promise.all([fetch('../../../columns.json').then(r=>r.json()).catch(()=>({entries:[],slugs:[]})),
+    fetch(`${CFG.supabaseUrl}/rest/v1/issues?select=num,columns&published=eq.true&columns=not.is.null`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
+  COLS={};const put=(by,num,src)=>{const k=slug(by);if(!COLS[k]||COLS[k].num<num)COLS[k]={num,src}};
+  d.entries.forEach(e=>put(e[2],e[0],`../../../columns/${e[0]}/${d.slugs[e[1]]}.jpg`));
+  rows.forEach(i=>(i.columns||[]).forEach(c=>{if(c&&c.img&&c.by)put(c.by,i.num,c.img)}));return COLS}
+async function look(name){
+  const who=slug(name);if(LOOK[who])return LOOK[who];
+  const c=(await loadCols())[who];if(!c)return LOOK[who]={};
+  return LOOK[who]=await new Promise(ok=>{const im=new Image();im.crossOrigin='anonymous';im.onerror=()=>ok({});im.onload=()=>{try{
+    const w=im.naturalWidth,cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=w;cv.height=im.naturalHeight;x.drawImage(im,0,0);let best=null,bs=-1;
+    for(let px=w*.5;px<w*.7;px+=w*.02)for(const py of [w*.02,w*.03,w*.045]){const [r,g,b]=x.getImageData(px|0,py|0,1,1).data,sat=Math.max(r,g,b)-Math.min(r,g,b);if(sat>bs&&Math.max(r,g,b)<235){bs=sat;best=[r,g,b]}}
+    const f=document.createElement('canvas');f.width=f.height=240;f.getContext('2d').drawImage(im,w*.775,w*.008,w*.21,w*.21,0,0,240,240);
+    ok({color:best&&bs>40?`rgb(${best.join(',')})`:'',face:f.toDataURL('image/jpeg',.9)})}catch(e){ok({})}};im.src=c.src});
+}
+
+/* ---------- data for the drawer ---------- */
+const newest=()=>{const m=new Map();[...ED.posts].reverse().forEach(p=>{if(p.issue===ISSUE)m.set(p.writer_id,p)});return [...m.values()]};
+const wOf=id=>ED.writers.find(w=>w.id===id)||{name:'Former writer',col:''};
+const SIZE={col:[850,600],ad:[400,250],img:[850,1100],wx:[1700,100],sb:[400,200],qr:[850,200],tb:[850,100]};
+async function shabbos(){
+  try{const d=new Date(ED.due||Date.now());d.setDate(d.getDate()+((5-d.getDay()+7)%7));
+    const j=await fetch(`https://www.hebcal.com/shabbat?cfg=json&zip=10952&M=off&b=18&m=50&gy=${d.getFullYear()}&gm=${d.getMonth()+1}&gd=${d.getDate()}`).then(r=>r.json());
+    const t=c=>{const x=(j.items||[]).find(i=>i.category===c);return x?new Date(x.date).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'}):''};
+    const p=(j.items||[]).find(i=>i.category==='parashat');return {candles:t('candles'),ends:t('havdalah'),parsha:p?p.title:''}}catch(e){return {candles:'',ends:'',parsha:''}}
+}
+async function weather(){
+  try{const j=await fetch('https://api.open-meteo.com/v1/forecast?latitude=41.11&longitude=-74.07&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=10').then(r=>r.json());
+    const out=[];j.daily.time.forEach((t,i)=>{const d=new Date(t+'T12:00:00').getDay();if([5,6,0].includes(d)&&out.length<3&&!(out.length===0&&d!==5))out.push({day:['Sunday','','','','','Friday','Shabbos'][d],hi:Math.round(j.daily.temperature_2m_max[i]),lo:Math.round(j.daily.temperature_2m_min[i])})});return out}catch(e){return []}
+}
+
+/* ---------- drawer ---------- */
+let TAB='cols';
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));drawer()});
+function drawer(){
+  const used=new Set(L.pieces.map(p=>p.ref));let h='';
+  if(TAB==='cols'){const ps=newest();
+    h='<h3>This week</h3><p class="h">Drag a column onto a page. It comes out looking like the paper.</p>'+(ps.map(p=>{const w=wOf(p.writer_id);
+      return `<div class="chip ${used.has('c'+p.id)?'used':''}" draggable="true" data-add="col" data-ref="c${p.id}" data-who="${esc(w.name)}"><b>${esc(p.title||w.col||'Column')}</b><small>${esc(p.byline||w.name)}${used.has('c'+p.id)?' · on a page':''}</small></div>`}).join('')||'<p class="empty">Nothing sent in yet for this issue.</p>');}
+  if(TAB==='ads'){h='<h3>Sponsors</h3><p class="h">From the admin Sponsors list.</p>'+(SP.map((a,i)=>`<div class="chip ${used.has('a'+i)?'used':''}" draggable="true" data-add="ad" data-ref="a${i}"><b>${esc(a.name||'Ad')}</b><img src="${esc(a.img)}" alt=""></div>`).join('')||'<p class="empty">No sponsors in the admin yet.</p>');}
+  if(TAB==='extra'){h='<h3>Extras</h3>'+[['wx','Weather bar','Friday, Shabbos, Sunday for Monsey'],['sb','Shabbos times','Candles + Shabbos ends'],['qr','Scan to subscribe','The yellow QR box'],['tb','Big words','A headline you type']].map(([k,t,s])=>`<div class="chip" draggable="true" data-add="${k}" style="--pc:#0E4C8A"><b>${t}</b><small>${s}</small></div>`).join('');}
+  if(TAB==='pics'){h=`<h3>Pictures</h3><p class="h">Cover, games, word search, photos. JPG or PNG.</p><label class="up">+ Upload pictures<input type="file" id="upf" accept="image/*" multiple></label><div style="margin-top:12px">`+PICS.map((p,i)=>`<div class="chip" draggable="true" data-add="img" data-pic="${i}" style="--pc:#555"><b>${esc(p.name)}</b><img src="${esc(p.url)}" alt=""></div>`).join('')+'</div>';}
+  $('tab').innerHTML=h;
+  $('tab').querySelectorAll('[data-add]').forEach(c=>{
+    c.ondragstart=e=>{e.dataTransfer.setData('text/plain',JSON.stringify({add:c.dataset.add,ref:c.dataset.ref||'',pic:c.dataset.pic??''}))};
+    c.onclick=()=>addPiece({add:c.dataset.add,ref:c.dataset.ref||'',pic:c.dataset.pic??''},0,100,100);   // tap = put it on the first spread
+    if(c.dataset.who)look(c.dataset.who).then(l=>{if(l.color)c.style.setProperty('--pc',l.color)});
+  });
+  if($('upf'))$('upf').onchange=async e=>{for(const f of e.target.files){toast('Uploading '+f.name+'…');try{const r=await upload(f);PICS.push({name:f.name,path:r.path,url:r.url});drawer()}catch(err){toast(err.message)}}};
+}
+
+/* ---------- pieces ---------- */
+function addPiece(d,sp,x,y){
+  const [w,h]=SIZE[d.add];const p={id:Math.random().toString(36).slice(2,9),type:d.add,spread:sp,x,y,w,h,ref:d.ref||''};
+  if(d.add==='img'){const pic=PICS[+d.pic];if(!pic)return;Object.assign(p,{path:pic.path,url:pic.url,name:pic.name})}
+  if(d.add==='tb')p.text='Your headline';
+  snapP(p);L.pieces.push(p);SEL=p.id;dirty();render();drawer();
+}
+const step=()=>SNAP?50:5,rnd=v=>Math.round(v/step())*step();
+function snapP(p){p.x=Math.max(0,Math.min(1800-50,rnd(p.x)));p.y=Math.max(0,Math.min(1200-50,rnd(p.y)));p.w=Math.max(100,rnd(p.w));p.h=Math.max(50,rnd(p.h))}
+const WX={},SBT={};
+function inner(p){
+  if(p.type==='col'){const post=ED.posts.find(x=>'c'+x.id===p.ref);if(!post)return '<div class="cb"><div class="tx file">That column is gone.</div></div>';
+    const w=wOf(post.writer_id),txt=post.final||post.body||'';
+    return `<div class="cb" data-who="${esc(w.name)}"><div class="hd"><span class="t">${esc(post.title||w.col||'Column')}</span><span class="by">By: ${esc(post.byline||w.name)}</span><div class="fc"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div></div>
+      ${txt?`<div class="tx">${esc(txt)}</div>`:`<div class="tx file">Sent as a file${post.file&&post.file.name?': '+esc(post.file.name):''}.<br>Download it on the Editors page and paste the text into a Final version.</div>`}</div>`}
+  if(p.type==='ad'){const a=SP[+p.ref.slice(1)];return `<div class="ad">${a?`<img src="${esc(a.img)}" alt="${esc(a.name)}">`:'Ad missing'}</div>`}
+  if(p.type==='img')return `<div class="im ${p.fill?'cover':''}"><img src="${esc(p.url)}" alt=""></div>`;
+  if(p.type==='wx')return `<div class="wx"><span class="wl">Weather</span>${(WX.d||[]).map(d=>`<span class="d">${d.day}<b>${d.hi}°</b><span>${d.lo}°</span></span>`).join('')||'<span class="d">Loading…</span>'}</div>`;
+  if(p.type==='sb')return `<div class="sb"><span class="k">${esc(SBT.parsha||'Shabbos')}</span><div class="r"><span>Candles</span>${esc(SBT.candles||'')}</div><div class="r"><span>Shabbos ends</span>${esc(SBT.ends||'')}</div></div>`;
+  if(p.type==='qr')return `<div class="qr"><img src="../../../img/subscribe-qr.png" alt="QR code"><div><div class="k">Scan to subscribe</div><p>Get the Community Corner in your inbox every Friday. Free.</p></div></div>`;
+  if(p.type==='tb')return `<div class="tb" contenteditable="plaintext-only" spellcheck="false" style="font-size:${p.fs||60}px">${esc(p.text||'')}</div>`;
+  return '';
+}
+/* shrink a column's text until it fits its box (and use newspaper columns when the box is wide) */
+function fit(el,p){
+  const tx=el.querySelector('.cb .tx:not(.file)');if(!tx)return;
+  const cols=Math.max(1,Math.min(3,Math.floor(p.w/400)));tx.style.columnCount=cols;
+  let lo=8,hi=p.fs||22,best=lo;
+  if(p.fs){tx.style.fontSize=p.fs+'px';return}
+  while(lo<=hi){const m=(lo+hi)>>1;tx.style.fontSize=m+'px';if(tx.scrollHeight<=tx.clientHeight+1&&tx.scrollWidth<=tx.clientWidth+1){best=m;lo=m+1}else hi=m-1}
+  tx.style.fontSize=best+'px';
+}
+function render(){
+  const desk=$('desk'),sc=Math.min(1,(desk.clientWidth-60)/1800);
+  desk.innerHTML='';
+  for(let s=0;s<L.spreads;s++){
+    const row=document.createElement('section');row.className='sprow';
+    row.innerHTML=`<div class="sphead">Spread ${s+1}${s===0?' <small style="font:600 13px var(--b);opacity:.7">(left = back page, right = cover)</small>':''}<span style="flex:1"></span>${L.spreads>1?`<button type="button" data-rmsp="${s}">Remove spread</button>`:''}</div>
+      <div class="spbox" style="width:${1800*sc}px;height:${1200*sc}px"><div class="spread ${SNAP?'grid':''}" data-sp="${s}" style="transform:scale(${sc});--inv:${(1/sc).toFixed(3)}"><div class="foot">The Community Corner · Issue #${ISSUE}</div></div></div>`;
+    desk.append(row);
+    const sp=row.querySelector('.spread');
+    sp.ondragover=e=>{e.preventDefault();sp.classList.add('over')};sp.ondragleave=()=>sp.classList.remove('over');
+    sp.ondrop=e=>{e.preventDefault();sp.classList.remove('over');let d;try{d=JSON.parse(e.dataTransfer.getData('text/plain'))}catch(_){return}
+      const r=sp.getBoundingClientRect(),k=r.width/1800;addPiece(d,s,(e.clientX-r.left)/k-SIZE[d.add][0]/2,(e.clientY-r.top)/k-30)};
+    sp.onpointerdown=e=>{if(e.target===sp){SEL=null;markSel()}};
+    L.pieces.filter(p=>p.spread===s).forEach(p=>sp.append(pieceEl(p,sc)));
+  }
+  desk.querySelectorAll('[data-rmsp]').forEach(b=>b.onclick=()=>{const s=+b.dataset.rmsp,n=L.pieces.filter(p=>p.spread===s).length;
+    if(n&&!confirm(`Remove spread ${s+1} and the ${n} piece${n>1?'s':''} on it?`))return;
+    L.pieces=L.pieces.filter(p=>p.spread!==s).map(p=>p.spread>s?{...p,spread:p.spread-1}:p);L.spreads--;dirty();render();drawer()});
+}
+function pieceEl(p){
+  const el=document.createElement('div');el.className='pc'+(SEL===p.id?' sel':'');el.dataset.id=p.id;
+  const place=()=>{el.style.cssText=`left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`};place();
+  const extra=p.type==='col'||p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':'';
+  el.innerHTML=inner(p)+`<div class="tools">${extra}<button type="button" data-a="front">To front</button><button type="button" data-a="mv">Next spread</button><button type="button" class="x" data-a="del">Remove</button></div><div class="rz"></div>`;
+  if(p.type==='col'){const cb=el.querySelector('.cb');if(cb)look(cb.dataset.who).then(l=>{if(l.color)cb.style.setProperty('--pc',l.color);if(l.face){const i=cb.querySelector('.fc i');i.style.backgroundImage=`url(${l.face})`;i.textContent=''}})}
+  requestAnimationFrame(()=>fit(el,p));
+  if(p.type==='tb'){const t=el.querySelector('.tb');t.oninput=()=>{p.text=t.textContent;dirty()}}
+  el.querySelectorAll('.tools button').forEach(b=>b.onpointerdown=e=>e.stopPropagation());
+  el.querySelectorAll('.tools button').forEach(b=>b.onclick=e=>{e.stopPropagation();const a=b.dataset.a;
+    if(a==='del'){L.pieces=L.pieces.filter(x=>x!==p);SEL=null}
+    if(a==='front'){L.pieces=L.pieces.filter(x=>x!==p).concat(p)}
+    if(a==='mv'){p.spread=(p.spread+1)%L.spreads}
+    if(a==='sm'||a==='bg'){const cur=p.fs||parseFloat((el.querySelector('.tx,.tb')||{}).style?.fontSize)||20;p.fs=Math.max(7,Math.min(140,cur+(a==='bg'?1:-1)*(p.type==='tb'?6:1)))}
+    if(a==='fill')p.fill=!p.fill;
+    dirty();render();drawer()});
+  // drag to move, corner to resize (pointer events work with mouse, finger and pen)
+  el.onpointerdown=e=>{
+    if(e.target.closest('.tools')||(e.target.classList.contains('tb')&&SEL===p.id))return;
+    e.preventDefault();SEL=p.id;markSel();
+    const rs=e.target.classList.contains('rz'),k=el.parentElement.getBoundingClientRect().width/1800,sx=e.clientX,sy=e.clientY,o={...p};
+    const mv=ev=>{const dx=(ev.clientX-sx)/k,dy=(ev.clientY-sy)/k;
+      if(rs){p.w=Math.max(100,rnd(o.w+dx));p.h=Math.max(50,rnd(o.h+dy))}else{p.x=Math.max(-p.w+50,Math.min(1800-50,rnd(o.x+dx)));p.y=Math.max(-p.h+50,Math.min(1200-50,rnd(o.y+dy)))}
+      place();if(rs)fit(el,p)};
+    const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);if(p.x!==o.x||p.y!==o.y||p.w!==o.w||p.h!==o.h)dirty()};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);
+  };
+  return el;
+}
+function markSel(){document.querySelectorAll('.pc').forEach(x=>x.classList.toggle('sel',x.dataset.id===SEL))}
+addEventListener('keydown',e=>{
+  if(!SEL||e.target.isContentEditable||/INPUT|TEXTAREA/.test(e.target.tagName))return;const p=L.pieces.find(x=>x.id===SEL);if(!p)return;
+  if(e.key==='Delete'||e.key==='Backspace'){L.pieces=L.pieces.filter(x=>x!==p);SEL=null;dirty();render();drawer();e.preventDefault()}
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(mv){p.x+=mv[0]*step();p.y+=mv[1]*step();dirty();render();e.preventDefault()}
+});
+
+/* ---------- top bar ---------- */
+const setSnap=v=>{SNAP=v;$('m-snap').classList.toggle('on',v);$('m-free').classList.toggle('on',!v);render()};
+$('m-snap').onclick=()=>setSnap(true);$('m-free').onclick=()=>setSnap(false);
+$('addsp').onclick=()=>{L.spreads++;dirty();render();$('desk').lastElementChild.scrollIntoView({behavior:'smooth'})};
+function dirty(){DIRTY=true;$('st').textContent='Not saved';clearTimeout(dirty.t);dirty.t=setTimeout(save,4000)}
+async function save(){
+  clearTimeout(dirty.t);$('st').textContent='Saving…';
+  try{await call({action:'elayout',issue:ISSUE,save:{spreads:L.spreads,pieces:L.pieces.map(({url,...p})=>p),pics:PICS.map(({url,...p})=>p)}});DIRTY=false;$('st').textContent='Saved '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+  catch(e){$('st').textContent='Not saved: '+e.message}
+}
+$('save').onclick=save;
+$('dl').onclick=()=>{SEL=null;markSel();toast('In the box that opens: Destination → Save as PDF');setTimeout(()=>print(),700)};
+addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
+addEventListener('resize',()=>{clearTimeout(render.t);render.t=setTimeout(render,200)});
+
+/* ---------- start ---------- */
+(async()=>{
+  /* local preview only: fake data so the builder can be tried without logging in */
+  if(/^(127\.0\.0\.1|localhost)$/.test(location.hostname)&&window.DEMO){ED=DEMO.ed;call=async b=>b.action==='elayout'?{}:{} }else
+  try{ED=await call({action:'elogin'})}catch(e){toast(e.message);setTimeout(()=>location.href='../',1500);return}
+  ISSUE=ED.next;$('ttl').textContent=`Build issue #${ISSUE}`;document.title=`Build #${ISSUE} | Editors`;
+  const [lay,sp]=await Promise.all([call({action:'elayout',issue:ISSUE}).catch(()=>({})),
+    fetch(`${CFG.supabaseUrl}/rest/v1/settings?select=value&key=eq.sponsors`,{headers:H}).then(r=>r.json()).catch(()=>[])]);
+  try{let v=sp[0]&&sp[0].value;if(v&&v.z)v=JSON.parse(decodeURIComponent(escape(atob(v.z))));SP=(v&&v.ads||[]).filter(a=>a&&a.img)}catch(e){SP=[]}
+  if(lay.layout&&lay.layout.pieces){L={spreads:lay.layout.spreads||2,pieces:lay.layout.pieces};const urls=new Map(L.pieces.filter(p=>p.path).map(p=>[p.path,p.url]));
+    PICS=lay.layout.pics||[];$('st').textContent='Saved by '+(lay.layout.by||'an editor')}
+  drawer();render();
+  weather().then(d=>{WX.d=d;render()});shabbos().then(t=>{Object.assign(SBT,t);render()});
+})();
+</script>
+</body>
+</html>
