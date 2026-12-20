@@ -326,6 +326,34 @@ Deno.serve(async (req) => {
       if (up.error) throw new Error(up.error.message);
       return json({ path, url: (await db.storage.from("writers").createSignedUrl(path, 60 * 60 * 24)).data?.signedUrl ?? "" });
     }
+    // ---------- issue builder: send a finished issue to the site as a DRAFT (an admin publishes it + sends the email) ----------
+    if (action === "epubfile" || action === "epublish") {
+      const num = Number(data.num);
+      if (!Number.isInteger(num) || num < 1 || num > latest + 5) return json({ error: "Check the issue number." }, 400);
+      const ex = (await db.from("issues").select("num,published").eq("num", num).maybeSingle()).data;
+      if (ex?.published) return json({ error: `Issue #${num} is already live on the site. Ask an admin to change it there.` }, 409);
+      if (action === "epubfile") {
+        const name = String(data.name || ""), f = form?.get("file");
+        if (!/^(p\d{1,2}\.jpg|cover\.jpg|issue\.pdf|col\/[a-z0-9-]{1,60}\.jpg)$/.test(name)) return json({ error: "Bad file name" }, 400);
+        if (!(f instanceof File) || !f.size || f.size > 25 * 1024 * 1024) return json({ error: "That file is missing or too big." }, 400);
+        const up = await db.storage.from("issues").upload(`${num}/${name}`, f, { upsert: true, contentType: name.endsWith(".pdf") ? "application/pdf" : "image/jpeg", cacheControl: "60" });
+        if (up.error) throw new Error(up.error.message);
+        return json({ ok: true });
+      }
+      const pub = (path: string) => db.storage.from("issues").getPublicUrl(`${num}/${path}`).data.publicUrl;
+      const cols = (Array.isArray(data.columns) ? data.columns : []).slice(0, 40).map((c: { name?: string; by?: string; ar?: number; slug?: string }) =>
+        ({ name: String(c.name || "").slice(0, 80), by: String(c.by || "").slice(0, 80), ar: Number(c.ar) || 1, img: pub(`col/${String(c.slug || "").replace(/[^a-z0-9-]/g, "")}.jpg`) }));
+      const row: Record<string, unknown> = { num, title: String(data.title || "").slice(0, 120), date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date)) ? data.date : new Date().toISOString().slice(0, 10),
+        pages: Math.max(1, Math.min(40, Number(data.pages) || 1)), published: false, columns: cols };
+      if (data.sponsors && typeof data.sponsors === "object") row.sponsors = data.sponsors;
+      const { error } = await db.from("issues").upsert(row);
+      if (error) throw new Error(error.message);
+      await mail(key, TEAM, `Issue #${num} is ready to publish`, frame("Issue builder",
+        `<div style="font:bold 30px/1.1 Arial,sans-serif;margin:0 0 14px">Issue #${num} is waiting for you.</div>
+         <p style="margin:0">${esc(me.name)} built it in the issue builder (${row.pages} pages${cols.length ? `, ${cols.length} columns` : ""}). It's saved as a draft. Open the admin, check it, and hit Publish to put it on the site and email the subscribers.</p>`,
+        { text: "Open the admin", href: `${SITE}/admin/` })).catch(() => {});
+      return json({ ok: true, num });
+    }
     if (action === "note") {
       const body = String(data.body || "").trim().slice(0, 2000);
       if (!body) return json({ error: "Type a note first." }, 400);
