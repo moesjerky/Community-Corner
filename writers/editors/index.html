@@ -112,6 +112,14 @@
 .lineup{margin:0 clamp(16px,4vw,48px) 28px;background:#FFF7E2;color:var(--ink);border:6px solid var(--sun);box-shadow:12px 12px 0 #000}
 .lineup h2{font:400 clamp(40px,5vw,70px)/.9 var(--d);margin:0;padding:18px 22px 12px;border-bottom:4px solid var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .lineup h2 span{font:700 14px var(--b);letter-spacing:2px;text-transform:uppercase;opacity:.7}
+.icols{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:28px;padding:26px 22px 30px;align-items:start}
+.icols .paper{max-width:none;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.icols .paper:hover{transform:translate(-4px,-4px) rotate(-.4deg);box-shadow:12px 12px 0 var(--ink)}
+.icols .ptxt{padding:14px 18px 18px;font:15px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;white-space:pre-wrap;max-height:420px;overflow:hidden;position:relative}
+.icols .ptxt.long::after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(transparent,#FFF7E2)}
+.icols .pmeta{display:flex;justify-content:space-between;gap:8px;padding:8px 18px;border-top:2px dashed #d9cfb3;font:700 12px var(--b);letter-spacing:1px;text-transform:uppercase;color:#7a6f55}
+.icols .pmeta .fin{color:var(--green)}
+.icols .empty{grid-column:1/-1}
 .lrow{display:grid;grid-template-columns:56px 1.3fr 1fr 1.2fr 130px;gap:14px;align-items:center;padding:12px 22px;border-bottom:2px solid #E6DCC0;cursor:pointer;transition:background .12s}
 .lrow:hover{background:#FFEFB0}
 .lrow .no{font:400 34px var(--d);color:#B9AE90}
@@ -141,7 +149,7 @@
       <div class="note" id="dueMsg"></div>
     </div>
   </section>
-  <section class="lineup"><h2 id="lh"></h2><div id="lineup"></div></section>
+  <section class="lineup"><h2 id="lh"></h2><div class="icols" id="lineup"></div></section>
   <section class="cols">
     <aside class="panel"><h2>Writers</h2><div class="wlist" id="wlist"></div></aside>
     <div class="main">
@@ -222,10 +230,15 @@ function draw(){
   /* lineup: every column slot for this issue */
   const cur=new Map();[...ED.posts].reverse().forEach(p=>{if(p.issue===ED.next)cur.set(p.writer_id,p)});
   const order=w=>w.sent?2:w.skip?1:0;
-  $('lh').innerHTML=`Issue #${ED.next} lineup<span>${inn} in · ${ws.length-inn-skp} out${skp?` · ${skp} skipping`:''}</span>`;
-  $('lineup').innerHTML=[...ws].sort((a,b)=>order(a)-order(b)||a.col.localeCompare(b.col)).map((w,i)=>{const p=cur.get(w.id);
-    return `<div class="lrow" data-go="${w.id}"><span class="no">${i+1}</span><span class="c">${esc(p&&p.title||w.col||'Column')}</span><span class="w">${esc(w.name)}</span><span class="d">${w.sent&&p?'Sent '+when(p.created_at):w.skip?'Skipping this week':'Due '+when(w.due||ED.due)}</span><span class="lst ${w.sent?'in':w.skip?'skip':'out'}">${w.sent?'IN':w.skip?'SKIP':'OUT'}</span></div>`}).join('')||'<p class="empty">No writers yet. Add them in the admin\'s Writers tab.</p>';
-  $('lineup').querySelectorAll('[data-go]').forEach(r=>r.onclick=()=>{openChat(r.dataset.go);$('chat').scrollIntoView({behavior:'smooth',block:'center'})});
+  const byW=new Map(ws.map(w=>[w.id,w]));
+  $('lh').innerHTML=`Issue #${ED.next} columns<span>${inn} in · ${ws.length-inn-skp} out${skp?` · ${skp} skipping`:''}</span>`;
+  /* every column that's in for this issue, drawn like it runs in the paper (nobody who hasn't sent in) */
+  const inPosts=[...cur.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  $('lineup').innerHTML=inPosts.map(p=>{const w=byW.get(p.writer_id)||{name:'Former writer',col:''},txt=p.final||p.body||'';
+    return `<div class="paper" data-who="${esc(w.name)}" data-open="${p.id}" title="Open to edit"><div class="phead"><span class="ptitle">${esc(p.title||w.col||'Column')}</span><span class="pby">By: ${esc(p.byline||w.name)}</span></div><div class="pface"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div>
+      <div class="ptxt ${txt.length>900?'long':''}">${txt?esc(txt):'<i style="color:#888">Sent as a file'+(p.file&&p.file.name?': '+esc(p.file.name):'')+'</i>'}</div>
+      <div class="pmeta"><span>Sent ${when(p.created_at)}</span><span class="${p.final?'fin':''}">${p.final?'Final version':p.photo?'+ photo':''}</span></div></div>`}).join('')||'<p class="empty">Nothing in yet for this issue.</p>';
+  $('lineup').querySelectorAll('.paper').forEach(el=>{dressPaper(el);el.onclick=()=>{const b=document.querySelector(`[data-fin="${el.dataset.open}"]`);if(!b)return;const fb=$('fb-'+el.dataset.open);if(!fb.classList.contains('open'))b.click();fb.scrollIntoView({behavior:'smooth',block:'center'})}});
   // don't wipe an editor's half-written final version or note
   if([...document.querySelectorAll('.finbox.open,.nadd input')].some(e=>e.classList.contains('open')||e.value))return;
   const byId=new Map(ws.map(w=>[w.id,w]));
