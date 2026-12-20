@@ -1,5 +1,7 @@
 // Sends the team alerts by email (through Resend):
 //   - every new subscriber and every message sent from the website, as they come in
+//   - a welcome email to every new subscriber, with the latest issue
+//   - checks with Resend whether the emails we sent got delivered, bounced or were marked as spam
 //   - one summary each morning: visitors, top pages, new subscribers, messages
 //   - a bigger weekly report every Sunday morning (or right away with ?weekly=now, max once per 10 minutes)
 // Called every few minutes by a database timer (pg_cron). Safe to call by anyone: it only sends what hasn't been sent yet,
@@ -101,13 +103,48 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const key = Deno.env.get("RESEND_API_KEY");
     if (!key) return json({ error: "RESEND_API_KEY missing" }, 500);
-    const out = { subscribers: 0, messages: 0, summary: false };
+    const out = { subscribers: 0, welcomed: 0, checked: 0, messages: 0, summary: false };
     if (new URL(req.url).searchParams.get("weekly") === "now") {
       const st0 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
       if (st0.weeklyTest && Date.now() - st0.weeklyTest < 10 * 60 * 1000) return json({ error: "wait 10 minutes between tests" }, 429);
       await weekly(db, key, new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })));
       await db.from("settings").upsert({ key: "notify_state", value: { ...st0, weeklyTest: Date.now() } });
       return json({ weekly: "sent" });
+    }
+
+    // 0) welcome emails (with the latest issue) to new subscribers, and anyone who signed back up
+    const fresh = (await db.from("subscribers").select("email,name,token").is("welcomed_at", null).eq("unsubscribed", false).order("created_at").limit(20)).data ?? [];
+    if (fresh.length) {
+      const latest = (await db.from("issues").select("num,title,date").eq("published", true).order("num", { ascending: false }).limit(1).maybeSingle()).data;
+      for (const s of fresh) {
+        const unsub = `${SITE}/unsubscribe.html?t=${s.token}`, first = esc(String(s.name || "").trim().split(/\s+/)[0] || "");
+        const cover = latest ? `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/issues/${latest.num}/cover.jpg` : "";
+        const html = shell("Welcome", head("You're in", `Welcome${first ? ", " + first : ""}! The Community Corner comes to this inbox every Friday morning.`) +
+          (latest ? `<p style="margin:0 0 16px">Here's this week's paper so you don't have to wait:</p>
+            <a href="${SITE}/#${latest.num}"><img src="${cover}" width="260" alt="Issue #${latest.num} cover" style="display:block;width:260px;max-width:100%;height:auto;border:3px solid #0B1F3A"></a>
+            <p style="margin:12px 0 0;font:bold 16px Arial,sans-serif">Issue #${latest.num}${latest.title ? ": " + esc(latest.title) : ""}</p>` : "") +
+          `<p style="margin:18px 0 0;font:14px Arial,sans-serif;color:#667180">Tip: drag this email to your Primary tab (or add news@community-corner.org to your contacts) so the paper never lands in spam.</p>
+           <p style="margin:10px 0 0;font:12px Arial,sans-serif;color:#667180">Didn't sign up? <a href="${unsub}" style="color:#667180">Unsubscribe</a>.</p>`,
+          latest ? { text: `Read issue #${latest.num}`, href: `${SITE}/#${latest.num}` } : { text: "Visit the site", href: SITE });
+        const r = await fetch("https://api.resend.com/emails", {
+          method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ from: FROM, to: [s.email], reply_to: TO[1], subject: latest ? `Welcome to the Community Corner (+ issue #${latest.num})` : "Welcome to the Community Corner", html,
+            text: `Welcome to the Community Corner! The paper comes to this inbox every Friday morning.${latest ? `\n\nThis week's issue #${latest.num}: ${SITE}/#${latest.num}` : ""}\n\nUnsubscribe: ${unsub}`,
+            headers: { "List-Unsubscribe": `<${unsub}>` } }),
+        });
+        const id = r.ok ? (await r.json()).id : "";
+        await db.from("subscribers").update({ welcomed_at: new Date().toISOString(), last_id: id || null, last_what: "Welcome", last_event: r.ok ? "sent" : "failed", last_at: new Date().toISOString() }).eq("email", s.email);
+        out.welcomed++;
+        await new Promise((ok) => setTimeout(ok, 600));
+      }
+    }
+    // 0b) ask Resend what happened to recent emails (delivered / bounced / marked as spam)
+    const pending = (await db.from("subscribers").select("email,last_id,last_event").not("last_id", "is", null)
+      .in("last_event", ["sent", "scheduled", "queued", "delivery_delayed", "opened", "clicked"]).gte("last_at", new Date(Date.now() - 4 * 864e5).toISOString()).limit(40)).data ?? [];
+    for (const p of pending) {
+      const r = await fetch(`https://api.resend.com/emails/${p.last_id}`, { headers: { Authorization: `Bearer ${key}` } });
+      if (r.ok) { const ev = (await r.json()).last_event; if (ev && ev !== p.last_event) await db.from("subscribers").update({ last_event: ev }).eq("email", p.email); out.checked++; }
+      await new Promise((ok) => setTimeout(ok, 550));
     }
 
     // 1) new subscribers

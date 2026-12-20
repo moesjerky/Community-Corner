@@ -144,6 +144,7 @@ Deno.serve(async (req) => {
           return json({ error: `Resend said: ${await r.text()}`, sent }, 502);
         }
         sent++;
+        if (!test) await db.from("subscribers").update({ last_id: (await r.json()).id, last_what: `#${num}`, last_event: "scheduled", last_at: sendAt.toISOString() }).eq("email", s.email);
         await sleep(550);                              // Resend allows 2 requests a second
       }
       await db.from("issues").update({ emailed_at: sendAt.toISOString() }).eq("num", num);
@@ -165,6 +166,10 @@ Deno.serve(async (req) => {
         body: JSON.stringify(batch),
       });
       if (!r.ok) return json({ error: `Resend said: ${await r.text()}`, sent }, 502);
+      // remember each person's email so the alert robot can check it was delivered
+      const ids: { id: string }[] = (await r.json()).data ?? [];
+      if (!test) { const now = new Date().toISOString(); const chunk = subs.slice(i, i + 100) as any[];
+        await Promise.all(ids.map((x, k) => chunk[k] && db.from("subscribers").update({ last_id: x.id, last_what: `#${num}`, last_event: "sent", last_at: now }).eq("email", chunk[k].email))); }
       sent += batch.length;
     }
     if (!test) await db.from("issues").update({ emailed_at: new Date().toISOString() }).eq("num", num);

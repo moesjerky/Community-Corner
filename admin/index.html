@@ -296,11 +296,22 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
 .wpost .txt{white-space:pre-wrap;max-height:120px;overflow:hidden;background:#F5F6F8;padding:10px 12px;margin:8px 0;font-size:14px;cursor:pointer}
 .wpost .txt.open{max-height:none}
 .wpost.isdone{opacity:.55}
+.substats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
+.substats>*{font:600 13px var(--body);text-align:left;padding:12px 14px;border:2px solid var(--line,#ddd);background:transparent;color:inherit}
+.substats button{cursor:pointer;transition:transform .12s}.substats button:hover{transform:translateY(-2px)}
+.substats b{display:block;font:400 40px/1 var(--display,inherit);margin-bottom:4px}
+.substats .on{border-color:currentColor;outline:2px solid currentColor}
+.substats .warn b{color:#C3262E}
+.dv{display:inline-block;font:700 11px var(--body);letter-spacing:1px;text-transform:uppercase;padding:3px 7px;margin-left:4px}
+.dv.live{background:#DDF3E1;color:#17652B}.dv.bad{background:#C3262E;color:#fff}.dv.wait{background:#F6E58D;color:#0B1F3A}.dv.draft{background:#eee;color:#555}
+td .lw{font:700 14px var(--body)}
+tr.badrow td{background:rgba(195,38,46,.07)}
+@media(max-width:800px){.substats{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v32</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v33</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -556,8 +567,11 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
         <p class="hint" style="margin:0">People who signed up on the website to get the paper by email.</p></div>
         <button class="btn alt small" id="sub-copy" type="button">Copy all emails</button>
       </div>
+      <div class="substats" id="sub-stats"></div>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><input id="sub-q" type="search" placeholder="Search name, email, shul…" aria-label="Search subscribers" style="flex:1;min-width:200px">
+        <span id="sub-filt"></span></div>
       <div style="overflow-x:auto;margin-top:14px"><table>
-        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Shul</th><th>Heard from</th><th>Signed up</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Shul</th><th>Heard from</th><th>Signed up</th><th>Last email</th><th>Status</th><th></th></tr></thead>
         <tbody id="sub-list"></tbody>
       </table></div>
       <p class="msg" id="sub-msg" role="status"></p>
@@ -1335,20 +1349,40 @@ $('bgo').onclick=async()=>{
 };
 
 /* ---------- subscribers ---------- */
-let SUBS=[];
+let SUBS=[],SUBF='all';
+/* what Resend says happened to the newest email we sent them */
+const DELIV={delivered:['Delivered','live'],opened:['Opened','live'],clicked:['Clicked','live'],bounced:['Bounced','bad'],complained:['Marked spam','bad'],failed:['Failed','bad'],
+  delivery_delayed:['Delayed','wait'],sent:['Sending','wait'],queued:['Sending','wait'],scheduled:['Friday 8 AM','wait'],canceled:['Canceled','draft']};
+function delivCell(x){if(!x.last_what)return x.welcomed_at?'<span class="hint">Before tracking</span>':'<span class="dv wait">Welcome coming</span>';
+  const [t,c]=DELIV[x.last_event]||[x.last_event||'?','draft'];return `<span class="lw">${esc(x.last_what)}</span> <span class="dv ${c}">${t}</span>`}
+function drawSubs(){
+  const q=($('sub-q').value||'').toLowerCase(),wk=Date.now()-7*864e5,mo=Date.now()-30*864e5,bad=x=>/bounced|complained|failed/.test(x.last_event||'');
+  const F={all:x=>true,active:x=>!x.unsubscribed,week:x=>new Date(x.created_at)>wk,bad,gone:x=>x.unsubscribed};
+  const n=k=>SUBS.filter(F[k]).length;
+  $('sub-stats').innerHTML=[['active','Active'],['week','New this week'],['bad','Not getting it'],['gone','Unsubscribed']].map(([k,l])=>
+    `<button type="button" class="${SUBF===k?'on':''} ${k==='bad'&&n(k)?'warn':''}" data-sf="${k}"><b>${n(k)}</b>${l}</button>`).join('')+`<div><b>${SUBS.filter(x=>new Date(x.created_at)>mo).length}</b>New this month</div>`;
+  $('sub-stats').querySelectorAll('[data-sf]').forEach(b=>b.onclick=()=>{SUBF=SUBF===b.dataset.sf?'all':b.dataset.sf;drawSubs()});
+  $('sub-filt').innerHTML=SUBF!=='all'?`<button class="btn alt small" type="button" id="sub-clear">Show everyone</button>`:'';if($('sub-clear'))$('sub-clear').onclick=()=>{SUBF='all';drawSubs()};
+  const data=SUBS.filter(F[SUBF]).filter(x=>!q||[x.name,x.email,x.shul,x.phone,x.address,x.heard].join(' ').toLowerCase().includes(q));
+  say('sub-msg',SUBS.length?(data.length?'':'Nobody matches.'):'No subscribers yet.');
+  $('sub-list').innerHTML=data.map(x=>`<tr class="${bad(x)?'badrow':''}"><td>${esc(x.name||'')}</td><td>${esc(x.email)}</td><td>${esc(x.phone||'')}</td><td>${esc(x.address||'')}</td><td>${esc(x.shul||'')}</td><td>${esc(x.heard||'')}</td><td>${fmt((x.created_at||'').slice(0,10))}</td>
+    <td style="white-space:nowrap">${delivCell(x)}</td>
+    <td><span class="pill ${x.unsubscribed?'draft':'live'}">${x.unsubscribed?'UNSUBSCRIBED':'ACTIVE'}</span></td>
+    <td style="text-align:right;white-space:nowrap">${x.unsubscribed?'':`<button class="btn alt small" data-swel="${esc(x.email)}" type="button" title="Sends the welcome email + latest issue again within 5 minutes">Send welcome</button> `}<button class="btn alt small" data-sdel="${esc(x.email)}" type="button">Remove</button></td></tr>`).join('');
+  $('sub-list').querySelectorAll('[data-swel]').forEach(b=>b.onclick=async()=>{
+    const {error}=await sb.from('subscribers').update({welcomed_at:null}).eq('email',b.dataset.swel);if(error){say('sub-msg',error.message,'err');return}
+    b.textContent='Sending in 5 min';b.disabled=true});
+  $('sub-list').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Remove'},4000);return}
+    const {error}=await sb.from('subscribers').delete().eq('email',b.dataset.sdel);error?say('sub-msg',error.message,'err'):loadSubs();
+  });
+}
 async function loadSubs(){
   show('subs');say('sub-msg','Loading…');
   const {data,error}=await sb.from('subscribers').select('*').order('created_at',{ascending:false});
   if(error){say('sub-msg',error.message.includes('does not exist')?'The subscribers table is not set up yet. Run subscribers.sql in Supabase.':error.message,'err');return}
   SUBS=data;const active=data.filter(x=>!x.unsubscribed).length;
-  $('sub-count').textContent=`· ${active} active`;say('sub-msg',data.length?'':'No subscribers yet.');
-  $('sub-list').innerHTML=data.map(x=>`<tr><td>${esc(x.name||'')}</td><td>${esc(x.email)}</td><td>${esc(x.phone||'')}</td><td>${esc(x.address||'')}</td><td>${esc(x.shul||'')}</td><td>${esc(x.heard||'')}</td><td>${fmt((x.created_at||'').slice(0,10))}</td>
-    <td><span class="pill ${x.unsubscribed?'draft':'live'}">${x.unsubscribed?'UNSUBSCRIBED':'ACTIVE'}</span></td>
-    <td style="text-align:right"><button class="btn alt small" data-sdel="${esc(x.email)}" type="button">Remove</button></td></tr>`).join('');
-  $('sub-list').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{
-    if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again';setTimeout(()=>{delete b.dataset.armed;b.textContent='Remove'},4000);return}
-    const {error}=await sb.from('subscribers').delete().eq('email',b.dataset.sdel);error?say('sub-msg',error.message,'err'):loadSubs();
-  });
+  $('sub-count').textContent=`· ${active} active`;$('sub-q').oninput=drawSubs;drawSubs();
 }
 $('sub-copy').onclick=async()=>{
   const list=SUBS.filter(x=>!x.unsubscribed).map(x=>x.email).join(', ');
