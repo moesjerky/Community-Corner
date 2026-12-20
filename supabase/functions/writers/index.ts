@@ -195,7 +195,7 @@ Deno.serve(async (req) => {
 
     // ---------- writers ----------
     const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,final_photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
-      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "", fphoto: p.final ? (p.final_photo === "none" ? "" : p.final_photo || p.photo || "") : "" })));
+      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "", fphoto: p.final ? (p.final_photo === "none" ? "" : p.final_photo || p.photo || "") : "" }));
     const myPostsSigned = async () => Promise.all((await myPosts()).map(async (p) => ({ ...p, fphoto: p.fphoto ? (await db.storage.from("writers").createSignedUrl(p.fphoto, 60 * 60 * 24)).data?.signedUrl ?? "" : "" })));
     // on-time streak: issues in a row (newest first) where their first send beat the deadline (skipped weeks don't break it)
     const allPosts = (await db.from("writer_posts").select("writer_id,issue,due,created_at").order("created_at")).data ?? [];
@@ -305,6 +305,16 @@ Deno.serve(async (req) => {
       return json({ ok: true, pinned: m });
     }
     // ---------- issue builder: save/load the page layout, upload pictures for it ----------
+    if (action === "etpl") {
+      if (Array.isArray(data.save)) {
+        if (data.save.length > 30 || JSON.stringify(data.save).length > 600000) return json({ error: "Too many templates." }, 400);
+        await db.from("settings").upsert({ key: "layout_tpls", value: { list: data.save } });
+        return json({ ok: true });
+      }
+      const list = ((await db.from("settings").select("value").eq("key", "layout_tpls").maybeSingle()).data?.value?.list ?? []) as { pieces?: { path?: string; url?: string }[]; pics?: { path?: string; url?: string }[] }[];
+      for (const t of list) for (const pc of [...(t.pieces ?? []), ...(t.pics ?? [])]) if (pc.path) pc.url = (await db.storage.from("writers").createSignedUrl(pc.path, 60 * 60 * 24)).data?.signedUrl ?? "";
+      return json({ list });
+    }
     if (action === "elayout") {
       const iss = Number(data.issue) || next, k = `layout_${iss}`;
       if (data.save) {
