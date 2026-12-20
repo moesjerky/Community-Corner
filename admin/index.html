@@ -311,7 +311,7 @@ tr.badrow td{background:rgba(195,38,46,.07)}
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v34</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v35</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -1592,7 +1592,7 @@ async function loadWriters(){
   $('wr-list').innerHTML=WRITERS.map(x=>{const l=last.get(x.id);return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.col)}</td><td>${pinCell(x,'w')}</td><td>${esc(x.email)}</td>
     <td>${l?'#'+l.issue+' · '+new Date(l.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'<span class="hint">Never</span>'}</td>
     <td><span class="pill ${x.active?'live':'draft'}">${x.active?'On':'Off'}</span></td>
-    <td style="white-space:nowrap"><button class="btn alt small" data-wpin="${x.id}">New PIN</button> <button class="btn alt small" data-woff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button></td></tr>`}).join('')||'<tr><td colspan="7" class="hint">No writers yet. Add one above.</td></tr>';
+    <td style="white-space:nowrap"><button class="btn alt small" data-wpin="${x.id}">New PIN</button> <button class="btn alt small" data-woff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button> <button class="btn alt small" data-wdel="${x.id}" style="color:#C3262E">Delete</button></td></tr>`}).join('')||'<tr><td colspan="7" class="hint">No writers yet. Add one above.</td></tr>';
   const posts=p.data||[],urls={};
   await Promise.all(posts.flatMap(x=>[x.file,x.photo].filter(Boolean)).map(async f=>{const r=await sb.storage.from('writers').createSignedUrl(f,3600);if(r.data)urls[f]=r.data.signedUrl}));
   const open=posts.filter(x=>!x.done).length;$('wr-n').textContent=open?`(${open})`:'';
@@ -1605,6 +1605,11 @@ async function loadWriters(){
   $('wr-posts').querySelectorAll('[data-wcopy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(posts.find(x=>x.id==b.dataset.wcopy).body);b.textContent='Copied!'});
   $('wr-posts').querySelectorAll('[data-wdone]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('writer_posts').update({done:b.dataset.v==='1'}).eq('id',b.dataset.wdone);error?say('wr-msg',error.message,'err'):loadWriters()});
   $('wr-list').querySelectorAll('[data-woff]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('writers').update({active:b.dataset.v==='1'}).eq('id',b.dataset.woff);error?say('wr-msg',error.message,'err'):loadWriters()});
+  // Delete: gone for good, with everything they sent in. (Turn off keeps their columns and just blocks the PIN.)
+  $('wr-list').querySelectorAll('[data-wdel]').forEach(b=>b.onclick=async()=>{
+    const w=by.get(b.dataset.wdel);if(!w)return;
+    if(!confirm(`Delete ${w.name} for good?\n\nTheir PIN stops working and every column they sent in through the Writers Corner is deleted too. This can't be undone.\n\n(To just block them and keep their columns, press Cancel and use "Turn off".)`))return;
+    const {error}=await sb.from('writers').delete().eq('id',w.id);error?say('wr-msg',error.message,'err'):(say('wr-msg',`Deleted ${w.name}.`,'ok'),loadWriters())});
   $('wr-list').querySelectorAll('[data-wpin]').forEach(b=>b.onclick=async()=>{
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again: old PIN stops working';setTimeout(()=>{delete b.dataset.armed;b.textContent='New PIN'},4000);return}
     const w=by.get(b.dataset.wpin),{pin,hash}=await newPin(w.id);
@@ -1627,8 +1632,12 @@ async function loadEditors(){
   const {data,error}=await sb.from('editors').select('*').order('name');if(error){$('ed-list').innerHTML=`<tr><td colspan="3" class="hint">${esc(error.message)}</td></tr>`;return}
   EDITORS=data;
   $('ed-list').innerHTML=data.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${pinCell(x,'e')}</td><td><span class="pill ${x.active?'live':'draft'}">${x.active?'On':'Off'}</span></td>
-    <td style="white-space:nowrap"><button class="btn alt small" data-epin="${x.id}">New PIN</button> <button class="btn alt small" data-eoff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button></td></tr>`).join('')||'<tr><td colspan="4" class="hint">No editors yet.</td></tr>';
+    <td style="white-space:nowrap"><button class="btn alt small" data-epin="${x.id}">New PIN</button> <button class="btn alt small" data-eoff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button> <button class="btn alt small" data-edel="${x.id}" style="color:#C3262E">Delete</button></td></tr>`).join('')||'<tr><td colspan="4" class="hint">No editors yet.</td></tr>';
   $('ed-list').querySelectorAll('[data-eoff]').forEach(b=>b.onclick=async()=>{const {error}=await sb.from('editors').update({active:b.dataset.v==='1'}).eq('id',b.dataset.eoff);error?say('wr-msg',error.message,'err'):loadEditors()});
+  $('ed-list').querySelectorAll('[data-edel]').forEach(b=>b.onclick=async()=>{
+    const w=EDITORS.find(x=>x.id===b.dataset.edel);if(!w)return;
+    if(!confirm(`Delete editor ${w.name}? Their editor PIN stops working. This can't be undone.`))return;
+    const {error}=await sb.from('editors').delete().eq('id',w.id);error?say('wr-msg',error.message,'err'):loadEditors()});
   $('ed-list').querySelectorAll('[data-epin]').forEach(b=>b.onclick=async()=>{
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again: old PIN stops working';setTimeout(()=>{delete b.dataset.armed;b.textContent='New PIN'},4000);return}
     const w=EDITORS.find(x=>x.id===b.dataset.epin),{pin,hash}=await edPin(w.id);
