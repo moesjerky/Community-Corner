@@ -100,8 +100,9 @@
 .ptitle[contenteditable],.pby span[contenteditable]{outline:0;border-bottom:2px dashed rgba(255,255,255,.55)}
 .pface{position:absolute;top:6px;right:12px;width:90px;height:90px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%)}
 .pface i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 36px var(--d);font-style:normal;color:var(--pc)}
-.fph{padding:12px 18px 0}.fph img{display:block;max-width:100%;max-height:320px;border:3px solid var(--pc)}
-.fphb{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.fphb .btn{font:700 13px var(--b);padding:7px 12px;background:#fff;color:var(--pc);border:3px solid var(--pc);box-shadow:3px 3px 0 var(--pc);cursor:pointer}.fphb .btn:hover{background:var(--pc);color:#fff}.fphs{font-size:13px;font-weight:700;color:var(--red)}
+.finbox.phdrop .paper{outline:6px dashed var(--pc);outline-offset:4px}
+.fph{padding:12px 18px 0}.posts .fph img{display:block;height:auto;max-width:100%;max-height:320px;border:3px solid var(--pc)}
+.fphb{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.fphb .btn{font:700 13px var(--b);padding:7px 12px;background:#fff;color:var(--pc);border:3px solid var(--pc);box-shadow:3px 3px 0 var(--pc);cursor:pointer}.fphb .btn:hover{background:var(--pc);color:#fff}.fphs{font-size:13px;font-weight:700;color:#6b6b6b}.fphs.new{color:var(--red)}
 .paper textarea{width:100%;border:0;background:transparent;min-height:300px;padding:16px 18px 20px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:vertical}
 .paper textarea:focus{outline:0}.paper:focus-within{outline:4px solid var(--sun);outline-offset:3px}
 /* private editor notes */
@@ -218,12 +219,20 @@ async function dressPaper(el){
 const PH={};
 function curPhoto(p){const ph=PH[p.id];if(ph)return ph.url;if(p.final_photo==='none')return '';return p.final_photo||p.photo||''}
 function photoBox(p){const u=curPhoto(p);
-  return `<div class="fph" data-ph="${p.id}">${u?`<img src="${esc(u)}" alt="Column photo">`:''}<div class="fphb"><button class="btn alt" type="button" data-phadd>${u?'Change photo':'Add photo'}</button>${u?'<button class="btn alt" type="button" data-phno>No photo</button>':''}<span class="fphs">${PH[p.id]?'Not sent yet':''}</span></div><input type="file" accept="image/*" hidden></div>`}
+  return `<div class="fph" data-ph="${p.id}">${u?`<img src="${esc(u)}" alt="Column photo">`:''}<div class="fphb"><button class="btn alt" type="button" data-phadd>${u?'Change photo':'Add photo'}</button>${u?'<button class="btn alt" type="button" data-phno>No photo</button>':''}<span class="fphs${PH[p.id]?' new':''}">${PH[p.id]?'Not sent yet':'or paste / drop a picture in'}</span></div><input type="file" accept="image/*" hidden></div>`}
 function refreshPh(id){const bx=document.querySelector(`.fph[data-ph="${id}"]`);if(!bx)return;const p=ED.posts.find(x=>x.id==id);const tmp=document.createElement('div');tmp.innerHTML=photoBox(p);bx.replaceWith(tmp.firstChild);
   const nb=document.querySelector(`.fph[data-ph="${id}"]`),inp=nb.querySelector('input');nb.querySelector('[data-phadd]').onclick=()=>inp.click();
   const no=nb.querySelector('[data-phno]');if(no)no.onclick=()=>{PH[id]={v:'none',url:''};refreshPh(id)};
-  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;nb.querySelector('.fphs').textContent='Uploading…';
-    try{const fd=new FormData();fd.append('action','eupload');fd.append('pin',PIN);fd.append('file',f);const j=await callForm(fd);PH[id]={v:j.path,url:j.url};refreshPh(id)}catch(e){alert(e.message);refreshPh(id)}}}
+  inp.onchange=()=>inp.files[0]&&upPh(id,inp.files[0])}
+async function upPh(id,f){const st=document.querySelector(`.fph[data-ph="${id}"] .fphs`);if(st)st.textContent='Uploading…';
+  if(!f.name||!/\.(jpe?g|png|webp|gif)$/i.test(f.name))f=new File([f],'pasted-'+Date.now()+'.'+((f.type.split('/')[1]||'png').replace('jpeg','jpg')),{type:f.type||'image/png'});
+  try{const fd=new FormData();fd.append('action','eupload');fd.append('pin',PIN);fd.append('file',f);const j=await callForm(fd);PH[id]={v:j.path,url:j.url};refreshPh(id)}catch(e){alert(e.message);refreshPh(id)}}
+/* paste (cmd+V) or drop a picture anywhere in the column you're editing: it becomes the column's photo; pasted text still pastes as text */
+const imgOf=list=>[...(list||[])].map(i=>i.getAsFile?i.kind==='file'&&i.getAsFile():i).find(f=>f&&/^image\//.test(f.type));
+document.addEventListener('paste',e=>{const fb=e.target.closest&&e.target.closest('.finbox');if(!fb)return;const f=imgOf(e.clipboardData&&e.clipboardData.items);if(!f)return;e.preventDefault();upPh(fb.id.slice(3),f)});
+document.addEventListener('dragover',e=>{const fb=e.target.closest&&e.target.closest('.finbox');if(fb){e.preventDefault();fb.classList.add('phdrop')}});
+document.addEventListener('dragleave',e=>{const fb=e.target.closest&&e.target.closest('.finbox');if(fb&&!fb.contains(e.relatedTarget))fb.classList.remove('phdrop')});
+document.addEventListener('drop',e=>{const fb=e.target.closest&&e.target.closest('.finbox');if(!fb)return;fb.classList.remove('phdrop');const f=imgOf(e.dataTransfer&&e.dataTransfer.files);if(!f)return;e.preventDefault();upPh(fb.id.slice(3),f)});
 function open(){
   $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
   $('hi').textContent='Hey '+ED.name.split(' ')[0]+'.';
