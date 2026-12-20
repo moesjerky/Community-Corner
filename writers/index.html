@@ -35,6 +35,14 @@
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-10px)}50%{transform:translateX(10px)}75%{transform:translateX(-6px)}}
 .login small{display:block;margin-top:30px;opacity:.6;font-size:14px}
 /* desk */
+.fam{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;padding:18px clamp(16px,4vw,48px) 0}
+.fam>span{flex-basis:100%;font:700 12px var(--b);letter-spacing:3px;text-transform:uppercase;color:var(--sun)}
+.fam button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:transparent;color:#fff;border:3px solid #fff;padding:10px 16px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.fam button:hover{transform:translate(-3px,-3px);box-shadow:5px 5px 0 var(--sun)}
+.fam button b{font:400 24px/1 var(--d)}.fam button small{font:600 13px var(--b);opacity:.85}
+.fam button i{font:700 11px var(--b);font-style:normal;letter-spacing:1px;text-transform:uppercase;padding:2px 6px;margin-top:4px;background:var(--red)}
+.fam button i.ok{background:#2E8B3E}
+.fam button.on{background:var(--sun);color:var(--ink);border-color:var(--sun);box-shadow:5px 5px 0 #000}
 .hero{padding:clamp(36px,6vw,80px) clamp(16px,4vw,48px) 30px;display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:end}
 .hero h1{font:400 clamp(64px,10vw,150px)/.85 var(--d);margin:0;color:var(--sun)}
 .hero p{font-size:20px;margin:18px 0 0;max-width:32ch;opacity:.9}
@@ -160,6 +168,7 @@ textarea:focus{outline:4px solid var(--sun)}
 
 <!-- DESK -->
 <main id="desk" hidden>
+  <nav class="fam" id="fam" hidden></nav>
   <section class="hero"><div><h1 id="hi"></h1><p id="sub"></p></div>
     <div class="board"><small id="due"></small><div class="clock" id="clock"></div><div class="status" id="st"></div><div class="streak" id="stk" hidden></div><button type="button" class="remind" id="rem" hidden>Turn on phone reminders</button><button type="button" class="skipb" id="skip">Skip this week</button></div></section>
   <form class="send" id="sf">
@@ -190,6 +199,7 @@ const pad=n=>String(n).padStart(2,'0');
 const fmtDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
 const slugify=t=>String(t).toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 let PIN='',ME=null;
+const AS=()=>{try{return sessionStorage.getItem('ccw-as')||''}catch(e){return ''}};   // which family column is open
 
 /* ---------- PIN boxes ---------- */
 const pins=[...Array(4)].map((_,k)=>{const i=document.createElement('input');i.inputMode='numeric';i.autocomplete='one-time-code';i.ariaLabel='PIN digit '+(k+1);$('pins').append(i);return i});
@@ -204,11 +214,11 @@ async function call(body,isForm){
 }
 async function login(pin,quiet){
   $('lmsg').textContent=quiet?'':'Checking…';
-  try{const me=await call({action:'login',pin});PIN=pin;ME=me;try{sessionStorage.setItem('ccw',pin)}catch(e){}openDesk()}
+  try{const me=await call({action:'login',pin,as:AS()});PIN=pin;ME=me;try{sessionStorage.setItem('ccw',pin)}catch(e){}openDesk()}
   catch(e){try{sessionStorage.removeItem('ccw')}catch(_){}if(quiet){$('lmsg').textContent='';return}
     $('lmsg').textContent=e.message;$('lf').classList.remove('shake');void $('lf').offsetWidth;$('lf').classList.add('shake');pins.forEach(p=>p.value='');pins[0].focus()}
 }
-$('out').onclick=()=>{try{sessionStorage.removeItem('ccw')}catch(e){}location.reload()};
+$('out').onclick=()=>{try{sessionStorage.removeItem('ccw');sessionStorage.removeItem('ccw-as')}catch(e){}location.reload()};
 
 /* ---------- desk ---------- */
 const nextDeadline=()=>new Date(ME.due);
@@ -223,8 +233,14 @@ function openDesk(){
   clearInterval(clockT);const go=()=>{let s=Math.max(0,(nextDeadline()-new Date())/1000|0);const D=s/86400|0;s%=86400;const h=s/3600|0;s%=3600;
     $('clock').innerHTML=`<div><b>${D}</b><i>Days</i></div><div><b>${pad(h)}</b><i>Hrs</i></div><div><b>${pad(s/60|0)}</b><i>Min</i></div><div><b>${pad(s%60)}</b><i>Sec</i></div>`};go();clockT=setInterval(go,1000);
   const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`;
-  drawSent();loadPast();openChat('me');setupPush();
+  drawFam();drawSent();loadPast();openChat('me');setupPush();
 }
+/* family login: one button per column; tapping one opens that column (page reloads clean for it) */
+function drawFam(){const f=ME.family||[];$('fam').hidden=f.length<2;if(f.length<2)return;
+  $('fam').innerHTML='<span>Your columns</span>'+f.map(c=>`<button type="button" data-fid="${esc(c.id)}" class="${c.id===ME.id?'on':''}"><b>${esc(c.col||'Column')}</b><small>${esc(c.name)}</small><i class="${c.sent||c.skip?'ok':''}">${c.sent?'Sent':c.skip?'Skipping':'Not sent yet'}</i></button>`).join('');
+  $('fam').querySelectorAll('[data-fid]').forEach(b=>b.onclick=()=>{if(b.dataset.fid===ME.id)return;
+    if($('body').value.trim()&&!$('body').dataset.loaded&&!confirm('You typed something that is not sent yet. Switch columns anyway?'))return;
+    try{sessionStorage.setItem('ccw-as',b.dataset.fid)}catch(e){}location.reload()})}
 function drawSent(){
   const mine=ME.posts||[],now=mine.filter(p=>p.issue===ME.next);
   $('st').textContent=now.length?`Sent! You're all set for #${ME.next}`:ME.skip?`Skipping #${ME.next}. No reminders this week.`:'Not sent yet';$('st').classList.toggle('ok',!!now.length||ME.skip);
@@ -242,7 +258,7 @@ function drawSent(){
     const fin=!old&&p.final?`<div class="finalh">How it'll run</div>${p.fphoto?`<img class="finimg" src="${esc(p.fphoto)}" alt="Photo with your column">`:''}<pre class="final">${esc(p.final)}</pre>`:'';
     return `<li>${p.body||fin?`<details ${fin&&p.issue===ME.next?'open':''}><summary>${info}${fin?' <span class="stamp">Final ready</span>':''}</summary>${fin}${p.body?(fin?'<div class="finalh" style="color:#aaa">What you sent</div>':'')+`<pre>${esc(p.body)}</pre>`:''}</details>`:info}</li>`}).join('');
 }
-$('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};
+$('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,as:ME.id,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};
 const selAll=el=>{const r=document.createRange();r.selectNodeContents(el);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)};
 ['ptitle','pby'].forEach(id=>{const el=$(id);let fresh=false;
   el.addEventListener('focus',()=>{fresh=true;selAll(el)});
@@ -264,7 +280,7 @@ $('sf').onsubmit=async e=>{
   e.preventDefault();const f=$('sf'),btn=$('go');
   if(!$('body').value.trim()&&!f.file.files[0]){$('fmsg').textContent='Type your column or attach a file first.';return}
   const big=[...f.querySelectorAll('input[type=file]')].find(i=>i.files[0]&&i.files[0].size>15*1024*1024);if(big){$('fmsg').textContent='That file is too big (15 MB max).';return}
-  const fd=new FormData(f);fd.append('action','submit');fd.append('pin',PIN);fd.append('title',$('ptitle').textContent.trim());fd.append('byline',$('pby').textContent.trim());
+  const fd=new FormData(f);fd.append('action','submit');fd.append('pin',PIN);fd.append('as',ME.id);fd.append('title',$('ptitle').textContent.trim());fd.append('byline',$('pby').textContent.trim());
   btn.disabled=true;btn.textContent='Sending…';$('fmsg').textContent='';
   const was=btn.textContent;
   try{const r=await call(fd,true);Object.assign(ME,r);btn.textContent=r.edited?'Saved!':'Sent! Thanks, '+ME.name.split(' ')[0];btn.classList.add('done');
@@ -336,12 +352,12 @@ $('wall').addEventListener('click',async e=>{
 
 /* ---------- chat: private with the editors + everyone ---------- */
 let ROOM='me',LAST={me:0,group:0},chatT;
-const seenKey=r=>'ccw-seen-'+ME.id+'-'+r;
+const seenKey=r=>'ccw-seen-'+(ME.main||ME.id)+'-'+r;
 function drawMsgs(list,append){
   const box=$('msgs');if(!append)box.innerHTML='';
   if(!append&&!list.length)box.innerHTML=`<p class="nochat">${ROOM==='me'?'Questions for the editors? Ask here. Only you and the editors see this.':'The room for all writers and editors.'}</p>`;
   if(append&&list.length)box.querySelector('.nochat')?.remove();
-  box.insertAdjacentHTML('beforeend',list.map(m=>{const mine=m.who==='writer'&&m.author_id===ME.id;
+  box.insertAdjacentHTML('beforeend',list.map(m=>{const mine=m.who==='writer'&&m.author_id===(ME.main||ME.id);
     return `<div class="m ${mine?'me':''} ${m.who==='editor'?'ed':''} ${append?'pop':''}"><small>${mine?'You':esc(m.author)+(m.who==='editor'?' · editor':'')} · ${new Date(m.created_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small>${esc(m.body)}${m.photo?`<a href="${esc(m.photo)}" target="_blank" rel="noopener"><img src="${esc(m.photo)}" alt="Photo from ${esc(m.author)}"></a>`:''}</div>`}).join(''));
   box.scrollTop=box.scrollHeight;
 }
@@ -357,7 +373,7 @@ async function pollChat(){
   if(document.hidden)return;
   for(const r of ['me','group']){
     try{const j=await call({action:'chat',pin:PIN,room:r,after:LAST[r]});if(!j.msgs.length)continue;LAST[r]=j.msgs[j.msgs.length-1].id;
-      if(r===ROOM){drawMsgs(j.msgs,true);markSeen(r)}else{const n=j.msgs.filter(m=>!(m.who==='writer'&&m.author_id===ME.id)).length;if(n){const b=$('u-'+r);b.textContent=(+b.textContent||0)+n;b.hidden=false}}}catch(e){}
+      if(r===ROOM){drawMsgs(j.msgs,true);markSeen(r)}else{const n=j.msgs.filter(m=>!(m.who==='writer'&&m.author_id===(ME.main||ME.id))).length;if(n){const b=$('u-'+r);b.textContent=(+b.textContent||0)+n;b.hidden=false}}}catch(e){}
   }
 }
 document.querySelectorAll('.ctabs button').forEach(b=>b.onclick=()=>openChat(b.dataset.room));

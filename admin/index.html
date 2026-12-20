@@ -521,8 +521,10 @@ tr.badrow td{background:rgba(195,38,46,.07)}
         <label style="flex:1 1 200px">Name (as printed in the paper)<input id="wr-name" list="wr-names" required></label>
         <label style="flex:1 1 180px">Their column<input id="wr-col" list="wr-cols"></label>
         <label style="flex:1 1 220px">Email (for the Sunday reminder)<input id="wr-email" type="email"></label>
-        <button class="btn" type="submit">Add + make PIN</button>
+        <label style="flex:1 1 200px">Login<select id="wr-fam"><option value="">Their own PIN</option></select></label>
+        <button class="btn" type="submit" id="wr-addb">Add + make PIN</button>
       </form>
+      <p class="hint" style="margin:8px 0 0">One person with a few columns (like a parent whose kids each have one)? Add each column, and under Login pick "Same PIN as" them. Their one PIN opens all the columns.</p>
       <datalist id="wr-names"></datalist><datalist id="wr-cols"></datalist>
       <div id="wr-pin" class="pinbox" hidden></div>
     </div>
@@ -1589,7 +1591,12 @@ async function loadWriters(){
   // name + column suggestions from the Columns archive
   fetch('../columns.json').then(r=>r.json()).then(d=>{const names=new Set(d.entries.map(e=>e[2]).filter(Boolean));
     $('wr-names').innerHTML=[...names].sort().map(n=>`<option value="${esc(n)}">`).join('');$('wr-cols').innerHTML=d.columns.map(c=>`<option value="${esc(c)}">`).join('')}).catch(()=>{});
-  $('wr-list').innerHTML=WRITERS.map(x=>{const l=last.get(x.id);return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.col)}</td><td>${pinCell(x,'w')}</td><td>${esc(x.email)}</td>
+  // family logins: a linked column uses its parent's PIN
+  const kids=id=>WRITERS.filter(k=>k.family===id),heads=x=>WRITERS.filter(o=>o.id!==x.id&&!o.family&&!kids(x.id).length);
+  const famSel=x=>kids(x.id).length?`<div class="hint" style="margin-top:4px">Also opens: ${kids(x.id).map(k=>esc(k.col||k.name)).join(', ')}</div>`:`<select data-wfam="${x.id}" style="margin-top:4px;max-width:200px"><option value="">${x.family?'Give their own PIN':'Own PIN'}</option>${heads(x).map(o=>`<option value="${o.id}" ${x.family===o.id?'selected':''}>Same PIN as ${esc(o.name)}</option>`).join('')}</select>`;
+  const famCell=x=>x.family?`<span class="hint">Uses ${esc((by.get(x.family)||{name:'?'}).name)}'s PIN</span>`:pinCell(x,'w');
+  $('wr-fam').innerHTML='<option value="">Their own PIN</option>'+WRITERS.filter(o=>!o.family).map(o=>`<option value="${o.id}">Same PIN as ${esc(o.name)}${o.col?' ('+esc(o.col)+')':''}</option>`).join('');$('wr-addb').textContent='Add + make PIN';
+  $('wr-list').innerHTML=WRITERS.map(x=>{const l=last.get(x.id);return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.col)}</td><td>${famCell(x)}${famSel(x)}</td><td>${esc(x.email)}</td>
     <td>${l?'#'+l.issue+' · '+new Date(l.created_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'<span class="hint">Never</span>'}</td>
     <td><span class="pill ${x.active?'live':'draft'}">${x.active?'On':'Off'}</span></td>
     <td style="white-space:nowrap"><button class="btn alt small" data-wpin="${x.id}">New PIN</button> <button class="btn alt small" data-woff="${x.id}" data-v="${x.active?0:1}">${x.active?'Turn off':'Turn on'}</button> <button class="btn alt small" data-wdel="${x.id}" style="color:#C3262E">Delete</button></td></tr>`}).join('')||'<tr><td colspan="7" class="hint">No writers yet. Add one above.</td></tr>';
@@ -1613,8 +1620,15 @@ async function loadWriters(){
   $('wr-list').querySelectorAll('[data-wpin]').forEach(b=>b.onclick=async()=>{
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again: old PIN stops working';setTimeout(()=>{delete b.dataset.armed;b.textContent='New PIN'},4000);return}
     const w=by.get(b.dataset.wpin),{pin,hash}=await newPin(w.id);
-    const {error}=await sb.from('writers').update({pin_hash:hash,pin}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
+    const {error}=await sb.from('writers').update({pin_hash:hash,pin,family:null}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
     await loadWriters();showPin(w,pin)});
+  $('wr-list').querySelectorAll('[data-wfam]').forEach(sel=>sel.onchange=async()=>{
+    const w=by.get(sel.dataset.wfam),head=by.get(sel.value);
+    if(head){if(!confirm(`Link ${w.col||w.name} to ${head.name}'s login?\n\n${head.name}'s PIN will open it, and ${w.name}'s own PIN stops working.`)){sel.value=w.family||'';return}
+      const {error}=await sb.from('writers').update({family:head.id,pin_hash:'family:'+head.id,pin:null}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
+      say('wr-msg',`Done. ${head.name}'s PIN now opens ${w.col||w.name} too.`,'ok');loadWriters()}
+    else{const {pin,hash}=await newPin(w.id);const {error}=await sb.from('writers').update({family:null,pin_hash:hash,pin}).eq('id',w.id);if(error){say('wr-msg',error.message,'err');return}
+      await loadWriters();showPin(w,pin)}});
 }
 /* editors: own PIN for the Editors page */
 let EDITORS=[];
@@ -1647,9 +1661,14 @@ async function loadEditors(){
 $('ed-add').onsubmit=async e=>{e.preventDefault();const name=$('ed-name').value.trim();if(!name)return;
   const id=crypto.randomUUID(),{pin,hash}=await edPin(id);const {error}=await sb.from('editors').insert({id,name,pin_hash:hash,pin});
   if(error){say('wr-msg',error.message,'err');return}e.target.reset();await loadEditors();showEdPin({name},pin)};
+$('wr-fam').onchange=()=>$('wr-addb').textContent=$('wr-fam').value?'Add to their login':'Add + make PIN';
 $('wr-add').onsubmit=async e=>{
   e.preventDefault();const name=$('wr-name').value.trim();if(!name)return;
-  const id=crypto.randomUUID(),{pin,hash}=await newPin(id);
+  const id=crypto.randomUUID(),fam=$('wr-fam').value,head=WRITERS.find(x=>x.id===fam);
+  if(head){const w={id,name,col:$('wr-col').value.trim(),email:$('wr-email').value.trim(),family:head.id,pin_hash:'family:'+head.id,pin:null};
+    const {error}=await sb.from('writers').insert(w);if(error){say('wr-msg',/family/.test(error.message)?'Family logins need one quick database update first. Ask Claude.':error.message,'err');return}
+    e.target.reset();await loadWriters();say('wr-msg',`Added ${w.col||name}. ${head.name} logs in with their same PIN${head.pin?' ('+head.pin+')':''} and taps the column at the top.`,'ok');return}
+  const {pin,hash}=await newPin(id);
   const w={id,name,col:$('wr-col').value.trim(),email:$('wr-email').value.trim(),pin_hash:hash,pin};
   const {error}=await sb.from('writers').insert(w);if(error){say('wr-msg',error.message,'err');return}
   e.target.reset();await loadWriters();showPin(w,pin);

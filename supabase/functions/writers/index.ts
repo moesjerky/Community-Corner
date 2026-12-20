@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     if (action === "remind") {
       const st = (await db.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
       const done: string[] = st.issue === next ? st.reminded ?? [] : [];
-      const ws = (await db.from("writers").select("id,name,col,email").eq("active", true)).data ?? [];
+      const ws = (await db.from("writers").select("id,name,col,email,family").eq("active", true)).data ?? [];
       const sent = new Set(((await db.from("writer_posts").select("writer_id").eq("issue", next)).data ?? []).map((p) => p.writer_id));
       for (const k of (await db.from("writer_skips").select("writer_id").eq("issue", next)).data ?? []) sent.add(k.writer_id);
       // new issue out: tell every writer (the first run just remembers the current issue)
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
         const slug = (t: string) => String(t || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-");
         for (const w of ws) {
           const c = (cols as { name?: string; by?: string }[]).find((c) => c && slug(c.by ?? "") === slug(w.name));
-          await push(db, { kind: "writer", ids: [w.id] }, `Issue #${latest} is out`, c ? `Your ${c.name} is in it. Tap to see.` : "Tap to read it.", c ? "/writers/#new" : "/");
+          await push(db, { kind: "writer", ids: [w.family || w.id] }, `Issue #${latest} is out`, c ? `Your ${c.name} is in it. Tap to see.` : "Tap to read it.", c ? "/writers/#new" : "/");
         }
         announced = latest;
       }
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
            <div style="font:bold 30px/1.1 Arial,sans-serif;margin:6px 0 14px">Hey ${esc(w.name.split(" ")[0])}, your ${esc(w.col || "column")} is due ${esc(when)}.</div>
            <p style="margin:0">Takes two minutes: open the Writers Corner, paste it in or attach your file, hit Send. Already sent it another way? Ignore this.</p>`,
           { text: "Open the Writers Corner", href: `${SITE}/writers/` }));
-        await push(db, { kind: "writer", ids: [w.id] }, `Due ${when}`, `Your ${w.col || "column"} for issue #${next}. Tap to send it in.`, "/writers/");
+        await push(db, { kind: "writer", ids: [w.family || w.id] }, `Due ${when}`, `Your ${w.col || "column"} for issue #${next}. Tap to send it in.`, "/writers/");
         done.push(w.id); n++;
       }
       await db.from("settings").upsert({ key: "writers_state", value: { ...st, issue: next, reminded: done, announced } });
@@ -194,6 +194,17 @@ Deno.serve(async (req) => {
     }
 
     // ---------- writers ----------
+    // family login: one PIN opens the parent's column plus every column linked to it (kids' columns); "as" picks which one
+    const main = me;
+    const fam = isEd ? [] : ((await db.from("writers").select("id,name,col,email").eq("family", main.id).eq("active", true).order("created_at")).data ?? []) as Record<string, string>[];
+    if (fam.length && data.as) { const k = fam.find((f) => f.id === String(data.as)); if (k) me = k; }
+    const famList = async () => {
+      if (!fam.length) return [];
+      const all = [main, ...fam], ids = all.map((w) => w.id);
+      const sent = new Set(((await db.from("writer_posts").select("writer_id").eq("issue", next).in("writer_id", ids)).data ?? []).map((p) => p.writer_id));
+      const sk = new Set(((await db.from("writer_skips").select("writer_id").eq("issue", next).in("writer_id", ids)).data ?? []).map((p) => p.writer_id));
+      return all.map((w) => ({ id: w.id, name: w.name, col: w.col, sent: sent.has(w.id), skip: sk.has(w.id) }));
+    };
     const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,final_photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
       .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "", fphoto: p.final ? (p.final_photo === "none" ? "" : p.final_photo || p.photo || "") : "" }));
     const myPostsSigned = async () => Promise.all((await myPosts()).map(async (p) => ({ ...p, fphoto: p.fphoto ? (await db.storage.from("writers").createSignedUrl(p.fphoto, 60 * 60 * 24)).data?.signedUrl ?? "" : "" })));
@@ -210,7 +221,8 @@ Deno.serve(async (req) => {
     };
     const streak = async () => streakOf(me!.id);
     const mine = async () => ({ id: me!.id, name: me!.name, col: me!.col, next, latest, due: D.of(me!.id), words: D.words,
-      skip: !!(await db.from("writer_skips").select("issue").eq("writer_id", me!.id).eq("issue", next).maybeSingle()).data, streak: await streak(), posts: await myPostsSigned(), vapid: VAPID_PUBLIC });
+      skip: !!(await db.from("writer_skips").select("issue").eq("writer_id", me!.id).eq("issue", next).maybeSingle()).data, streak: await streak(), posts: await myPostsSigned(), vapid: VAPID_PUBLIC,
+      main: main.id, family: await famList() });
     if (action === "login") {
       const ws = (await db.from("writers").select("id,name,col").eq("active", true)).data ?? [];
       return json({ ...(await mine()), board: ws.map((w) => ({ name: w.name, col: w.col, streak: streakOf(w.id), me: w.id === me!.id })) });

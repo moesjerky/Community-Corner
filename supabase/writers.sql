@@ -124,3 +124,6 @@ select cron.schedule('cc-writers-remind', '7 * * * *', $$
     headers := '{"Content-Type":"application/json","apikey":"sb_publishable_gQ3GGYaJV8Q3nxx2uI7O_g_v2TAr1G3","Authorization":"Bearer sb_publishable_gQ3GGYaJV8Q3nxx2uI7O_g_v2TAr1G3"}'::jsonb,
     body := '{"action":"remind"}'::jsonb)
 $$);
+
+-- family logins: a column linked to another writer opens with THAT writer's PIN (e.g. a parent + kids' columns)
+alter table writers add column if not exists family uuid references writers(id) on delete set null;
