@@ -93,6 +93,9 @@ alter table writer_skips enable row level security;
 drop policy if exists "admins read writer skips" on writer_skips;
 create policy "admins read writer skips" on writer_skips for select using (is_admin());
 
+-- The photo editors picked for how a column runs ('none' = no photo, empty = the writer's own photo)
+alter table writer_posts add column if not exists final_photo text;
+
 -- Readable PIN copy so the admin can always look a PIN up (admins only, like the rest of these tables)
 alter table writers add column if not exists pin text;
 alter table editors add column if not exists pin text;

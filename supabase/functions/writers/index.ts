@@ -194,8 +194,9 @@ Deno.serve(async (req) => {
     }
 
     // ---------- writers ----------
-    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
-      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "" }));
+    const myPosts = async () => ((await db.from("writer_posts").select("id,issue,body,file,photo,final_photo,seen_at,final,title,byline,created_at").eq("writer_id", me!.id).order("created_at", { ascending: false }).limit(60)).data ?? [])
+      .map((p) => ({ issue: p.issue, at: p.created_at, body: p.body, file: p.file.split("/").pop()?.replace(/^\d+-/, "") || "", photo: !!p.photo, seen: !!p.seen_at, final: p.final || "", title: p.title || "", byline: p.byline || "", fphoto: p.final ? (p.final_photo === "none" ? "" : p.final_photo || p.photo || "") : "" })));
+    const myPostsSigned = async () => Promise.all((await myPosts()).map(async (p) => ({ ...p, fphoto: p.fphoto ? (await db.storage.from("writers").createSignedUrl(p.fphoto, 60 * 60 * 24)).data?.signedUrl ?? "" : "" })));
     // on-time streak: issues in a row (newest first) where their first send beat the deadline (skipped weeks don't break it)
     const allPosts = (await db.from("writer_posts").select("writer_id,issue,due,created_at").order("created_at")).data ?? [];
     const allSkips = (await db.from("writer_skips").select("writer_id,issue")).data ?? [];
@@ -209,7 +210,7 @@ Deno.serve(async (req) => {
     };
     const streak = async () => streakOf(me!.id);
     const mine = async () => ({ id: me!.id, name: me!.name, col: me!.col, next, latest, due: D.of(me!.id), words: D.words,
-      skip: !!(await db.from("writer_skips").select("issue").eq("writer_id", me!.id).eq("issue", next).maybeSingle()).data, streak: await streak(), posts: await myPosts(), vapid: VAPID_PUBLIC });
+      skip: !!(await db.from("writer_skips").select("issue").eq("writer_id", me!.id).eq("issue", next).maybeSingle()).data, streak: await streak(), posts: await myPostsSigned(), vapid: VAPID_PUBLIC });
     if (action === "login") {
       const ws = (await db.from("writers").select("id,name,col").eq("active", true)).data ?? [];
       return json({ ...(await mine()), board: ws.map((w) => ({ name: w.name, col: w.col, streak: streakOf(w.id), me: w.id === me!.id })) });
@@ -264,10 +265,10 @@ Deno.serve(async (req) => {
     // ---------- editors ----------
     if (action === "elogin") {
       const ws = (await db.from("writers").select("id,name,col,email").eq("active", true).order("name")).data ?? [];
-      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,done,final,title,byline,created_at").order("created_at", { ascending: false }).limit(120)).data ?? [];
+      const posts = (await db.from("writer_posts").select("id,writer_id,issue,body,file,photo,final_photo,done,final,title,byline,created_at").order("created_at", { ascending: false }).limit(120)).data ?? [];
       await db.from("writer_posts").update({ seen_at: new Date().toISOString() }).is("seen_at", null);
       const sign = async (p: string) => p ? (await db.storage.from("writers").createSignedUrl(p, 60 * 60 * 4)).data?.signedUrl ?? "" : "";
-      const out = await Promise.all(posts.map(async (p) => ({ ...p, file: p.file ? { name: p.file.split("/").pop()!.replace(/^\d+-/, ""), url: await sign(p.file) } : null, photo: p.photo ? await sign(p.photo) : "" })));
+      const out = await Promise.all(posts.map(async (p) => ({ ...p, file: p.file ? { name: p.file.split("/").pop()!.replace(/^\d+-/, ""), url: await sign(p.file) } : null, photo: p.photo ? await sign(p.photo) : "", final_photo: p.final_photo === "none" ? "none" : p.final_photo ? await sign(p.final_photo) : "" })));
       const last = (await db.from("writer_msgs").select("room,id,who,created_at").order("id", { ascending: false }).limit(400)).data ?? [];
       const lastBy: Record<string, { id: number; who: string; at: string }> = {};
       for (const m of last) if (!lastBy[m.room]) lastBy[m.room] = { id: m.id, who: m.who, at: m.created_at };
@@ -366,6 +367,8 @@ Deno.serve(async (req) => {
       const upd: Record<string, string> = { final };
       if (typeof data.title === "string" && data.title.trim()) upd.title = data.title.trim().slice(0, 120);
       if (typeof data.byline === "string" && data.byline.trim()) upd.byline = data.byline.trim().slice(0, 120);
+      // photo: "none" = no photo, "layout/..." = a photo the editor uploaded, "" = the writer's own photo
+      if (typeof data.photo === "string") upd.final_photo = data.photo === "none" || /^layout\/\d+\/[\w.\-]+$/.test(data.photo) ? data.photo : (null as unknown as string);
       const row = (await db.from("writer_posts").update(upd).eq("id", Number(data.id)).select("writer_id,issue").single()).data;
       if (row && final) await push(db, { kind: "writer", ids: [row.writer_id] }, "Here's how it'll run", `The editors finished your column for #${row.issue}.`, "/writers/#sent");
       return json({ ok: true });

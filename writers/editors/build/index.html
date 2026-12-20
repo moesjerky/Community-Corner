@@ -234,8 +234,9 @@ const step=()=>SNAP?50:5,rnd=v=>Math.round(v/step())*step();
 function snapP(p){p.x=Math.max(0,Math.min(1800-50,rnd(p.x)));p.y=Math.max(0,Math.min(1200-50,rnd(p.y)));p.w=Math.max(100,rnd(p.w));p.h=Math.max(50,rnd(p.h))}
 const WX={},SBT={};
 /* a column's photo: one the writer sent with it, or a picture dragged onto it from the Pictures tab */
+const wPhoto=post=>post.final_photo==='none'?'':(post.final_photo||post.photo||'');
 function photoOf(p,post){
-  if(!p.photo)return '';const url=p.photo==='writer'?post.photo:(PICS.find(x=>x.path===p.photo)||{}).url;
+  if(!p.photo)return '';const url=p.photo==='writer'?wPhoto(post):(PICS.find(x=>x.path===p.photo)||{}).url;
   return url?`<img class="cph ${p.photoPos==='left'?'left':''}" src="${esc(url)}" alt="" style="${p.photoH?`height:${p.photoH}px`:''}">`:'';
 }
 function inner(p){
@@ -309,7 +310,7 @@ function pieceEl(p){
   const el=document.createElement('div');el.className='pc'+(SEL===p.id?' sel':'');el.dataset.id=p.id;
   const place=()=>{el.style.cssText=`left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`};place();
   const post=p.type==='col'&&ED.posts.find(x=>'c'+x.id===p.ref);
-  const extra=p.type==='col'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>'+(p.photo?'<button type="button" data-a="ppos">Photo: '+(p.photoPos==='left'?'side':'top')+'</button><button type="button" data-a="psz">Photo size</button><button type="button" data-a="pno">No photo</button>':post&&post.photo?'<button type="button" data-a="pwr">Add their photo</button>':''):p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':p.type==='ws'?'<button type="button" data-a="wsw">Edit words</button><button type="button" data-a="wsm">New mix</button><button type="button" data-a="wsh">'+(p.hard?'Harder: on':'Harder: off')+'</button>':'';
+  const extra=p.type==='col'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>'+(p.photo?'<button type="button" data-a="ppos">Photo: '+(p.photoPos==='left'?'side':'top')+'</button><button type="button" data-a="psz">Photo size</button><button type="button" data-a="pno">No photo</button>':post&&wPhoto(post)?'<button type="button" data-a="pwr">Add their photo</button>':''):p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':p.type==='ws'?'<button type="button" data-a="wsw">Edit words</button><button type="button" data-a="wsm">New mix</button><button type="button" data-a="wsh">'+(p.hard?'Harder: on':'Harder: off')+'</button>':'';
   el.innerHTML=inner(p)+`<div class="tools">${extra}<button type="button" data-a="front">To front</button><button type="button" data-a="mv">Next spread</button><button type="button" class="x" data-a="del">Remove</button></div><div class="rz"></div>`;
   if(p.type==='col'){const cb=el.querySelector('.cb');if(cb)look(cb.dataset.who).then(l=>{if(l.color)cb.style.setProperty('--pc',l.color);if(l.face){const i=cb.querySelector('.fc i');i.style.backgroundImage=`url(${l.face})`;i.textContent=''}})}
   requestAnimationFrame(()=>fit(el,p));

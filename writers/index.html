@@ -125,6 +125,7 @@ textarea:focus{outline:4px solid var(--sun)}
 .skipb:hover{border-color:#fff;color:#fff}
 .skipping .send{opacity:.45}
 .final{background:#E8F7EC;border-left:5px solid #1E7B3A!important}
+.finimg{display:block;max-width:100%;max-height:340px;margin:6px 0 10px;border:3px solid currentColor}
 .finalh{font:700 12px var(--b);letter-spacing:2px;text-transform:uppercase;color:#7dff9e;margin-top:10px}
 .clip{position:relative}
 .clip .newst{position:absolute;top:-12px;right:-10px;background:var(--red);color:#fff;font:400 22px var(--d);padding:4px 12px;transform:rotate(6deg);box-shadow:3px 3px 0 var(--ink);z-index:2}
@@ -238,7 +239,7 @@ function drawSent(){
   const words=t=>t&&t.trim()?t.trim().split(/\s+/).length:0;
   const latest=new Set();
   $('sentul').innerHTML=mine.map(p=>{const old=latest.has(p.issue);latest.add(p.issue);const info=`${old?'<span class="old">':''}<b>#${p.issue}</b> · ${new Date(p.at).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} · ${[words(p.body)?words(p.body)+' words':'',p.file?esc(p.file):'',p.photo?'photo':''].filter(Boolean).join(' + ')}${old?' · older version</span>':p.seen?'<span class="stamp">Got it</span>':''}`;
-    const fin=!old&&p.final?`<div class="finalh">How it'll run</div><pre class="final">${esc(p.final)}</pre>`:'';
+    const fin=!old&&p.final?`<div class="finalh">How it'll run</div>${p.fphoto?`<img class="finimg" src="${esc(p.fphoto)}" alt="Photo with your column">`:''}<pre class="final">${esc(p.final)}</pre>`:'';
     return `<li>${p.body||fin?`<details ${fin&&p.issue===ME.next?'open':''}><summary>${info}${fin?' <span class="stamp">Final ready</span>':''}</summary>${fin}${p.body?(fin?'<div class="finalh" style="color:#aaa">What you sent</div>':'')+`<pre>${esc(p.body)}</pre>`:''}</details>`:info}</li>`}).join('');
 }
 $('skip').onclick=async()=>{const b=$('skip');b.disabled=true;try{Object.assign(ME,await call({action:'skip',pin:PIN,on:!ME.skip}));drawSent();const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`}catch(e){alert(e.message)}b.disabled=false};

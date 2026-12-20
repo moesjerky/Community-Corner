@@ -100,6 +100,8 @@
 .ptitle[contenteditable],.pby span[contenteditable]{outline:0;border-bottom:2px dashed rgba(255,255,255,.55)}
 .pface{position:absolute;top:6px;right:12px;width:90px;height:90px;background:var(--pc);clip-path:polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0 50%)}
 .pface i{position:absolute;inset:5px;background:#fff center/cover no-repeat;clip-path:inherit;display:grid;place-items:center;font:400 36px var(--d);font-style:normal;color:var(--pc)}
+.fph{padding:12px 18px 0}.fph img{display:block;max-width:100%;max-height:320px;border:3px solid var(--pc)}
+.fphb{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.fphb .btn{font:700 13px var(--b);padding:7px 12px;background:#fff;color:var(--pc);border:3px solid var(--pc);box-shadow:3px 3px 0 var(--pc);cursor:pointer}.fphb .btn:hover{background:var(--pc);color:#fff}.fphs{font-size:13px;font-weight:700;color:var(--red)}
 .paper textarea{width:100%;border:0;background:transparent;min-height:300px;padding:16px 18px 20px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#1a1a1a;resize:vertical}
 .paper textarea:focus{outline:0}.paper:focus-within{outline:4px solid var(--sun);outline-offset:3px}
 /* private editor notes */
@@ -212,6 +214,16 @@ async function dressPaper(el){
       ok({color:best&&bs>40?`rgb(${best.join(',')})`:'',face:f.toDataURL('image/jpeg',.9)})}catch(e){ok({})}};im.src=c.src})}
   const L=LOOK[who];if(L.color)el.style.setProperty('--pc',L.color);if(L.face){const i=el.querySelector('.pface i');i.style.backgroundImage=`url(${L.face})`;i.textContent=''}
 }
+/* photo for how a column runs: the writer's own, one an editor uploads, or none */
+const PH={};
+function curPhoto(p){const ph=PH[p.id];if(ph)return ph.url;if(p.final_photo==='none')return '';return p.final_photo||p.photo||''}
+function photoBox(p){const u=curPhoto(p);
+  return `<div class="fph" data-ph="${p.id}">${u?`<img src="${esc(u)}" alt="Column photo">`:''}<div class="fphb"><button class="btn alt" type="button" data-phadd>${u?'Change photo':'Add photo'}</button>${u?'<button class="btn alt" type="button" data-phno>No photo</button>':''}<span class="fphs">${PH[p.id]?'Not sent yet':''}</span></div><input type="file" accept="image/*" hidden></div>`}
+function refreshPh(id){const bx=document.querySelector(`.fph[data-ph="${id}"]`);if(!bx)return;const p=ED.posts.find(x=>x.id==id);const tmp=document.createElement('div');tmp.innerHTML=photoBox(p);bx.replaceWith(tmp.firstChild);
+  const nb=document.querySelector(`.fph[data-ph="${id}"]`),inp=nb.querySelector('input');nb.querySelector('[data-phadd]').onclick=()=>inp.click();
+  const no=nb.querySelector('[data-phno]');if(no)no.onclick=()=>{PH[id]={v:'none',url:''};refreshPh(id)};
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;nb.querySelector('.fphs').textContent='Uploading…';
+    try{const fd=new FormData();fd.append('action','eupload');fd.append('pin',PIN);fd.append('file',f);const j=await callForm(fd);PH[id]={v:j.path,url:j.url};refreshPh(id)}catch(e){alert(e.message);refreshPh(id)}}}
 function open(){
   $('login').hidden=true;$('desk').hidden=false;$('out').hidden=false;
   $('hi').textContent='Hey '+ED.name.split(' ')[0]+'.';
@@ -252,14 +264,15 @@ function draw(){
     ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}
     ${old?'':`<div class="notes"><div class="nh">Editors only</div>${(ED.notes||[]).filter(n=>n.post_id===p.id).map(n=>`<div class="n"><b>${esc(n.author)}:</b> ${esc(n.body)} <small>${when(n.created_at)}</small></div>`).join('')}<form class="nadd" data-note="${p.id}"><input placeholder="Private note for the other editors…" aria-label="Private note"><button class="btn alt" type="submit">Add note</button></form></div>`}
     <div class="finbox" id="fb-${p.id}"><p style="margin:0 0 10px;font-size:14px"><b>How it'll run.</b> Fix it right in the column. The writer sees this version.</p>
-      <div class="paper" data-who="${esc(w.name)}"><div class="phead"><span class="ptitle" contenteditable="plaintext-only" spellcheck="false">${esc(p.title||w.col||'Column')}</span><span class="pby">By: <span contenteditable="plaintext-only" spellcheck="false">${esc(p.byline||w.name)}</span></span></div><div class="pface"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div><textarea aria-label="Final text">${esc(p.final||p.body||'')}</textarea></div>
+      <div class="paper" data-who="${esc(w.name)}"><div class="phead"><span class="ptitle" contenteditable="plaintext-only" spellcheck="false">${esc(p.title||w.col||'Column')}</span><span class="pby">By: <span contenteditable="plaintext-only" spellcheck="false">${esc(p.byline||w.name)}</span></span></div><div class="pface"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div>${photoBox(p)}<textarea aria-label="Final text">${esc(p.final||p.body||'')}</textarea></div>
       <button class="btn red" type="button" data-fsave="${p.id}">Send to writer</button></div></div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
   $('posts').querySelectorAll('pre').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
   $('posts').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(ED.posts.find(p=>p.id==b.dataset.copy).body);b.textContent='Copied!'});
   $('posts').querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{const fb=$('fb-'+b.dataset.fin);fb.classList.toggle('open');if(fb.classList.contains('open'))dressPaper(fb.querySelector('.paper'))});
   $('posts').querySelectorAll('.nadd').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const i=f.querySelector('input'),t=i.value.trim();if(!t)return;
     try{const j=await call({action:'note',pin:PIN,id:+f.dataset.note,body:t});(ED.notes=ED.notes||[]).push(j.note);f.insertAdjacentHTML('beforebegin',`<div class="n"><b>${esc(j.note.author)}:</b> ${esc(j.note.body)} <small>just now</small></div>`);i.value=''}catch(err){alert(err.message)}});
-  $('posts').querySelectorAll('[data-fsave]').forEach(b=>b.onclick=async()=>{const fb=$('fb-'+b.dataset.fsave),t=fb.querySelector('textarea').value,[ti,by]=fb.querySelectorAll('[contenteditable]');b.disabled=true;try{await call({action:'final',pin:PIN,id:+b.dataset.fsave,final:t,title:ti.textContent.trim(),byline:by.textContent.trim()});fb.classList.remove('open');b.textContent='Sent!';setTimeout(refresh,800)}catch(e){alert(e.message);b.disabled=false}});
+  $('posts').querySelectorAll('.fph').forEach(bx=>refreshPh(bx.dataset.ph));
+  $('posts').querySelectorAll('[data-fsave]').forEach(b=>b.onclick=async()=>{const fb=$('fb-'+b.dataset.fsave),t=fb.querySelector('textarea').value,[ti,by]=fb.querySelectorAll('[contenteditable]'),ph=PH[b.dataset.fsave];b.disabled=true;try{await call({action:'final',pin:PIN,id:+b.dataset.fsave,final:t,title:ti.textContent.trim(),byline:by.textContent.trim(),...(ph!==undefined?{photo:ph.v}:{})});delete PH[b.dataset.fsave];fb.classList.remove('open');b.textContent='Sent!';setTimeout(refresh,800)}catch(e){alert(e.message);b.disabled=false}});
   $('posts').querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{try{await call({action:'done',pin:PIN,id:+b.dataset.done,done:b.dataset.v==='1'});refresh()}catch(e){alert(e.message)}});
 }
 /* deadlines */
