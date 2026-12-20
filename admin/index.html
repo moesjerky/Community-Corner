@@ -1446,7 +1446,7 @@ async function loadStatsInner(){
     [uniq(data),`Visitors, last ${days} days`],
     [data.filter(x=>x.event==='pdf').length,'PDF downloads'],
     [data.filter(x=>x.event==='read').length,'Issues opened'],
-    [data.filter(x=>x.event==='subscribe').length,'New signups'],
+    [data.filter(x=>x.event==='subscribe'&&!/already/.test(x.path||'')).length,'New signups'],
     [subs??'–','Subscribers now'],
     [data.filter(x=>x.event==='share').length,'WhatsApp shares'],
     [data.filter(x=>x.event==='search').length,'Searches'],

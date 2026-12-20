@@ -1707,7 +1707,7 @@ $('subform').addEventListener('submit',async e=>{
     let r=await send(row);
     if(r.status===400){const {heard,...rest}=row;r=await send(rest)}
     if(r.ok){m.textContent="You're in! Look for the paper in your inbox every week.";e.target.reset();track('subscribe','');spMark('subscribed')}
-    else if(r.status===409){m.textContent=await back(row.email)?"Welcome back! You're signed up again. Check your inbox.":"You're already subscribed. See you Friday."}
+    else if(r.status===409){const b=await back(row.email);track('subscribe',b?'form-back':'form-already');spMark('subscribed');m.textContent=b?"Welcome back! You're signed up again. Check your inbox.":"You're already subscribed. See you Friday."}
     else throw 0;
   }catch{m.textContent="That didn't go through. Try again in a minute."}
   finally{btn.disabled=false}
@@ -1718,6 +1718,7 @@ async function back(email){try{const r=await fetch(`${CFG.supabaseUrl}/rest/v1/r
    Shows once per visitor: after 15 seconds or once they've scrolled halfway, never on the Subscribe page,
    never again after it's closed or they've signed up. */
 const SP_KEY='cc-subpop';
+try{if(new URLSearchParams(location.search).get('ref')==='email')localStorage.setItem(SP_KEY,'subscribed')}catch(e){}
 const spSeen=()=>{try{return !!localStorage.getItem(SP_KEY)}catch(e){return true}};
 const spMark=v=>{try{localStorage.setItem(SP_KEY,v)}catch(e){}};
 function showSubPop(force){
@@ -1740,13 +1741,13 @@ $('sp-form').onsubmit=async e=>{
   btn.disabled=true;m.textContent='Signing you up…';
   try{
     const r=await fetch(`${CFG.supabaseUrl}/rest/v1/subscribers`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({email:em.value.trim().toLowerCase(),heard:'Pop-up'})});
-    let ok=r.ok||r.status===409;if(r.status===409)await back(em.value.trim().toLowerCase());
+    let ok=r.ok||r.status===409,already=false;if(r.status===409)already=!await back(em.value.trim().toLowerCase());
     if(r.status===400){const r2=await fetch(`${CFG.supabaseUrl}/rest/v1/subscribers`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({email:em.value.trim().toLowerCase()})});ok=r2.ok||r2.status===409}
     if(!ok)throw 0;
-    spMark('subscribed');track('subscribe','popup');
+    spMark('subscribed');track('subscribe',already?'popup-already':'popup');
     const card=document.querySelector('.sp-card');card.classList.add('sp-done');
-    $('sp-h').innerHTML="You're <span>in!</span>";
-    document.querySelector('.sp-sub').textContent='Look for the Community Corner in your inbox every Friday morning.';
+    $('sp-h').innerHTML=already?"You're already <span>in!</span>":"You're <span>in!</span>";
+    document.querySelector('.sp-sub').textContent=already?"That email is already on the list. See you Friday.":'Look for the Community Corner in your inbox every Friday morning.';
     e.target.hidden=true;$('sp-no').textContent='Back to the paper';m.textContent='';
     confettiBurst();
   }catch{m.textContent="That didn't go through. Try again in a minute."}
@@ -1764,7 +1765,7 @@ document.querySelectorAll('.qsub').forEach(f=>{
     try{
       let r=await send({email:v,heard:f.dataset.src});
       if(r.status===400)r=await send({email:v});
-      if(r.status===409){done(await back(v)?"Welcome back! You're signed up again.":"You're already on the list. See you Friday.");spMark('subscribed');return}
+      if(r.status===409){const b=await back(v);track('subscribe',(b?'back-':'already-')+f.dataset.src.toLowerCase().replace(/ /g,'-'));done(b?"Welcome back! You're signed up again.":"You're already on the list. See you Friday.");spMark('subscribed');return}
       if(!r.ok)throw 0;
       spMark('subscribed');track('subscribe',f.dataset.src.toLowerCase().replace(/ /g,'-'));done('Look for the Community Corner in your inbox Friday morning.');
       typeof confettiBurst==='function'&&confettiBurst();
