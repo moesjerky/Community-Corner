@@ -173,7 +173,7 @@ async function upload(file){
 
 /* ---------- face + header color from each writer's newest column in the paper ---------- */
 const slug=t=>String(t||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-let COLS=null;const LOOK={};
+let COLS=null;const LOOK={};const NOFACE=/parsha\s*question/i;   // columns that run with no caricature
 async function loadCols(){if(COLS)return COLS;
   const [d,rows]=await Promise.all([fetch('../../../columns.json').then(r=>r.json()).catch(()=>({entries:[],slugs:[]})),
     fetch(`${CFG.supabaseUrl}/rest/v1/issues?select=num,columns&published=eq.true&columns=not.is.null`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[])]);
@@ -291,7 +291,7 @@ function inner(p){
     if(!post&&p.wid){const w=wOf(p.wid);return `<div class="cb slot" data-who="${esc(w.name)}"><div class="hd"><span class="t">${esc(w.col||'Column')}</span><span class="by">By: ${esc(w.name)}</span></div><div class="tx file">Waiting on ${esc(w.name.split(' ')[0])}'s column.<br>It drops in here by itself once it's sent.</div></div>`}
     if(!post)return '<div class="cb"><div class="tx file">That column is gone.</div></div>';
     const w=wOf(post.writer_id),txt=post.final||post.body||'';
-    return `<div class="cb" data-who="${esc(w.name)}"><div class="hd"><span class="t">${esc(post.title||w.col||'Column')}</span><span class="by">By: ${esc(post.byline||w.name)}</span><div class="fc"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div></div>
+    return `<div class="cb" data-who="${esc(w.name)}"><div class="hd"><span class="t">${esc(post.title||w.col||'Column')}</span><span class="by">By: ${esc(post.byline||w.name)}</span>${NOFACE.test(post.title||w.col||'')?'':`<div class="fc"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div>`}</div>
       ${txt?`<div class="tx">${photoOf(p,post)}${esc(txt)}</div>`:`<div class="tx file">Sent as a file${post.file&&post.file.name?': '+esc(post.file.name):''}.<br>Download it on the Editors page and paste the text into a Final version.</div>`}</div>`}
   if(p.type==='ad'){const a=SP[+p.ref.slice(1)];return `<div class="ad">${a?`<img src="${esc(a.img)}" alt="${esc(a.name)}">`:'Ad missing'}</div>`}
   if(p.type==='img')return `<div class="im ${p.fill?'cover':''}"><img src="${esc(p.url)}" alt=""></div>`;
@@ -361,7 +361,7 @@ function pieceEl(p){
   const post=p.type==='col'&&ED.posts.find(x=>'c'+x.id===p.ref);
   const extra=p.type==='col'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>'+(p.photo?'<button type="button" data-a="ppos">Photo: '+(p.photoPos==='left'?'side':'top')+'</button><button type="button" data-a="psz">Photo size</button><button type="button" data-a="pno">No photo</button>':post&&wPhoto(post)?'<button type="button" data-a="pwr">Add their photo</button>':''):p.type==='tb'?'<button type="button" data-a="sm">A−</button><button type="button" data-a="bg">A+</button>':p.type==='img'?'<button type="button" data-a="fill">Fill / fit</button>':p.type==='ws'?'<button type="button" data-a="wsw">Edit words</button><button type="button" data-a="wsm">New mix</button><button type="button" data-a="wsh">'+(p.hard?'Harder: on':'Harder: off')+'</button>':'';
   el.innerHTML=inner(p)+`<div class="tools">${extra}<button type="button" data-a="front">To front</button><button type="button" data-a="mv">Next spread</button><button type="button" class="x" data-a="del">Remove</button></div><div class="rz"></div>`;
-  if(p.type==='col'){const cb=el.querySelector('.cb');if(cb)look(cb.dataset.who).then(l=>{if(l.color)cb.style.setProperty('--pc',l.color);if(l.face){const i=cb.querySelector('.fc i');i.style.backgroundImage=`url(${l.face})`;i.textContent=''}})}
+  if(p.type==='col'){const cb=el.querySelector('.cb');if(cb)look(cb.dataset.who).then(l=>{if(l.color)cb.style.setProperty('--pc',l.color);if(l.face&&cb.querySelector('.fc i')){const i=cb.querySelector('.fc i');i.style.backgroundImage=`url(${l.face})`;i.textContent=''}})}
   requestAnimationFrame(()=>fit(el,p));
   if(p.type==='tb'){const t=el.querySelector('.tb');t.oninput=()=>{p.text=t.textContent;dirty()}}
   if(p.type==='ws'){const t=el.querySelector('.wt');t.oninput=()=>{p.title=t.textContent;dirty()};requestAnimationFrame(()=>fitWs(el,p))}

@@ -219,7 +219,7 @@ function openDesk(){
   const first=ME.name.split(' ')[0],col=ME.col||'column';
   $('hi').textContent='Hey '+first+'.';$('sub').textContent=`Your ${col} for issue #${ME.next} is due ${dueTxt()}.`;
   $('due').textContent=`#${ME.next} deadline · ${dueTxt()}`;
-  $('ptitle').textContent=col;$('pby').textContent=ME.name;$('pface').textContent=ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);$('fh').textContent=`This week's ${col}`;
+  $('ptitle').textContent=col;$('pby').textContent=ME.name;$('pface').textContent=ME.name.split(' ').map(w=>w[0]).join('').slice(0,2);$('pface').hidden=NOFACE.test(col);$('fh').textContent=`This week's ${col}`;
   clearInterval(clockT);const go=()=>{let s=Math.max(0,(nextDeadline()-new Date())/1000|0);const D=s/86400|0;s%=86400;const h=s/3600|0;s%=3600;
     $('clock').innerHTML=`<div><b>${D}</b><i>Days</i></div><div><b>${pad(h)}</b><i>Hrs</i></div><div><b>${pad(s/60|0)}</b><i>Min</i></div><div><b>${pad(s%60)}</b><i>Sec</i></div>`};go();clockT=setInterval(go,1000);
   const st=ME.streak||0;$('stk').hidden=!st;$('stk').innerHTML=`<b>${st}</b> week${st===1?'':'s'} in a row on time`;
@@ -302,6 +302,8 @@ async function loadPast(){
   if(PAST[0])paperFrom(PAST[0].src);
   if(location.hash==='#new'&&PAST[0]&&PAST[0].num===ME.latest)document.querySelector('.past').scrollIntoView({behavior:'smooth'});
 }
+/* columns that run with no caricature in the paper */
+const NOFACE=/parsha\s*question/i;
 /* cut the face + header color out of their newest column image */
 function paperFrom(src){
   const im=new Image();im.crossOrigin='anonymous';
@@ -314,7 +316,7 @@ function paperFrom(src){
     // face: the hexagon in the top-right corner
     const f=document.createElement('canvas'),sx=w*.775,sy=w*.008,sz=w*.21;f.width=f.height=240;
     f.getContext('2d').drawImage(im,sx,sy,sz,sz,0,0,240,240);
-    $('pface').style.backgroundImage=`url(${f.toDataURL('image/jpeg',.9)})`;$('pface').textContent='';
+    if(!$('pface').hidden){$('pface').style.backgroundImage=`url(${f.toDataURL('image/jpeg',.9)})`;$('pface').textContent=''}
   }catch(e){}};
   im.src=src;
 }
