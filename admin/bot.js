@@ -198,6 +198,7 @@ async function handle(data,th,n,q){
   if(data.capped&&brainOf()==='max')note('Hit the $1 daily cap, so Nota Lite is answering until tomorrow.');
   await botSay(data.reply||(data.pending&&data.pending.length?'Here\'s what I want to change:':'Done.'),{t:th.t,tools:toolsSince(n),q});
   if(data.pending&&data.pending.length){cards(data.pending);save()}else{lock(false);save()}
+  paintCost();
 }
 function note(t){const d=document.createElement('div');d.className='ai-note';d.textContent=t;$('ai-log').append(d);scrollDown()}
 
@@ -252,6 +253,26 @@ function sheet(title,html,wire){
 }
 function newChat(quiet){if(busy&&!quiet)return;HIST=[];VIEW=[];CHAT=null;READONLY=false;ATT=[];drawAtt();$('ai-log').innerHTML='';if(!quiet)showHome();lock(false)}
 
+
+/* ================= cost meter (Moe + Doni) ================= */
+const NYday=d=>d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+const money=c=>c<100?Math.round(c*10)/10+'¢':'$'+(c/100).toFixed(2);
+async function costRows(){const since=NYday(new Date(Date.now()-40*864e5));return (await sb().from('nota_usage').select('day,who,cents').gte('day',since)).data||[]}
+async function paintCost(){try{const r=await costRows(),t=NYday(new Date());const c=r.filter(x=>x.day===t).reduce((a,x)=>a+Number(x.cents),0);const b=$('ai-cost');b.textContent=money(c)+' today';b.classList.toggle('hot',c>=100)}catch(e){}}
+async function costSheet(){
+  const r=await costRows(),now=new Date(),t=NYday(now),m=t.slice(0,7);
+  const sum=f=>r.filter(f).reduce((a,x)=>a+Number(x.cents),0);
+  const today=sum(x=>x.day===t),month=sum(x=>x.day.startsWith(m));
+  const who={};r.filter(x=>x.day.startsWith(m)).forEach(x=>who[x.who]=(who[x.who]||0)+Number(x.cents));
+  const days=[];for(let i=29;i>=0;i--){const d=NYday(new Date(now-i*864e5));days.push([d,sum(x=>x.day===d)])}
+  const top=Math.max(1,...days.map(d=>d[1])),pct=Math.min(100,today);
+  const name=e=>e===ME.email?'You':esc(e.split('@')[0]);
+  sheet('What Nota costs',`<div class="ai-cost"><div class="ai-cost-big"><div><b>${money(today)}</b><span>Today</span></div><div><b>${money(month)}</b><span>${now.toLocaleString('en-US',{month:'long',timeZone:'America/New_York'})}</span></div></div>
+  <h4>Daily cap: $1.00</h4><div class="ai-cap"><i style="width:0"${pct>=100?' class="hot"':''}></i></div><p>${pct>=100?'Cap hit. Nota Lite answers until midnight.':money(100-today)+' left today before Max switches to Lite.'}</p>
+  <h4>Last 30 days</h4><div class="ai-days">${days.map(d=>`<i style="height:${Math.round(d[1]/top*100)}%" title="${d[0]}: ${money(d[1])}"></i>`).join('')}</div>
+  <h4>This month by person</h4>${Object.keys(who).length?Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([e,c])=>`<div class="ai-who"><span>${name(e)}</span><b>${money(c)}</b></div>`).join(''):'<p class="hint">Nothing spent yet this month.</p>'}</div>`,
+  s=>requestAnimationFrame(()=>s.querySelector('.ai-cap i').style.width=pct+'%'));
+}
 /* ================= memory list ================= */
 async function memory(){
   const r=(await sb().from('nota_memory').select('id,owner,kind,text').order('id',{ascending:false}).limit(300)).data||[];
@@ -447,6 +468,7 @@ window.addEventListener('load',()=>{
   document.querySelectorAll('#ai-brain button').forEach(b=>b.onclick=()=>{if(b.disabled)return;LS.set('nota-brain',b.dataset.b);paintBrain();SND.click()});
   $('ai-new').onclick=()=>newChat();
   $('ai-memb').onclick=memory;$('ai-meb').onclick=onboard;
+  $('ai-cost').onclick=costSheet;paintCost();
   $('ai-back').onclick=()=>{if($('v-bot').classList.contains('home'))window.showView('list');else newChat()};
 });
 })();

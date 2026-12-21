@@ -498,6 +498,18 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
 @keyframes aiStamp{0%{transform:translateY(-50%) rotate(-12deg) scale(3);opacity:0}100%{transform:translateY(-50%) rotate(-12deg) scale(1);opacity:1}}
 .ai-card.yes,.ai-card.no{padding-right:170px}.ai-card.no{opacity:1}.ai-card.no>*:not(.ai-stamp){opacity:.55}
 /* sheets: all chats, memory, get to know you */
+.ai-cost-big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.ai-cost-big div{background:#000;border:1px solid #232933;padding:14px 14px 10px}
+.ai-cost-big b{display:block;font:400 clamp(44px,8vw,68px)/1 var(--display);color:#C6F432;letter-spacing:-1px}
+.ai-cost-big span,.ai-cost h4{font:600 11px var(--mono,monospace);letter-spacing:2px;text-transform:uppercase;color:#8A93A3}
+.ai-cost h4{margin:16px 0 8px}
+.ai-cap{height:14px;background:#1A1F27;border:1px solid #39404C;position:relative;overflow:hidden}
+.ai-cap i{position:absolute;inset:0 auto 0 0;background:#C6F432;transition:width .6s cubic-bezier(.2,.9,.2,1)}.ai-cap i.hot{background:#FF5A5F}
+.ai-cap+p{margin:6px 0 0;color:#B8C0CC;font-size:13.5px}
+.ai-who{display:flex;justify-content:space-between;border-bottom:1px solid #232933;padding:8px 0;color:#E6EAF0;font-size:14.5px}.ai-who b{font-family:var(--mono,monospace);color:#C6F432}
+.ai-days{display:flex;align-items:flex-end;gap:4px;height:90px;border-bottom:1px solid #39404C}
+.ai-days i{flex:1;background:#C6F432;min-height:2px;opacity:.85;transition:opacity .15s}.ai-days i:hover{opacity:1;background:#fff}
+#ai-cost.hot{border-color:#FF5A5F;color:#FF5A5F}
 .ai-sheet{position:fixed;inset:0;background:rgba(5,7,10,.72);z-index:60;display:grid;place-items:center;padding:20px;animation:aiFade .15s}
 @keyframes aiFade{from{opacity:0}}
 .ai-sh-in{background:#0E1116;border:1px solid #39404C;border-top:4px solid #C6F432;width:min(640px,100%);max-height:86vh;display:flex;flex-direction:column;animation:aiUp .25s ease-out}
@@ -770,7 +782,7 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
   <section id="v-bot" hidden>
     <div class="ai-top"><button type="button" id="ai-back" class="ai-back" aria-label="Back">←</button><span id="ai-mark"></span><b>NOTA</b><small class="mono">v1 by MBWEBS</small>
       <div class="ai-sty" title="How Nota talks"><input type="range" id="ai-sty" min="0" max="3" step="1" value="2" aria-label="Nota talking style"><div class="ai-stl"><span data-s="0">ModOx</span><span data-s="1">Litvish</span><span data-s="2">Yeshivish</span><span data-s="3">Greasy</span></div></div>
-      <div class="ai-tb"><button type="button" id="ai-wake" title="Say &quot;Hey Nota&quot; to talk (Chrome)"><i></i>Hey Nota</button><button type="button" id="ai-voice" title="Nota talks out loud" aria-label="Voice answers"></button><button type="button" id="ai-memb">Memory</button><button type="button" id="ai-meb">Get to know me</button><button type="button" id="ai-new">New chat</button></div></div>
+      <div class="ai-tb"><button type="button" id="ai-cost" class="mono" title="What Nota cost">0¢ today</button><button type="button" id="ai-wake" title="Say &quot;Hey Nota&quot; to talk (Chrome)"><i></i>Hey Nota</button><button type="button" id="ai-voice" title="Nota talks out loud" aria-label="Voice answers"></button><button type="button" id="ai-memb">Memory</button><button type="button" id="ai-meb">Get to know me</button><button type="button" id="ai-new">New chat</button></div></div>
     <div class="ai-hi" id="ai-hi">
       <h2 id="ai-greet">Hey.</h2>
       <p class="ai-brief" id="ai-brief"></p>
@@ -2022,6 +2034,6 @@ $('fix-meta').onclick=async()=>{
 
 start();
 </script>
-<script src="tools.js"></script><script src="bot.js"></script>
+<script src="tools.js?v=2"></script><script src="bot.js?v=2"></script>
 </body>
 </html>
