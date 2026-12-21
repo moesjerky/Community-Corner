@@ -431,11 +431,141 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
 .ai-yn button.y,.ai-all button.y{background:#C6F432;color:#0E1116}
 .ai-yn button:disabled{opacity:.4}
 .ai-yn span{font:700 13px var(--body);color:#C6F432}.ai-card.no{border-left-color:#C3262E;opacity:.6}.ai-card.no .ai-yn span{color:#ff8a8a}
+
+/* ---------- Nota home + extras (v38) ---------- */
+#v-bot .mono,.ai-how,.ai-stamp{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+#v-bot .ai-top{max-width:1000px;flex-wrap:wrap;row-gap:10px}
+#v-bot .ai-top .ai-back{display:none}
+.ai-tb{display:flex;gap:6px;align-items:center}
+.ai-tb button{background:none;border:1px solid #39404C;color:#D9DEE6;font:600 12.5px var(--body);padding:7px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s}
+.ai-tb button:hover{border-color:#C6F432;color:#C6F432}
+.ai-tb button.on{border-color:#C6F432;color:#C6F432}
+#ai-wake i{width:8px;height:8px;border-radius:50%;background:#5A6372}#ai-wake.on i{background:#FF4D4F;box-shadow:0 0 0 0 rgba(255,77,79,.6);animation:aiRec 1.4s infinite}
+@keyframes aiRec{70%{box-shadow:0 0 0 8px rgba(255,77,79,0)}}
+.ai-tb svg,.ib svg,.ai-x svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#v-bot.home #ai-log{display:none}
+.ai-hi{max-width:900px;text-align:left;padding:9vh 0 60px;margin:0 auto}
+.ai-hi h2{font:400 clamp(48px,7vw,96px)/.98 var(--display);letter-spacing:-.5px;margin:0 0 14px;animation:aiUp .5s ease-out}
+@keyframes aiUp{from{opacity:0;transform:translateY(14px)}}
+.ai-brief{font-size:17px;color:#AEB6C2;margin:0 0 28px;min-height:26px}.ai-brief b{color:#C6F432;font-family:ui-monospace,"SF Mono",Menlo,monospace}.ai-brief i{font-style:normal;color:#39404C;margin:0 10px}
+#ai-slot #ai-f{position:static;padding:0;background:none}
+#ai-slot #ai-f .box{padding:16px 16px 12px 18px;border-width:2px}
+#ai-slot #ai-q{min-height:58px;font-size:18px}
+#ai-f .box{flex-direction:column;align-items:stretch;gap:8px}
+.ai-row{display:flex;align-items:center;gap:8px}.ai-row .sp{flex:1}
+.ib{background:none;border:1px solid #39404C;color:#D9DEE6;width:36px;height:36px;display:grid;place-items:center;cursor:pointer;transition:border-color .15s,color .15s,transform .15s}
+.ib:hover{border-color:#C6F432;color:#C6F432;transform:translateY(-1px)}
+#ai-mic.on{background:#FF4D4F;border-color:#FF4D4F;color:#fff;animation:aiPulse 1s infinite}
+@keyframes aiPulse{50%{transform:scale(1.08)}}
+#ai-f.over .box{border-color:#C6F432;background:#1A2210}
+.ai-att{display:flex;flex-wrap:wrap;gap:8px}.ai-att:empty{display:none}
+.ai-att .chip{display:inline-flex;align-items:center;gap:8px;background:#1F2630;border:1px solid #39404C;padding:4px 6px 4px 4px;font-size:13px;color:#D9DEE6;max-width:260px}
+.ai-att .chip img{width:34px;height:34px;object-fit:cover}.ai-att .chip b{background:#C6F432;color:#0E1116;font-size:11px;padding:8px 6px}
+.ai-att .chip button{background:none;border:0;color:#8A93A3;cursor:pointer;font-size:16px}
+.ai-under{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px}
+.ai-under>span{color:#5A6372;font-size:11.5px}
+#ai-f small{display:none}
+.ai-brain{display:flex;border:1px solid #39404C}
+.ai-brain button{background:none;border:0;color:#8A93A3;font:600 13px var(--body);padding:7px 12px;cursor:pointer;transition:background .15s,color .15s}
+.ai-brain button.on{background:#C6F432;color:#0E1116}.ai-brain button:disabled{opacity:.35;cursor:not-allowed}
+.ai-idea{margin-top:18px}.ai-idea button{background:none;border:0;border-left:3px solid #C6F432;color:#D9DEE6;font:500 15px var(--body);padding:4px 0 4px 14px;cursor:pointer;text-align:left}
+.ai-idea button:hover{color:#fff}.ai-idea button span{color:#C6F432;display:inline-block;transition:transform .15s}.ai-idea button:hover span{transform:translateX(5px)}
+.ai-recent{margin-top:56px}
+.ai-rh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px;color:#8A93A3;font-size:14px}
+.ai-rh button{background:none;border:0;color:#8A93A3;cursor:pointer;font:500 14px var(--body)}.ai-rh button:hover{color:#C6F432}
+.ai-rcs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ai-rc{text-align:left;background:#161B22;border:1px solid #232933;border-top:3px solid #232933;color:#F5F7FA;padding:16px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:border-color .15s,transform .2s}
+.ai-rc:hover{border-top-color:#C6F432;transform:translateY(-3px)}
+.ai-rc b{font:600 15px/1.35 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ai-rc span{color:#8A93A3;font-size:12px;margin-top:10px}
+#ai-log{max-width:900px}
+#v-bot:not(.home) #ai-f{max-width:900px}
+.ai-x{display:flex;gap:6px;margin-top:8px;opacity:.55;transition:opacity .15s}.ai-m:hover .ai-x{opacity:1}
+.ai-x button{background:none;border:1px solid transparent;color:#8A93A3;font:600 12px var(--body);padding:4px 7px;cursor:pointer;display:inline-flex;align-items:center}
+.ai-x button:hover{border-color:#39404C;color:#F5F7FA}.ai-x .down.on{color:#FF5A5F}.ai-x .askmoe{border-color:#C6F432;color:#C6F432}
+.ai-how{margin-top:6px;font-size:12px;color:#8A93A3;border-left:2px solid #39404C;padding-left:10px;line-height:1.7}
+.ai-why{display:flex;gap:6px;margin-top:8px}.ai-why input{flex:1;padding:7px 10px;font-size:14px}
+.ai-note{max-width:900px;margin:0 auto 18px;font:12.5px ui-monospace,Menlo,monospace;color:#8A93A3;border:1px dashed #39404C;padding:8px 12px}
+.ai-attn{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:#AEB6C2;align-items:center}.ai-attn img{width:90px;height:90px;object-fit:cover}.ai-attn b{background:#C6F432;color:#0E1116;padding:2px 5px;font-size:11px}
+.ai-t b.h{display:block;margin-top:6px;font-size:17px}
+/* the M draws itself while Nota thinks */
+.ai-av.draw path{stroke-dasharray:420;animation:aiDraw 1.6s ease-in-out infinite}
+.ai-av.draw path.o{animation-delay:.35s}
+@keyframes aiDraw{0%{stroke-dashoffset:420}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-420}}
+/* DONE stamp */
+.ai-card{position:relative;overflow:hidden}
+.ai-stamp{position:absolute;right:18px;top:50%;font-weight:800;font-size:34px;letter-spacing:4px;color:#C6F432;border:4px solid #C6F432;padding:2px 12px;transform:translateY(-50%) rotate(-12deg);animation:aiStamp .32s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+.ai-stamp.no{color:#FF5A5F;border-color:#FF5A5F}.ai-stamp.still{animation:none}
+@keyframes aiStamp{0%{transform:translateY(-50%) rotate(-12deg) scale(3);opacity:0}100%{transform:translateY(-50%) rotate(-12deg) scale(1);opacity:1}}
+.ai-card.yes,.ai-card.no{padding-right:170px}.ai-card.no{opacity:1}.ai-card.no>*:not(.ai-stamp){opacity:.55}
+/* sheets: all chats, memory, get to know you */
+.ai-sheet{position:fixed;inset:0;background:rgba(5,7,10,.72);z-index:60;display:grid;place-items:center;padding:20px;animation:aiFade .15s}
+@keyframes aiFade{from{opacity:0}}
+.ai-sh-in{background:#0E1116;border:1px solid #39404C;border-top:4px solid #C6F432;width:min(640px,100%);max-height:86vh;display:flex;flex-direction:column;animation:aiUp .25s ease-out}
+.ai-sh-top{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #232933}.ai-sh-top b{font:400 24px var(--display);color:#F5F7FA}
+.ai-sh-top .x{background:none;border:1px solid #39404C;color:#D9DEE6;font:600 13px var(--body);padding:6px 10px;cursor:pointer}
+.ai-sh-body{overflow-y:auto;padding:14px 20px 20px}
+.ai-li{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #232933;color:#F5F7FA;padding:12px 0;cursor:pointer;font:500 15px var(--body)}
+.ai-li span{color:#8A93A3;font-size:12px;white-space:nowrap}.ai-li:hover b{color:#C6F432}
+.ai-mem{border-bottom:1px solid #232933;padding:12px 0;position:relative}.ai-mem span{font-size:11px;color:#8A93A3}.ai-mem p{margin:4px 80px 0 0;color:#E6EAF0;font-size:14.5px}
+.ai-mem button{position:absolute;right:0;top:14px;background:none;border:1px solid #39404C;color:#D9DEE6;font:600 12px var(--body);padding:5px 9px;cursor:pointer}.ai-mem button:hover{border-color:#FF5A5F;color:#FF5A5F}
+.onb .ai-sh-in{width:min(720px,100%)}
+.onb-n{color:#C6F432;font-size:13px;margin:8px 0 6px}
+.onb h3{font:400 clamp(30px,4.4vw,48px)/1.05 var(--display);color:#F5F7FA;margin:0 0 22px;animation:aiUp .3s ease-out}
+.onb-o{display:flex;flex-wrap:wrap;gap:10px}
+.onb-o button{background:#161B22;border:2px solid #39404C;color:#F5F7FA;font:600 16px var(--body);padding:14px 18px;cursor:pointer;transition:border-color .12s,transform .12s,box-shadow .12s}
+.onb-o button:hover{border-color:#C6F432;transform:translate(-2px,-2px);box-shadow:4px 4px 0 #C6F432}
+.onb-t{display:flex;gap:8px;margin-top:14px}.onb-t input{flex:1;font-size:16px}
+.onb-b{display:flex;justify-content:space-between;margin-top:26px}
+.onb-b button{background:none;border:0;color:#8A93A3;font:600 14px var(--body);cursor:pointer;padding:6px 0}.onb-b button:hover{color:#F5F7FA}.onb-b .done{color:#C6F432}
+.ai-conf{position:fixed;inset:0;pointer-events:none;z-index:100}
+/* phone: Nota takes the whole screen */
+@media(max-width:700px){
+  #v-bot:not([hidden]){position:fixed;inset:0;z-index:55;margin:0;overflow-y:auto;min-height:0;animation:none!important}
+  body:has(#v-bot:not([hidden])) .head{visibility:hidden}
+  #v-bot .ai-top .ai-back{display:block;background:none;border:1px solid #39404C;color:#F5F7FA;font-size:18px;padding:4px 10px}
+  .ai-tb{order:10;width:100%;overflow-x:auto}.ai-tb button{white-space:nowrap}
+  .ai-hi{padding:5vh 0 40px}.ai-brief i{margin:0 6px}
+  .ai-rcs{grid-template-columns:1fr 1fr}
+  .ai-under{flex-direction:column-reverse;align-items:flex-start}
+  .ai-card.yes,.ai-card.no{padding-right:14px;padding-bottom:64px}.ai-stamp{top:auto;bottom:10px;transform:rotate(-8deg);font-size:24px}
+  @keyframes aiStamp{0%{transform:rotate(-8deg) scale(3);opacity:0}100%{transform:rotate(-8deg) scale(1);opacity:1}}
+}
+
+.ai-m.bot{flex-wrap:wrap}.ai-m.bot>.ai-x,.ai-m.bot>.ai-how,.ai-m.bot>.ai-why{flex-basis:calc(100% - 48px);margin-left:48px}
+#v-bot .mono{text-transform:none;letter-spacing:0}
+/* ---------- search + activity (v38) ---------- */
+.head .k-b{display:inline-flex!important;align-items:center;gap:6px}
+.head .k-b kbd{font:600 10.5px ui-monospace,Menlo,monospace;border:1px solid #39404C;padding:1px 5px;color:#8A93A3}
+.head #act-b{margin-left:auto}.head #act-b+.lnk{margin-left:0}
+.k-search{position:fixed;inset:0;background:rgba(5,7,10,.7);z-index:80;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 0;animation:aiFade .12s}
+.k-in{width:min(720px,100%);background:#0E1116;border:2px solid #C6F432;box-shadow:10px 10px 0 rgba(198,244,50,.18);animation:aiUp .2s ease-out}
+.k-in input{width:100%;background:none;border:0;border-bottom:1px solid #232933;color:#F5F7FA;font:500 22px var(--body);padding:20px 22px}
+.k-in input:focus{box-shadow:none;border-color:#232933}
+.k-hint{font-size:11px;color:#5A6372;padding:8px 22px;border-bottom:1px solid #232933}
+.k-res{max-height:56vh;overflow-y:auto;padding:6px 0 10px}
+.k-empty{color:#8A93A3;padding:18px 22px;font-size:14px}.k-empty b{color:#C6F432}
+.k-g{font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:#5A6372;padding:12px 22px 4px}
+.k-it{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;padding:9px 19px;cursor:pointer;color:#F5F7FA}
+.k-it b{display:block;font:600 15px var(--body)}.k-it span{display:block;font-size:13px;color:#8A93A3;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-it mark{background:#C6F432;color:#0E1116}
+.k-it.on{background:#161B22;border-left-color:#C6F432}.k-it.nota b{color:#C6F432}
+.act-d{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:#0E1116;border-left:2px solid #C6F432;z-index:70;display:flex;flex-direction:column;animation:actIn .22s ease-out}
+@keyframes actIn{from{transform:translateX(100%)}}
+.act-top{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #232933}.act-top b{font:400 26px var(--display)}
+.act-top .x{background:none;border:1px solid #39404C;color:#D9DEE6;font:600 13px var(--body);padding:6px 10px;cursor:pointer}
+.act-list{overflow-y:auto;padding:6px 20px 30px}
+.act-i{border-bottom:1px solid #232933;padding:12px 0;position:relative}.act-i.undone{opacity:.45}
+.act-h{display:flex;gap:8px;align-items:center;font-size:12px;color:#8A93A3}
+.act-v{font:700 10.5px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;background:#1F2630;color:#D9DEE6}.act-v.nota{background:#C6F432;color:#0E1116}.act-v.undo{background:#3A3410;color:#F6E58D}
+.act-i p{margin:6px 84px 0 0;font-size:14px;color:#E6EAF0;line-height:1.45}.act-i p .mono{font-size:12px;color:#8A93A3}
+.act-i button{position:absolute;right:0;top:12px;background:none;border:1px solid #39404C;color:#D9DEE6;font:600 12px var(--body);padding:5px 9px;cursor:pointer}
+.act-i button:hover,.act-i button.arm{border-color:#FF5A5F;color:#FF5A5F}
+.act-u{font-size:11px;color:#8A93A3}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v37</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v38</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -446,6 +576,8 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
     <button data-go="subs">Subscribers</button>
     <button data-go="settings">Settings</button>
     <button data-go="bot">NOTA</button>
+    <button type="button" id="srch-b" class="k-b" title="Search everything (⌘K)">Search <kbd>⌘K</kbd></button>
+    <button type="button" id="act-b" class="k-b" title="Activity: who changed what" aria-label="Activity"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
     <a class="lnk" href="../" target="_blank" rel="noopener">View site ↗</a>
     <button id="logout">Log out</button>
   </nav>
@@ -636,11 +768,20 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
 
   <!-- WRITERS CORNER -->
   <section id="v-bot" hidden>
-    <div class="ai-top"><span id="ai-mark"></span><b>NOTA</b><small>v1 by MBWEBS</small><div class="ai-sty" title="How Nota talks"><input type="range" id="ai-sty" min="0" max="3" step="1" value="2" aria-label="Nota talking style"><div class="ai-stl"><span data-s="0">ModOx</span><span data-s="1">Litvish</span><span data-s="2">Yeshivish</span><span data-s="3">Greasy</span></div></div><button type="button" id="ai-new">New chat</button></div>
-    <div class="ai-hi" id="ai-hi"><h2>How can I <span>help</span>?</h2><p>The smartest AI ever made for a community newspaper.</p>
-      <div class="sug"><button type="button" data-ai="How many subscribers do we have?"><b>Subscribers</b>How many do we have?</button><button type="button" data-ai="Who's late with their column?"><b>Writers</b>Who's late this week?</button><button type="button" data-ai="Write this week's subscriber email from the columns that came in"><b>Email</b>Draft this week's email</button><button type="button" data-ai="Proofread the newest column that came in"><b>Proofread</b>Fix the newest column</button></div></div>
+    <div class="ai-top"><button type="button" id="ai-back" class="ai-back" aria-label="Back">←</button><span id="ai-mark"></span><b>NOTA</b><small class="mono">v1 by MBWEBS</small>
+      <div class="ai-sty" title="How Nota talks"><input type="range" id="ai-sty" min="0" max="3" step="1" value="2" aria-label="Nota talking style"><div class="ai-stl"><span data-s="0">ModOx</span><span data-s="1">Litvish</span><span data-s="2">Yeshivish</span><span data-s="3">Greasy</span></div></div>
+      <div class="ai-tb"><button type="button" id="ai-wake" title="Say &quot;Hey Nota&quot; to talk (Chrome)"><i></i>Hey Nota</button><button type="button" id="ai-voice" title="Nota talks out loud" aria-label="Voice answers"></button><button type="button" id="ai-memb">Memory</button><button type="button" id="ai-meb">Get to know me</button><button type="button" id="ai-new">New chat</button></div></div>
+    <div class="ai-hi" id="ai-hi">
+      <h2 id="ai-greet">Hey.</h2>
+      <p class="ai-brief" id="ai-brief"></p>
+      <div id="ai-slot"></div>
+      <div class="ai-idea" id="ai-idea"></div>
+      <div class="ai-recent" id="ai-recent"></div>
+    </div>
     <div id="ai-log"></div>
-    <form id="ai-f"><div class="box"><textarea id="ai-q" rows="1" placeholder="Ask Nota anything…" aria-label="Ask Nota"></textarea><button type="submit" id="ai-go">Send</button></div><small>Nota can make mistakes. Double-check anything important.</small></form>
+    <form id="ai-f"><div class="box"><div class="ai-att" id="ai-att"></div><textarea id="ai-q" rows="1" placeholder="Ask Nota anything…" aria-label="Ask Nota"></textarea>
+      <div class="ai-row"><button type="button" id="ai-plus" class="ib" title="Add a picture or PDF" aria-label="Add a picture or PDF"></button><input type="file" id="ai-file" accept="image/*,application/pdf" multiple hidden><span class="sp"></span><button type="button" id="ai-mic" class="ib" title="Talk" aria-label="Talk"></button><button type="submit" id="ai-go">Send</button></div></div>
+      <div class="ai-under"><span class="mono">Nota can make mistakes. Double-check anything important.</span><div class="ai-brain" id="ai-brain"><button type="button" data-b="lite">Nota Lite</button><button type="button" data-b="max">Nota Max</button></div></div></form>
   </section>
   <section id="v-writers" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
@@ -758,7 +899,7 @@ const CFG=window.CC_CONFIG||{};
 // this browser belongs to staff: the website stops counting its visits
 try{localStorage.setItem('cc_staff','1')}catch(e){}
 const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs','writers','bot'];
-window.showView=v=>show(v);
+window.showView=v=>show(v);window.openIssue=n=>openEditor(n);
 function show(v){views.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='edit'&&b.dataset.go==='list')));scrollTo(0,0)}
 function say(id,text,kind){const m=$(id);m.textContent=text||'';m.className='msg'+(kind?' '+kind:'')}
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -1684,7 +1825,9 @@ async function loadInbox(){
       <div class="who" style="margin-top:6px">${esc(x.name)}${x.contact?` <span class="hint">· ${esc(x.contact)}</span>`:''}</div>
       <div class="msgtxt">${esc(x.message)}</div>
       <div class="row"><button class="btn small" data-done="${x.id}" data-v="${x.done?0:1}">${x.done?'Move back to new':'Mark as done'}</button>
-      <button class="btn alt small" data-sdel="${x.id}" data-photo="${esc(x.photo||'')}">Delete</button></div></div></div>`).join('');
+      <button class="btn alt small" data-sdel="${x.id}" data-photo="${esc(x.photo||'')}">Delete</button>
+      <button class="btn alt small" data-nota="${x.id}">Nota: draft a reply</button></div></div></div>`).join('');
+  $('in-list').querySelectorAll('[data-nota]').forEach(b=>b.onclick=()=>{const x=data.find(d=>String(d.id)===b.dataset.nota);if(x&&window.notaAsk)window.notaAsk(`Draft a reply to this inbox message.\nFrom: ${x.name}${x.contact?' ('+x.contact+')':''}\nType: ${x.kind}\nMessage: ${x.message}`)});
   $('in-list').querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{
     const {error}=await sb.from('submissions').update({done:b.dataset.v==='1'}).eq('id',b.dataset.done);error?say('in-msg',error.message,'err'):(loadInbox(),inboxCount())});
   $('in-list').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{
@@ -1879,6 +2022,6 @@ $('fix-meta').onclick=async()=>{
 
 start();
 </script>
-<script src="bot.js"></script>
+<script src="tools.js"></script><script src="bot.js"></script>
 </body>
 </html>
