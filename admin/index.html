@@ -307,11 +307,45 @@ body.dragging .qdrop{background:#FDECEC;outline:2px solid var(--cp-red);outline-
 td .lw{font:700 14px var(--body)}
 tr.badrow td{background:rgba(195,38,46,.07)}
 @media(max-width:800px){.substats{grid-template-columns:repeat(2,1fr)}}
+/* ---------- MBWEBS AI (fake, for laughs) ---------- */
+#v-bot{background:#0E1116;color:#F5F7FA;margin:0 calc(50% - 50vw);padding:0 16px;min-height:calc(100vh - 90px);display:flex;flex-direction:column}
+#v-bot .ai-top{display:flex;align-items:center;gap:12px;max-width:820px;width:100%;margin:0 auto;padding:18px 0;border-bottom:1px solid #232933}
+#v-bot .ai-top b{font:400 22px var(--display);letter-spacing:.5px}#v-bot .ai-top b span{color:#C6F432}
+#v-bot .ai-top small{font:600 12px var(--body);color:#8A93A3;margin-left:6px}
+#v-bot .ai-top button{margin-left:auto;background:none;border:1px solid #39404C;color:#F5F7FA;font:600 13px var(--body);padding:7px 12px;cursor:pointer}
+#v-bot .ai-top button:hover{border-color:#C6F432;color:#C6F432}
+#ai-mark svg{width:46px;display:block}
+.ai-hi{max-width:820px;width:100%;margin:auto;padding:40px 0;text-align:center}
+.ai-hi h2{font:400 clamp(44px,6vw,80px)/1 var(--display);margin:0 0 10px;color:#F5F7FA}.ai-hi h2 span{color:#C6F432}
+.ai-hi p{color:#8A93A3;font-size:17px;margin:0 0 26px}
+.ai-hi .sug{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:640px;margin:0 auto}
+.ai-hi .sug button{text-align:left;background:#161B22;border:1px solid #232933;color:#D9DEE6;font:500 14px var(--body);padding:14px 16px;cursor:pointer;transition:border-color .15s,transform .15s}
+.ai-hi .sug button:hover{border-color:#C6F432;transform:translateY(-2px)}
+.ai-hi .sug button b{display:block;color:#F5F7FA;margin-bottom:2px}
+#ai-log{flex:1;max-width:820px;width:100%;margin:0 auto;padding:24px 0;overflow-y:auto}
+#ai-log:empty{display:none}
+.ai-m{display:flex;gap:14px;margin:0 0 22px;animation:aiIn .25s ease-out}
+@keyframes aiIn{from{opacity:0;transform:translateY(6px)}}
+.ai-m.me{justify-content:flex-end}.ai-m.me .ai-t{background:#1F2630;padding:11px 16px;max-width:70%}
+.ai-av{flex:none;width:34px;height:34px;background:#161B22;border:1px solid #232933;display:grid;place-items:center}.ai-av svg{width:26px}
+.ai-t{font:400 16px/1.6 var(--body);color:#E6EAF0;padding-top:4px;max-width:calc(100% - 50px)}.ai-t b{color:#fff}
+.ai-sh{background:linear-gradient(90deg,#5A6372 0%,#E6EAF0 50%,#5A6372 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:aiSh 1.4s linear infinite;font-weight:600}
+@keyframes aiSh{to{background-position:-200% 0}}
+.ai-dots{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.ai-dots i{width:5px;height:5px;background:#C6F432;border-radius:50%;animation:aiD 1s infinite}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes aiD{50%{opacity:.2;transform:translateY(-3px)}}
+.ai-cur{display:inline-block;width:9px;height:17px;background:#C6F432;vertical-align:-3px;margin-left:2px;animation:aiC .8s steps(1) infinite}@keyframes aiC{50%{opacity:0}}
+#ai-f{position:sticky;bottom:0;max-width:820px;width:100%;margin:0 auto;padding:12px 0 22px;background:#0E1116}
+#ai-f .box{display:flex;align-items:flex-end;gap:10px;background:#161B22;border:1px solid #39404C;padding:10px 10px 10px 16px;transition:border-color .15s}
+#ai-f .box:focus-within{border-color:#C6F432}
+#ai-q{flex:1;background:none;border:0;outline:0;resize:none;color:#F5F7FA;font:400 16px/1.5 var(--body);height:26px;max-height:180px;padding:2px 0}
+#ai-go{background:#C6F432;color:#0E1116;border:0;font:700 14px var(--body);padding:9px 16px;cursor:pointer}#ai-go:disabled{opacity:.4}
+#ai-f small{display:block;text-align:center;color:#5A6372;font-size:12px;margin-top:8px}
+@media(max-width:700px){.ai-hi .sug{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header class="head"><div class="wrap">
-  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v35</small></span></a>
+  <a class="logo" href="../"><span class="lg-img"><img src="../img/cc-logo.png" alt=""></span><span class="lg-txt"><strong>Community Corner</strong><small>ADMIN · v36</small></span></a>
   <nav id="nav" hidden>
     <button data-go="list" class="on">Issues</button>
     <button data-go="inbox">Inbox <span id="inbox-n"></span></button>
@@ -321,6 +355,7 @@ tr.badrow td{background:rgba(195,38,46,.07)}
     <button data-go="stats">Analytics</button>
     <button data-go="subs">Subscribers</button>
     <button data-go="settings">Settings</button>
+    <button data-go="bot">MBWEBS AI</button>
     <a class="lnk" href="../" target="_blank" rel="noopener">View site ↗</a>
     <button id="logout">Log out</button>
   </nav>
@@ -510,6 +545,13 @@ tr.badrow td{background:rgba(195,38,46,.07)}
   </section>
 
   <!-- WRITERS CORNER -->
+  <section id="v-bot" hidden>
+    <div class="ai-top"><span id="ai-mark"></span><b>MBWEBS <span>AI</span></b><small>v1.0 · experimental</small><button type="button" id="ai-new">New chat</button></div>
+    <div class="ai-hi" id="ai-hi"><h2>How can I <span>help</span>?</h2><p>The smartest AI ever made for a community newspaper.</p>
+      <div class="sug"><button type="button" data-ai="How many subscribers do we have?"><b>Subscribers</b>How many do we have?</button><button type="button" data-ai="Who's late with their column?"><b>Writers</b>Who's late this week?</button><button type="button" data-ai="Tell me a joke"><b>Jokes</b>Make me laugh</button><button type="button" data-ai="Will the Jets win the Super Bowl?"><b>Sports</b>Will the Jets win?</button></div></div>
+    <div id="ai-log"></div>
+    <form id="ai-f"><div class="box"><textarea id="ai-q" rows="1" placeholder="Ask MBWEBS AI anything…" aria-label="Ask MBWEBS AI"></textarea><button type="submit" id="ai-go">Send</button></div><small>MBWEBS AI can make mistakes. It makes a lot of them, actually.</small></form>
+  </section>
   <section id="v-writers" hidden>
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
       <div><h2>Writers</h2><p class="hint" style="margin:0">Writers log in at <a href="../writers/" target="_blank" rel="noopener">community-corner.org/writers</a> with their PIN and send in their column. It lands here and in your email.</p></div>
@@ -625,7 +667,8 @@ const $=id=>document.getElementById(id);
 const CFG=window.CC_CONFIG||{};
 // this browser belongs to staff: the website stops counting its visits
 try{localStorage.setItem('cc_staff','1')}catch(e){}
-const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs','writers'];
+const views=['login','reset','list','edit','settings','bulk','subs','stats','inbox','spons','funs','writers','bot'];
+window.showView=v=>show(v);
 function show(v){views.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===v||(v==='edit'&&b.dataset.go==='list')));scrollTo(0,0)}
 function say(id,text,kind){const m=$(id);m.textContent=text||'';m.className='msg'+(kind?' '+kind:'')}
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -633,7 +676,7 @@ const fmt=d=>d?new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',da
 
 if(!CFG.supabaseUrl||!CFG.supabaseKey){$('setup').hidden=false;throw new Error('not configured')}
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-const sb=supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);
+const sb=supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);window.CC_SB=sb;
 const BUCKET='issues';
 const pub=path=>sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 let ISSUES=[];
@@ -666,7 +709,7 @@ $('v-reset').onsubmit=async e=>{
   say('r-msg','Password saved.','ok');setTimeout(start,800);
 };
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters})[b.dataset.go]());
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters,bot:()=>window.openBot()})[b.dataset.go]());
 
 /* ---------- Fun Stuff check ---------- */
 async function loadFuns(){
@@ -1746,5 +1789,6 @@ $('fix-meta').onclick=async()=>{
 
 start();
 </script>
+<script src="bot.js"></script>
 </body>
 </html>
