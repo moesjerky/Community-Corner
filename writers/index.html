@@ -319,7 +319,9 @@ async function loadPast(){
   if(location.hash==='#new'&&PAST[0]&&PAST[0].num===ME.latest)document.querySelector('.past').scrollIntoView({behavior:'smooth'});
 }
 /* columns that run with no caricature in the paper */
-const NOFACE=/parsha\s*question/i;
+const NOFACE={re:/parsha\s*question/i,list:[],test(t){t=String(t||'').toLowerCase().trim();return this.re.test(t)||this.list.some(x=>x&&t===String(x).toLowerCase().trim())}};   // columns that run with no caricature (admin setting 'noface' adds more)
+fetch(CFG.supabaseUrl+'/rest/v1/settings?select=value&key=eq.noface',{headers:{apikey:CFG.supabaseKey}}).then(r=>r.json()).then(r=>{NOFACE.list=(r[0]&&r[0].value&&r[0].value.list)||[];if(NOFACE.list.length&&typeof NOFACE.onload==='function')NOFACE.onload()}).catch(()=>{});
+NOFACE.onload=()=>{if(ME)$('pface').hidden=NOFACE.test($('ptitle').textContent)};
 /* cut the face + header color out of their newest column image */
 function paperFrom(src){
   const im=new Image();im.crossOrigin='anonymous';

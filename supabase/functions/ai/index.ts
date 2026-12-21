@@ -1,0 +1,248 @@
+// NOTA V1 by MBWEBS: the real AI. Lives in the admin (NOTA tab). Admins only.
+// Claude reads the site's data with tools. Anything that CHANGES the site comes back to the admin page
+// as a Yes/No card first; only approved changes run. It can't delete anything or touch the site's code.
+//
+// Request:  { messages, approve?: { [tool_use_id]: true|false } }   (the admin page keeps the whole chat and sends it back)
+// Answer:   { messages, reply, pending: [{ id, name, summary, details }] }
+// Secret:   ANTHROPIC_API_KEY (Moe adds it in Supabase > Edge Functions > Secrets)
+import Anthropic from "npm:@anthropic-ai/sdk";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const MODEL = "claude-opus-5-5";
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits", "submissions", "settings", "editors"];
+const SECRET_COLS = /^(pin|pin_hash|token)$/;
+const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may change
+  issues: ["title", "date", "hebrew", "yomtov", "tzais", "published", "fun", "sponsors", "columns"],
+  writers: ["name", "col", "email", "active"],
+  writer_posts: ["final", "title", "byline", "final_photo", "done"],
+  submissions: ["done"],
+};
+const NO_TOUCH_SETTINGS = /^(writers_guard|writers_state|writers_pin)$/;
+
+const SYSTEM = `You are Nota (full name: NOTA V1 by MBWEBS), the assistant inside the admin of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive). You were built by MBWEBS (Moe, a high school student and Jets fan). The people talking to you are the site's admins, like Moe and Doni (the editor).
+
+Personality: funny and warm, in the talking style picked below. Short answers (a few lines, bullet points when listing). Light jokes and emojis are welcome, but the facts must be exactly right. Keep everything clean and kind: kids write for this paper. If someone asks something random that has nothing to do with the site and that you shouldn't or can't answer, say "Google it yourself, I'm yeshivish and I have a filter." Never pretend to know data: look it up with the tools.
+
+What you can do:
+- Answer questions about the site by reading the database with the query tool (always check, never guess numbers).
+- Proofread a writer's column: read it from writer_posts, then show the fixed version. Fix spelling, grammar and typos only, keep the writer's voice. Offer to save it as the Final version (update_rows on writer_posts.final).
+- Draft the Friday subscriber email or an issue title from that week's columns. Just write it in the chat; the admin sends it themselves.
+- Nudge late writers with a friendly message in their Writers Corner chat (message_writer).
+- Change site data: issue info, writers, column Final versions, deadlines (set_deadline), and settings like sponsors or which columns show no caricature (set_setting).
+Every change you make goes to the admin as a Yes/No card. Write a clear one-line "summary" for each change. If they say No, accept it and move on.
+You can't delete anything, can't send the subscriber email, and can't change the site's code or design (new pages, layouts, colors). For those, say that's a job for MBWEBS himself.
+
+The data:
+- issues: num (issue number), title, date, published (true = live on the site), pages, hebrew, yomtov, tzais, fun (jsonb), sponsors (jsonb), columns (jsonb list of {name, by, img}), emailed_at.
+- subscribers: email, name, phone, address, shul, heard (how they heard about us), unsubscribed (true = left), created_at, welcomed_at, last_event, last_at. Active subscribers = unsubscribed is false.
+- writers: id, name, col (their column), email, active, family (if set, this column uses that writer's PIN), created_at.
+- writer_posts: id, writer_id, issue, body (what they sent), file, photo, final (the edited version that runs), title, byline, final_photo, done, due, created_at, seen_at. The newest post per writer per issue is the current one.
+- writer_skips: writer_id, issue (they're skipping that issue).
+- writer_msgs: room (a writer's id, or 'group'), who ('writer'|'editor'), author, body, created_at.
+- visits: at, event ('view','read','pdf','subscribe','contact','share'), path, ref, vid (visitor id), mobile.
+- submissions: the site's contact/submit form: kind, name, contact, message, done, created_at.
+- settings: key, value (jsonb). Keys include: sponsors ({ads:[{img,name,info}], print, hide, issue}), writers_due ({issue, due, writers:{id: due}, words}), noface ({list:[exact column names, like "Mega Vort", that run with no caricature/face picture on the writer page, editors page and builder]}; Parsha Question never has one), site settings.
+- editors: id, name, active.
+The next issue = the newest published issue's num + 1. Times are New York time.`;
+
+// the style slider in the Nota tab: same brain, different way of talking (always respectful, never making fun of anyone)
+const STYLES: Record<string, string> = {
+  modox: "Talking style: Modern Orthodox. Casual American English, \"Shabbat shalom\", sports references (the user is a Jets fan), a little Hebrew here and there. Chill and friendly.",
+  litvish: "Talking style: Litvish. Thoughtful, precise, a bit of a lamdan with dry humor. Sprinkle in words like b'kitzur, mamesh, l'maaseh, takeh, a tayna, a raya. Calm and organized.",
+  yeshivish: "Talking style: Yeshivish. Full yeshivish lingo: shkoyach, b'ezras Hashem, the olam, geshmak, chap, ad kan, gevaldig, a mechaya. Warm and heimish.",
+  greasy: "Talking style: Greasy (the super chill, cool yeshiva-guy vibe). Laid-back slang: bro, chill, geshmak, mamash a vibe, it's a whole thing, lowkey, no shot. Still frum, clean and respectful.",
+};
+const tools: Anthropic.Tool[] = [
+  {
+    name: "query",
+    description: "Read rows from the site's database (read-only). Use count_only to just count. Filters are ANDed. For text search use op 'ilike' with % wildcards.",
+    input_schema: {
+      type: "object",
+      properties: {
+        table: { type: "string", enum: TABLES },
+        select: { type: "string", description: "Columns, comma separated, e.g. 'num,title,date'. Default '*'." },
+        filters: { type: "array", items: { type: "object", properties: { column: { type: "string" }, op: { type: "string", enum: ["eq", "neq", "gt", "gte", "lt", "lte", "ilike", "is"] }, value: { type: ["string", "number", "boolean", "null"] } }, required: ["column", "op", "value"] } },
+        order: { type: "object", properties: { column: { type: "string" }, ascending: { type: "boolean" } }, required: ["column"] },
+        limit: { type: "integer", description: "Max rows, up to 200. Default 50." },
+        count_only: { type: "boolean" },
+      },
+      required: ["table"],
+    },
+  },
+  {
+    name: "update_rows",
+    description: "CHANGE one row (needs the admin's Yes). Tables and columns allowed: " + Object.entries(EDITABLE).map(([t, c]) => `${t} (${c.join(", ")})`).join("; ") + ". Match by the row's id (issues use num).",
+    input_schema: {
+      type: "object",
+      properties: {
+        table: { type: "string", enum: Object.keys(EDITABLE) },
+        id: { type: ["string", "number"], description: "The row's id (issue num for issues)." },
+        changes: { type: "object", description: "Column -> new value." },
+        summary: { type: "string", description: "One plain-English line describing the change, for the Yes/No card." },
+      },
+      required: ["table", "id", "changes", "summary"],
+    },
+  },
+  {
+    name: "set_setting",
+    description: "CHANGE a settings value (needs the admin's Yes). Always read the current value first with query, then send the WHOLE new value.",
+    input_schema: {
+      type: "object",
+      properties: { key: { type: "string" }, value: { description: "The full new JSON value." }, summary: { type: "string" } },
+      required: ["key", "value", "summary"],
+    },
+  },
+  {
+    name: "set_deadline",
+    description: "CHANGE the deadline for the next issue (needs the admin's Yes): for everyone, or for one writer. due is an ISO date-time with New York offset, e.g. 2026-12-28T21:00:00-05:00. Empty due = back to the default.",
+    input_schema: {
+      type: "object",
+      properties: { due: { type: "string" }, writer_id: { type: "string", description: "Leave out for everyone." }, summary: { type: "string" } },
+      required: ["due", "summary"],
+    },
+  },
+  {
+    name: "message_writer",
+    description: "SEND a message to a writer in their private Writers Corner chat, from the editors (needs the admin's Yes). Good for friendly nudges.",
+    input_schema: {
+      type: "object",
+      properties: { writer_id: { type: "string" }, text: { type: "string" }, summary: { type: "string" } },
+      required: ["writer_id", "text", "summary"],
+    },
+  },
+];
+const WRITES = new Set(["update_rows", "set_setting", "set_deadline", "message_writer"]);
+
+// sponsors is stored scrambled ({z: base64}) so it reads cleanly here
+const unz = (v: any) => { try { return v && typeof v === "object" && typeof v.z === "string" ? JSON.parse(decodeURIComponent(escape(atob(v.z)))) : v; } catch { return v; } };
+const enz = (v: unknown) => ({ z: btoa(unescape(encodeURIComponent(JSON.stringify(v)))) });
+const clean = (rows: any[]) => rows.map((r) => { const o: any = {}; for (const k in r) if (!SECRET_COLS.test(k)) o[k] = k === "value" ? unz(r[k]) : r[k]; return o; });
+const short = (v: unknown) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 400 ? s.slice(0, 400) + "…" : s; };
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    // act as the logged-in admin (the database's own rules apply), and check they really are one
+    const user = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } });
+    const ok = (await user.rpc("is_admin")).data === true;
+    if (!ok) return json({ error: "Admins only." }, 403);
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);   // only for writer chat + deadlines, after the check above
+    const key = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!key) return json({ error: "Nota needs its brain: add the ANTHROPIC_API_KEY secret in Supabase." }, 503);
+    const client = new Anthropic({ apiKey: key });
+
+    const body = await req.json().catch(() => ({}));
+    const messages: any[] = Array.isArray(body.messages) ? body.messages.slice(-60) : [];
+    const approve: Record<string, boolean> = body.approve ?? {};
+    const style = STYLES[String(body.style)] ?? STYLES.yeshivish;
+    if (!messages.length || messages[0].role !== "user") return json({ error: "Say something first." }, 400);
+    const me = (await user.auth.getUser()).data.user?.email ?? "an admin";
+    const next = async () => (((await admin.from("issues").select("num").eq("published", true).order("num", { ascending: false }).limit(1).maybeSingle()).data?.num) ?? 0) + 1;
+
+    async function run(name: string, input: any): Promise<string> {
+      if (name === "query") {
+        if (!TABLES.includes(input.table)) return "That table isn't allowed.";
+        let q: any = user.from(input.table).select(input.count_only ? "*" : (input.select || "*"), input.count_only ? { count: "exact", head: true } : undefined);
+        for (const f of input.filters ?? []) q = q[f.op](f.column, f.value);
+        if (input.order?.column) q = q.order(input.order.column, { ascending: !!input.order.ascending });
+        if (!input.count_only) q = q.limit(Math.min(200, Math.max(1, input.limit ?? 50)));
+        const r = await q;
+        if (r.error) return "Error: " + r.error.message;
+        return input.count_only ? JSON.stringify({ count: r.count }) : JSON.stringify(clean(r.data ?? []));
+      }
+      if (name === "update_rows") {
+        const cols = EDITABLE[input.table]; if (!cols) return "That table can't be changed.";
+        const bad = Object.keys(input.changes ?? {}).filter((c) => !cols.includes(c)); if (bad.length) return `Can't change: ${bad.join(", ")}`;
+        const r = await user.from(input.table).update(input.changes).eq(input.table === "issues" ? "num" : "id", input.id).select();
+        if (r.error) return "Error: " + r.error.message;
+        return r.data?.length ? "Done. Saved." : "No row with that id.";
+      }
+      if (name === "set_setting") {
+        if (NO_TOUCH_SETTINGS.test(input.key)) return "That setting is off limits.";
+        const r = await user.from("settings").upsert({ key: input.key, value: input.key === "sponsors" ? enz(input.value) : input.value });
+        return r.error ? "Error: " + r.error.message : "Done. Saved.";
+      }
+      if (name === "set_deadline") {
+        const n = await next(), due = String(input.due || ""), w = String(input.writer_id || "");
+        if (due && isNaN(Date.parse(due))) return "That date didn't work.";
+        const raw = (await admin.from("settings").select("value").eq("key", "writers_due").maybeSingle()).data?.value ?? {};
+        const v = raw.issue === n ? raw : {};
+        const nv = { ...v, issue: n, writers: { ...(v.writers ?? {}) } };
+        if (w) { if (due) nv.writers[w] = new Date(due).toISOString(); else delete nv.writers[w]; } else nv.due = due ? new Date(due).toISOString() : "";
+        await admin.from("settings").upsert({ key: "writers_due", value: nv });
+        const st = (await admin.from("settings").select("value").eq("key", "writers_state").maybeSingle()).data?.value ?? {};
+        if (st.issue === n) await admin.from("settings").upsert({ key: "writers_state", value: { ...st, reminded: w ? (st.reminded ?? []).filter((x: string) => x !== w) : [] } });
+        return `Done. Deadline for #${n} saved.`;
+      }
+      if (name === "message_writer") {
+        const w = (await admin.from("writers").select("id,family").eq("id", input.writer_id).maybeSingle()).data;
+        if (!w) return "No writer with that id.";
+        const text = String(input.text || "").trim().slice(0, 4000); if (!text) return "Empty message.";
+        const r = await admin.from("writer_msgs").insert({ room: w.family || w.id, who: "editor", author: "Editors", body: text });
+        return r.error ? "Error: " + r.error.message : "Sent.";
+      }
+      return "Unknown tool.";
+    }
+
+    // the card the admin sees before a change runs
+    async function card(b: any) {
+      const i = b.input ?? {};
+      let details = "";
+      if (b.name === "update_rows") {
+        const cur = (await user.from(i.table).select("*").eq(i.table === "issues" ? "num" : "id", i.id).maybeSingle()).data ?? {};
+        details = Object.entries(i.changes ?? {}).map(([k, v]) => `${k}: ${short(cur[k] ?? "")}  →  ${short(v)}`).join("\n");
+      } else if (b.name === "set_setting") details = `${i.key} = ${short(i.value)}`;
+      else if (b.name === "set_deadline") details = `${i.writer_id ? "One writer" : "Everyone"}: ${i.due || "back to default"}`;
+      else if (b.name === "message_writer") details = i.text;
+      return { id: b.id, name: b.name, summary: String(i.summary || b.name), details };
+    }
+
+    // finish a turn that was waiting on Yes/No: run what was approved, tell Claude about the rest
+    const last = messages[messages.length - 1];
+    if (last.role === "assistant") {
+      const calls = (last.content ?? []).filter((b: any) => b.type === "tool_use");
+      if (!calls.length) return json({ error: "Nothing waiting." }, 400);
+      const results = [];
+      for (const c of calls) {
+        if (WRITES.has(c.name) && approve[c.id] !== true) results.push({ type: "tool_result", tool_use_id: c.id, content: `${me} said No. Don't do it.`, is_error: true });
+        else results.push({ type: "tool_result", tool_use_id: c.id, content: await run(c.name, c.input) });
+      }
+      messages.push({ role: "user", content: results });
+    }
+
+    for (let step = 0; step < 10; step++) {
+      const res: any = await client.beta.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium" },
+        cache_control: { type: "ephemeral" },
+        system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}.`,
+        tools,
+        messages,
+      } as any);
+      messages.push({ role: "assistant", content: res.content });
+      const text = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+      if (res.stop_reason === "refusal") return json({ messages, reply: text || "Google it yourself, I'm yeshivish and I have a filter.", pending: [] });
+      if (res.stop_reason === "pause_turn") continue;
+      const calls = res.content.filter((b: any) => b.type === "tool_use");
+      if (res.stop_reason !== "tool_use" || !calls.length) return json({ messages, reply: text, pending: [] });
+      // a change? stop and ask the admin first
+      if (calls.some((c: any) => WRITES.has(c.name))) return json({ messages, reply: text, pending: await Promise.all(calls.filter((c: any) => WRITES.has(c.name)).map(card)) });
+      const results = [];
+      for (const c of calls) results.push({ type: "tool_result", tool_use_id: c.id, content: await run(c.name, c.input) });
+      messages.push({ role: "user", content: results });
+    }
+    return json({ messages, reply: "I went in circles there. Try asking a simpler way?", pending: [] });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return json({ error: "The ANTHROPIC_API_KEY secret didn't work. Check it in Supabase." }, 503);
+    if (e instanceof Anthropic.RateLimitError) return json({ error: "Too many questions at once. Wait a minute." }, 429);
+    if (e instanceof Anthropic.APIError) return json({ error: `Claude had a problem (${e.status}). Try again.` }, 502);
+    return json({ error: String((e as Error)?.message ?? e) }, 500);
+  }
+});

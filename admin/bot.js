@@ -1,4 +1,4 @@
-/* MBWEBS AI: a "real looking" AI that is 100% fake. Canned answers matched by keywords.
+/* NOTA V1 by MBWEBS: the joke brain (used when the real one is offline). A "real looking" AI that is 100% fake. Canned answers matched by keywords.
    Anything it doesn't know: "Google it yourself, I'm yeshivish and I have a filter." */
 (()=>{
 const $=id=>document.getElementById(id);
@@ -25,12 +25,12 @@ async function late(){try{const ws=(await sb().from('writers').select('id,name,c
 
 /* the brain: [pattern, answers]. First match wins. */
 const BRAIN=[
-  [/^(hi|hey|hello|yo|sup|shalom|good (morning|evening|afternoon)|whats up|what's up)\b/i,["Hey! I'm MBWEBS AI, the smartest AI ever built by a high school student. How can I help you today? 😊","Shalom! MBWEBS AI here. Ask me anything. I'll answer almost nothing. 🤖","Hey there! I'm fully charged and 0% qualified. What's up? ⚡"]],
+  [/^(hi|hey|hello|yo|sup|shalom|good (morning|evening|afternoon)|whats up|what's up)\b/i,["Hey! I'm Nota, the smartest AI ever built by a high school student. How can I help you today? 😊","Shalom! Nota here. Ask me anything. I'll answer almost nothing. 🤖","Hey there! I'm fully charged and 0% qualified. What's up? ⚡"]],
   [/how many sub|subscriber count|subs do (we|i) have/i,subs],
   [/(latest|last|newest|current) issue|what issue|next issue/i,issue],
   [/(who('s| is)? late|who (hasn'?t|didn'?t) sen[dt]|missing columns?|who owes)/i,late],
   [/who (made|built|created|coded) you|who'?s your (dad|father|creator|owner)/i,["I was built by **MBWEBS**, the greatest web designer of his generation. Also a Jets fan, so he knows how to handle pain. 💚✈️","MBWEBS made me. He typed with one hand and held a Jets jersey with the other.","A genius named Moe, a laptop, and absolutely no sleep."]],
-  [/what are you|who are you|are you (real|ai|human|a robot|chatgpt|claude)/i,["I'm **MBWEBS AI**, a state-of-the-art large language model trained on 14 years of Community Corner and one cholent recipe. 🍲","I'm a real AI. Very real. Extremely real. Please stop asking. 🙃","Am I human? I don't eat, I don't sleep, and I'm always online. So basically a yeshiva bochur during bein hazmanim."]],
+  [/what are you|who are you|are you (real|ai|human|a robot|chatgpt|claude)/i,["I'm **Nota V1** by MBWEBS, a state-of-the-art large language model trained on 14 years of Community Corner and one cholent recipe. 🍲","I'm a real AI. Very real. Extremely real. Please stop asking. 🙃","Am I human? I don't eat, I don't sleep, and I'm always online. So basically a yeshiva bochur during bein hazmanim."]],
   [/jets/i,["The Jets? I ran 10 million simulations. In 9,999,999 of them they find a way to lose. The other one got canceled for weather. 🌧️✈️","I don't like to talk about the Jets. I'm an AI, but I still have feelings. 😢","Analyzing Jets season... error: hope not found. ❌"]],
   [/(giants|patriots|eagles|cowboys|bills|chiefs|football|nfl)/i,["My analysis says the Jets are better. My analysis is also programmed by a Jets fan.","Football? Let me check... yep, the Jets still haven't won. Next question."]],
   [/fantasy/i,["My fantasy advice: start your best players and bench your worst ones. That'll be $49.99. 💸","I ran your fantasy lineup through my model. My model started crying. 😭"]],
@@ -63,31 +63,75 @@ async function answer(q){
 }
 
 /* looks: markdown-lite (bold, italics, bullets) */
-const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>');
+const md=t=>esc(t).replace(/^#{1,4} (.+)$/gm,'<b>$1</b>').replace(/^\s*[-*] /gm,'• ').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
 const THINK=['Thinking','Searching the web','Reading 4,000 websites','Checking with the Rosh Yeshiva','Consulting the cholent','Running the numbers','Asking Doni'];
 const MARK='<svg viewBox="0 0 200 110" aria-hidden="true"><path d="M6,78 C50,64 150,60 190,68 C197,71 194,80 185,82 C140,90 50,90 6,78 Z" fill="none" stroke="#C6F432" stroke-width="9" stroke-linecap="round"/><path d="M70,102 C69,72 70,42 74,20 C76,9 86,9 88,19 C91,33 94,46 98,52 C102,45 106,34 112,29 C120,24 125,31 125,44 L125,76" fill="none" stroke="#F5F7FA" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 let busy=false;
 function bubble(who,html){const d=document.createElement('div');d.className='ai-m '+who;d.innerHTML=(who==='bot'?`<span class="ai-av">${MARK}</span>`:'')+`<div class="ai-t">${html}</div>`;$('ai-log').append(d);$('ai-log').scrollTop=1e9;return d.querySelector('.ai-t')}
+/* the real brain: Claude, through the "ai" robot. No key yet (or it's down)? The joke brain answers instead. */
+let HIST=[],REAL=true;
+const STY=['modox','litvish','yeshivish','greasy'];
+const styOf=()=>STY[+$('ai-sty').value]||'yeshivish';
+async function real(body){
+  const {data,error}=await sb().functions.invoke('ai',{body:{...body,style:styOf()}});
+  if(!error)return data;
+  let j={};try{j=await error.context.json()}catch(e){}
+  const st=error.context&&error.context.status;
+  if(st===503||st===404||!st){REAL=false;return null}   // no brain installed: fall back to jokes
+  throw new Error(j.error||'Something broke. Try again.');
+}
+async function typeOut(t,txt){
+  const words=String(txt||'').split(/(\s+)/);let out='';
+  for(const w of words){out+=w;t.innerHTML=md(out)+'<span class="ai-cur"></span>';$('ai-log').scrollTop=1e9;if(w.trim())await new Promise(r=>setTimeout(r,18+Math.random()*40))}
+  t.innerHTML=md(out);
+}
+function thinking(){
+  const t=bubble('bot','');t.classList.add('think');
+  const lab=()=>t.innerHTML=`<span class="ai-sh">${pick(THINK)}</span><span class="ai-dots"><i></i><i></i><i></i></span>`;lab();
+  const iv=setInterval(lab,1600);return {t,done:()=>{clearInterval(iv);t.classList.remove('think')}};
+}
+function lock(v){busy=v;$('ai-go').disabled=v;if(!v)$('ai-q').focus()}
+async function handle(data,th){
+  HIST=data.messages||HIST;th.done();
+  await typeOut(th.t,data.reply||(data.pending&&data.pending.length?'Here\'s what I want to change:':'Done.'));
+  if(data.pending&&data.pending.length)cards(data.pending);else lock(false);
+}
+function cards(list){
+  const box=document.createElement('div');box.className='ai-cards';
+  box.innerHTML=list.map(p=>`<div class="ai-card" data-id="${esc(p.id)}"><b>${esc(p.summary)}</b>${p.details?`<pre>${esc(p.details)}</pre>`:''}<div class="ai-yn"><button type="button" class="y">Yes, do it</button><button type="button" class="n">No</button></div></div>`).join('')
+    +(list.length>1?'<div class="ai-all"><button type="button" class="y">Yes to all</button><button type="button" class="n">No to all</button></div>':'');
+  $('ai-log').append(box);$('ai-log').scrollTop=1e9;
+  const ans={};
+  const go=async()=>{if(Object.keys(ans).length<list.length)return;box.querySelectorAll('button').forEach(b=>b.disabled=true);
+    const th=thinking();
+    try{const data=await real({messages:HIST,approve:ans});if(!data){th.done();th.t.textContent='My brain went offline. Try again in a bit.';lock(false);return}await handle(data,th)}
+    catch(e){th.done();th.t.innerHTML=md('Oy. '+e.message);lock(false)}};
+  const set=(id,v)=>{ans[id]=v;const c=box.querySelector(`.ai-card[data-id="${CSS.escape(id)}"]`);c.classList.add(v?'yes':'no');c.querySelector('.ai-yn').innerHTML=v?'<span>Approved</span>':'<span>Nope</span>'};
+  box.querySelectorAll('.ai-card').forEach(c=>{c.querySelector('.y').onclick=()=>{set(c.dataset.id,true);go()};c.querySelector('.n').onclick=()=>{set(c.dataset.id,false);go()}});
+  const all=box.querySelector('.ai-all');if(all){all.querySelector('.y').onclick=()=>{list.forEach(p=>ans[p.id]===undefined&&set(p.id,true));all.remove();go()};all.querySelector('.n').onclick=()=>{list.forEach(p=>ans[p.id]===undefined&&set(p.id,false));all.remove();go()}}
+}
 async function ask(q){
-  q=q.trim();if(!q||busy)return;busy=true;$('ai-hi').hidden=true;$('ai-q').value='';$('ai-go').disabled=true;
-  bubble('me',esc(q));
-  const t=bubble('bot','');t.classList.add('think');let k=0;const lab=()=>t.innerHTML=`<span class="ai-sh">${pick(THINK)}</span><span class="ai-dots"><i></i><i></i><i></i></span>`;lab();
-  const swap=setInterval(()=>{if(++k<3)lab()},900);
+  q=q.trim();if(!q||busy)return;lock(true);$('ai-hi').hidden=true;$('ai-q').value='';$('ai-q').style.height='';
+  bubble('me',esc(q));const th=thinking();
+  if(REAL){
+    try{const data=await real({messages:[...HIST,{role:'user',content:q}]});if(data){await handle(data,th);return}}
+    catch(e){th.done();th.t.innerHTML=md('Oy. '+e.message);lock(false);return}
+  }
+  // joke brain
   const [txt]=await Promise.all([answer(q),new Promise(r=>setTimeout(r,900+Math.random()*1400))]);
-  clearInterval(swap);t.classList.remove('think');
-  // type it out word by word, like the real ones
-  const words=txt.split(/(\s+)/);let out='';
-  for(const w of words){out+=w;t.innerHTML=md(out)+'<span class="ai-cur"></span>';$('ai-log').scrollTop=1e9;if(w.trim())await new Promise(r=>setTimeout(r,25+Math.random()*55))}
-  t.innerHTML=md(out);busy=false;$('ai-go').disabled=false;$('ai-q').focus();
+  th.done();await typeOut(th.t,txt);lock(false);
 }
 window.openBot=()=>{window.showView('bot');setTimeout(()=>$('ai-q').focus(),50)};
 document.addEventListener('DOMContentLoaded',()=>{});
 window.addEventListener('load',()=>{
   $('ai-mark').innerHTML=MARK;
+  const sty=$('ai-sty'),paint=()=>{sty.style.setProperty('--p',(sty.value/3*100)+'%');document.querySelectorAll('.ai-stl span').forEach(x=>x.classList.toggle('on',x.dataset.s===sty.value));try{localStorage.setItem('nota-style',sty.value)}catch(e){}};
+  try{const v=localStorage.getItem('nota-style');if(v!=null)sty.value=v}catch(e){}
+  sty.oninput=paint;document.querySelectorAll('.ai-stl span').forEach(x=>x.onclick=()=>{sty.value=x.dataset.s;paint()});paint();
   $('ai-f').onsubmit=e=>{e.preventDefault();ask($('ai-q').value)};
   $('ai-q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask($('ai-q').value)}};
   $('ai-q').oninput=()=>{const q=$('ai-q');q.style.height='auto';q.style.height=Math.min(180,q.scrollHeight)+'px'};
   document.querySelectorAll('[data-ai]').forEach(b=>b.onclick=()=>ask(b.dataset.ai));
-  $('ai-new').onclick=()=>{if(busy)return;$('ai-log').innerHTML='';$('ai-hi').hidden=false;$('ai-q').focus()};
+  $('ai-new').onclick=()=>{if(busy)return;HIST=[];$('ai-log').innerHTML='';$('ai-hi').hidden=false;$('ai-q').focus()};
 });
 })();

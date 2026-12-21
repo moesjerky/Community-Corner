@@ -197,7 +197,9 @@ async function login(pin,quiet){
 }
 $('out').onclick=()=>{try{sessionStorage.removeItem('cce')}catch(e){}location.reload()};
 
-const NOFACE=/parsha\s*question/i;   // columns that run with no caricature
+const NOFACE={re:/parsha\s*question/i,list:[],test(t){t=String(t||'').toLowerCase().trim();return this.re.test(t)||this.list.some(x=>x&&t===String(x).toLowerCase().trim())}};   // columns that run with no caricature (admin setting 'noface' adds more)
+fetch(CFG.supabaseUrl+'/rest/v1/settings?select=value&key=eq.noface',{headers:{apikey:CFG.supabaseKey}}).then(r=>r.json()).then(r=>{NOFACE.list=(r[0]&&r[0].value&&r[0].value.list)||[];if(NOFACE.list.length&&typeof NOFACE.onload==='function')NOFACE.onload()}).catch(()=>{});
+NOFACE.onload=()=>{try{if(typeof ED!=='undefined'&&ED)draw()}catch(e){}};
 /* their newest column in the paper: header color + face for the template */
 const slug=t=>String(t||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 let COLS=null;const LOOK={};
