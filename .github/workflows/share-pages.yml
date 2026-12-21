@@ -15,6 +15,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Draw share cards
+        continue-on-error: true      # no card just means WhatsApp shows the cover instead
+        run: |
+          sudo apt-get install -y -qq librsvg2-bin >/dev/null
+          mkdir -p ~/.local/share/fonts && curl -sSL -o ~/.local/share/fonts/LilitaOne-Regular.ttf https://github.com/google/fonts/raw/main/ofl/lilitaone/LilitaOne-Regular.ttf && fc-cache -f >/dev/null
+          node tools/share-cards.mjs
       - run: node tools/share-pages.mjs
       - name: Add new issues to search
         continue-on-error: true      # a problem here must never stop the share pages from saving

@@ -20,6 +20,7 @@ function page(i) {
   const name = `Community Corner #${i.num}${i.title ? ": " + i.title : ""}`;
   const cover = `${DB}/storage/v1/object/public/issues/${i.num}/cover.jpg`;
   const url = `${SITE}/i/${i.num}/`;
+  const hasCard = existsSync(`i/${i.num}/card.png`), shot = hasCard ? `${SITE}/i/${i.num}/card.png?v=${existsSync(`i/${i.num}/card.txt`) ? readFileSync(`i/${i.num}/card.txt`, "utf8") : 1}` : cover;
   const cols = (i.columns || []).map((c) => c.name).filter(Boolean);
   const q = i.fun?.parsha?.question;
   let desc = [`The weekly paper for Pomona, Monsey, Wesley Hills and Montebello${i.hebrew ? ", " + i.hebrew : ""}.`,
@@ -37,9 +38,9 @@ function page(i) {
 <meta property="og:title" content="${esc(name)}">
 <meta property="og:description" content="${esc(short)}">
 <meta property="og:url" content="${url}">
-<meta property="og:image" content="${cover}">
-<meta property="og:image:width" content="720">
-<meta property="og:image:height" content="960">
+<meta property="og:image" content="${shot}">
+<meta property="og:image:width" content="${hasCard ? 1200 : 720}">
+<meta property="og:image:height" content="${hasCard ? 630 : 960}">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "PublicationIssue", issueNumber: String(i.num), name, datePublished: i.date || undefined, image: cover, url, isPartOf: { "@type": "Periodical", name: "The Community Corner", url: SITE } }).replace(/</g, "\\u003c")}</script>
 <script>location.replace("/#${i.num}")</script>
