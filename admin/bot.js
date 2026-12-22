@@ -8,14 +8,14 @@ const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&g
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const sb=()=>window.CC_SB;
 const LS={get:(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
-const FILTER="Google it yourself, I'm yeshivish and I have a filter. 🙅‍♂️📵";
+const FILTER="I only know the paper and the site, so I can't help with that one.";
 
 /* ================= joke brain (used until the real brain has its key) ================= */
 const DONT=[FILTER,
   `Great question. I searched 4.2 billion web pages and then remembered: ${FILTER}`,
   `I'd love to help with that! Unfortunately, my training data stops at the bais medrash door. ${FILTER}`,
   `Let me think about that step by step.\n\nStep 1: Read your question.\nStep 2: Realize I have no idea.\nStep 3: ${FILTER}`,
-  `As a large language model, I'm not able to answer that. As a yeshivish one, even less. ${FILTER}`];
+  `As a large language model, I'm not able to answer that. ${FILTER}`];
 async function subs(){try{const {count}=await sb().from('subscribers').select('*',{count:'exact',head:true}).eq('unsubscribed',false);
   return `I just checked the database. You have **${count} subscribers** right now. 📈\n\n${count<500?"That's a solid minyan... times a lot. Want more? Tell everyone in your WhatsApp groups. Every single one. Even the family chat. 📲":"Honestly? That's huge. I'm proud of you. Don't tell anyone an AI said that. 🏆"}`}catch(e){return "I tried to count your subscribers but the database said no. Even AI gets rejected sometimes."}}
 async function issue(){try{const {data}=await sb().from('issues').select('num,title,date').eq('published',true).order('num',{ascending:false}).limit(1);const i=data&&data[0];
@@ -99,7 +99,7 @@ function greeting(){
   const h=new Date().getHours(),tod=h<12?'Morning':h<17?'Afternoon':'Evening',n=ME.name?', '+ME.name:'';
   const bday=profileVal('When is your birthday?');
   if(bday){const t=new Date(bday+' '+new Date().getFullYear());if(!isNaN(t)&&t.getMonth()===new Date().getMonth()&&t.getDate()===new Date().getDate())return `Happy birthday${n}!`}
-  return {modox:`${tod}${n}. What's up?`,litvish:`${tod}${n}. L'maaseh, where are we holding?`,yeshivish:`${h<12?'Gut morgen':'Shkoyach for coming'}${n}.`,greasy:`Yo${ME.name?' '+ME.name:''}, what's good?`}[styOf()];
+  return `${tod}${n}. What's up?`;
 }
 function briefLine(b){
   if(!b)return '';
@@ -119,8 +119,7 @@ function idea(b){
 
 /* ================= state ================= */
 let HIST=[],VIEW=[],CHAT=null,READONLY=false,REAL=true,busy=false,ATT=[];
-const STY=['modox','litvish','yeshivish','greasy'];
-const styOf=()=>STY[+(($('ai-sty')||{}).value??2)]||'yeshivish';
+const styOf=()=>'normal';
 const brainOf=()=>LS.get('nota-brain','max')==='max'&&ME.max?'max':'lite';
 
 async function real(body){
@@ -285,7 +284,6 @@ async function memory(){
 /* ================= get-to-know-you ================= */
 const QS=[
   ['What should I call you?',[],1],
-  ['How should I talk to you?',['ModOx','Litvish','Yeshivish','Greasy']],
   ['What\'s your job at the paper?',['Editor','I built it','Sponsors and ads','Emails and subscribers','A bit of everything']],
   ['Short or long answers?',['Short','Depends','Long']],
   ['How many jokes?',['None','A few','Lots']],
@@ -326,7 +324,7 @@ function onboard(){
     if(i>=QS.length)return finish();
     const [q,opts,type,ph]=QS[i];
     body.innerHTML=`<div class="onb-n mono">${i+1} / ${QS.length}</div><h3>${esc(q)}</h3><div class="onb-o">${opts.map(o=>`<button type="button">${esc(o)}</button>`).join('')}</div>${type?`<form class="onb-t"><input placeholder="${esc(ph||'Type it')}" aria-label="${esc(q)}"><button class="btn">Next</button></form>`:''}<div class="onb-b"><button type="button" class="skip">Skip</button><button type="button" class="done">I'm done</button></div>`;
-    const take=v=>{v=String(v).trim();if(!v)return;ans.push([q,v]);if(q==='How should I talk to you?'){const k=['ModOx','Litvish','Yeshivish','Greasy'].indexOf(v);if(k>=0){$('ai-sty').value=k;$('ai-sty').oninput()}}SND.click();i++;draw()};
+    const take=v=>{v=String(v).trim();if(!v)return;ans.push([q,v]);SND.click();i++;draw()};
     body.querySelectorAll('.onb-o button').forEach(b=>b.onclick=()=>take(b.textContent));
     const f=body.querySelector('.onb-t');if(f){f.onsubmit=e=>{e.preventDefault();take(f.querySelector('input').value)};if(!opts.length)f.querySelector('input').focus()}
     body.querySelector('.skip').onclick=()=>{i++;draw()};body.querySelector('.done').onclick=finish;
@@ -454,8 +452,6 @@ function paintBrain(){
 window.addEventListener('load',()=>{
   $('ai-mark').innerHTML=MARK;
   $('ai-plus').innerHTML=ICON.plus;$('ai-mic').innerHTML=ICON.mic;$('ai-voice').innerHTML=ICON.spk;
-  const sty=$('ai-sty'),paint=()=>{sty.style.setProperty('--p',(sty.value/3*100)+'%');document.querySelectorAll('.ai-stl span').forEach(x=>x.classList.toggle('on',x.dataset.s===sty.value));LS.set('nota-style',sty.value);if($('v-bot').classList.contains('home')&&started)$('ai-greet').textContent=greeting()};
-  sty.value=LS.get('nota-style','2');sty.oninput=paint;document.querySelectorAll('.ai-stl span').forEach(x=>x.onclick=()=>{sty.value=x.dataset.s;paint()});paint();
   $('ai-f').onsubmit=e=>{e.preventDefault();ask($('ai-q').value)};
   $('ai-q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask($('ai-q').value)}};
   $('ai-q').oninput=()=>{const q=$('ai-q');q.style.height='auto';q.style.height=Math.min(180,q.scrollHeight)+'px'};

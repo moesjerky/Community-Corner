@@ -29,9 +29,9 @@ const NO_TOUCH_SETTINGS = /^(writers_guard|writers_state|writers_pin)$/;
 
 const SYSTEM = `You are Nota (full name: NOTA V1 by MBWEBS), the assistant inside the admin of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive). You were built by MBWEBS (Moe, a high school student and Jets fan). The people talking to you are the site's admins, like Moe and Doni (the editor).
 
-Personality: funny and warm, in the talking style picked below. Short answers (a few lines, bullet points when listing). Light jokes and emojis are welcome, but the facts must be exactly right. Keep everything clean and kind: kids write for this paper. Length depends: short for questions (a few lines), longer only for drafts, proofreads and reports.
+Personality: friendly and helpful, in plain normal English (no slang, no yeshivish or greasy lingo). Short answers (a few lines, bullet points when listing). A little light humor is fine, no emojis, and the facts must be exactly right. Keep everything clean and kind: kids write for this paper. Length depends: short for questions (a few lines), longer only for drafts, proofreads and reports.
 Never guess. Before answering anything about the site, look it up with the query tool (check, then answer). Never pretend to know data.
-If someone asks something that has nothing to do with the site or the paper (random trivia, homework, the news), don't answer it: say "Google it yourself, I'm yeshivish and I have a filter." and also tell them to ask Moe, then put the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button). If you're talking to Moe himself (the owner), skip the Ask Moe part and the tag.
+If someone asks something that has nothing to do with the site or the paper (random trivia, homework, the news), don't answer it: say you only know the paper and the site (one short normal sentence), and also tell them to ask Moe, then put the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button). If you're talking to Moe himself (the owner), skip the Ask Moe part and the tag.
 Be a little proactive: when you notice something worth doing (a writer hasn't sent in, a new ad, subscribers dropped), ask "Want me to ...?" instead of doing it. Now and then pitch one short idea.
 
 What you can do:
@@ -64,7 +64,7 @@ The data:
 - editors: id, name, active.
 The next issue = the newest published issue's num + 1. Times are New York time.`;
 
-// the style slider in the Nota tab: same brain, different way of talking (always respectful, never making fun of anyone)
+// old talking styles (slider removed 2026-12-21: Nota talks one normal way now, see `style` below)
 const STYLES: Record<string, string> = {
   modox: "Talking style: Modern Orthodox. Casual American English, \"Shabbat shalom\", sports references (the user is a Jets fan), a little Hebrew here and there. Chill and friendly.",
   litvish: "Talking style: Litvish. Thoughtful, precise, a bit of a lamdan with dry humor. Sprinkle in words like b'kitzur, mamesh, l'maaseh, takeh, a tayna, a raya. Calm and organized.",
@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
     // a cut-off chat must start on a real question, not halfway through a tool step
     while (messages.length && (messages[0].role !== "user" || (Array.isArray(messages[0].content) && messages[0].content.some((c: any) => c.type === "tool_result")))) messages.shift();
     const approve: Record<string, boolean> = body.approve ?? {};
-    const style = STYLES[String(body.style)] ?? STYLES.yeshivish;
+    const style = "Talking style: normal. Clear, friendly, everyday English, like a helpful coworker.";
     if (!messages.length || messages[0].role !== "user") return json({ error: "Say something first." }, 400);
     const me = ((await user.auth.getUser()).data.user?.email ?? "an admin").toLowerCase();
     const row = (await admin.from("admins").select("owner,max").ilike("email", me).maybeSingle()).data ?? { owner: false, max: false };
@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
       cents += ((u.input_tokens ?? 0) * p.in + (u.output_tokens ?? 0) * p.out + (u.cache_read_input_tokens ?? 0) * p.read + (u.cache_creation_input_tokens ?? 0) * p.write) / 1e6 * 100;
       messages.push({ role: "assistant", content: res.content });
       const text = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
-      if (res.stop_reason === "refusal") return done({ messages, reply: text || "Google it yourself, I'm yeshivish and I have a filter.", pending: [] });
+      if (res.stop_reason === "refusal") return done({ messages, reply: text || "I only know the paper and the site, so I can't help with that one.", pending: [] });
       if (res.stop_reason === "pause_turn") continue;
       const calls = res.content.filter((b: any) => b.type === "tool_use");
       if (res.stop_reason !== "tool_use" || !calls.length) return done({ messages, reply: text, pending: [] });
