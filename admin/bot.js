@@ -469,3 +469,6 @@ window.addEventListener('load',()=>{
   $('ai-back').onclick=()=>{if($('v-bot').classList.contains('home'))window.showView('list');else newChat()};
 });
 })();
+/* Nota moved to its own page (NOTA v2, /nota/). The NOTA button, "Hey Nota", search Tab and "draft a reply" all go there now. */
+window.openBot=()=>{location.href='../nota/'};
+window.notaAsk=q=>{location.href='../nota/?ask='+encodeURIComponent(q)};

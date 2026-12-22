@@ -1,0 +1,202 @@
+/* NOTA v2: the simple tabs. Jot (notes), Do (to-do), People (contacts), Money, Later (saved links), Plugs (plugins). */
+(()=>{
+const A=window.NA,{$,esc,sb}=A;
+const ph=(h,p,tools='')=>`<div class="ph"><div><h1>${h}</h1>${p?`<p>${p}</p>`:''}</div><div class="tools">${tools}</div></div>`;
+A.backend=async(action,body={})=>{const {data,error}=await sb.functions.invoke('nota',{body:{action,...body}});if(error){let j={};try{j=await error.context.json()}catch(e){}throw new Error(j.error||error.message)}return data};
+
+/* plain-words dates: "tomorrow 3pm", "friday", "next week", "12/25", "in 2 days" (Nota does the hard ones in Talk) */
+A.parseWhen=txt=>{
+  const s=' '+txt.toLowerCase()+' ',now=new Date();let d=null,used=[];
+  const set=(x,w)=>{d=x;used.push(w)};
+  const dayAt=n=>{const x=new Date(now);x.setDate(x.getDate()+n);x.setHours(9,0,0,0);return x};
+  let m;
+  if(/ (today|tonight) /.test(s))set(dayAt(0),RegExp.$1);
+  else if(/ tomorrow /.test(s))set(dayAt(1),'tomorrow');
+  else if((m=s.match(/ in (\d+) days? /)))set(dayAt(+m[1]),m[0].trim());
+  else if(/ next week /.test(s))set(dayAt(7),'next week');
+  else if((m=s.match(/ (?:on |by |next )?(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)? /))){const k=['sun','mon','tue','wed','thu','fri','sat'].findIndex(x=>m[1].startsWith(x));let n=(k-now.getDay()+7)%7;if(n===0)n=7;set(dayAt(n),m[0].trim())}
+  else if((m=s.match(/ (?:on |by )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /))){const x=new Date(m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):now.getFullYear(),+m[1]-1,+m[2],9);if(x<now&&!m[3])x.setFullYear(x.getFullYear()+1);set(x,m[0].trim())}
+  if(d&&(m=s.match(/ (?:at )?(\d{1,2})(?::(\d\d))? ?(am|pm) /))){let h=+m[1]%12;if(m[3]==='pm')h+=12;d.setHours(h,+(m[2]||0),0,0);used.push(m[0].trim())}
+  if(d&&/ tonight /.test(s)&&d.getHours()===9)d.setHours(20,0,0,0);
+  let title=txt;used.forEach(w=>{title=title.replace(new RegExp('\\s*\\b'+w.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'\\b','i'),'')});
+  return {due:d,title:title.replace(/\s+/g,' ').trim()||txt};
+};
+let ADMINS=null;
+A.admins=async()=>ADMINS||(ADMINS=((await sb.from('admins').select('email')).data||[]).map(x=>x.email.toLowerCase()));
+const nm=e=>!e?'':e===A.me.email?'You':e.split('@')[0];
+
+/* ================= Jot ================= */
+let jotF='all';
+A.render.jot=async el=>{
+  el.innerHTML=ph('Jot','Quick notes that open into full pages. Shared notes show up for Doni too.','<button type="button" class="btn" id="j-new">New page</button>')+
+    `<form class="addbar" id="j-add"><input id="j-q" placeholder="Jot something down… (Enter saves)" autocomplete="off"><button class="btn">Save</button></form>
+     <div class="chips" id="j-ch">${[['all','All'],['mine','Mine'],['shared','Shared'],['pin','Pinned']].map(c=>`<button type="button" data-f="${c[0]}" class="${jotF===c[0]?'on':''}">${c[1]}</button>`).join('')}</div><div class="grid" id="j-g"><div class="ai-sh">Loading</div></div>`;
+  $('j-new').onclick=()=>A.newNote();
+  $('j-add').onsubmit=async e=>{e.preventDefault();const v=$('j-q').value.trim();if(!v)return;const [t,...rest]=v.split(/(?<=[.!?])\s|\n/);await A.add({kind:'note',title:t.slice(0,120),body:rest.join(' ')});$('j-q').value='';A.click();drawJot()};
+  $('j-ch').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;jotF=b.dataset.f;A.render.jot(el)};
+  drawJot();
+};
+async function drawJot(){
+  let r=await A.items('note');
+  if(jotF==='mine')r=r.filter(x=>x.owner===A.me.email&&!x.shared);if(jotF==='shared')r=r.filter(x=>x.shared);if(jotF==='pin')r=r.filter(x=>x.pinned);
+  r.sort((a,b)=>(b.pinned-a.pinned)||new Date(b.updated_at)-new Date(a.updated_at));
+  $('j-g').innerHTML=r.map(n=>`<div class="sticky${n.pinned?' pin':''}" data-id="${n.id}"><b>${esc(n.title||'Untitled')}</b><p>${esc(n.body)}</p><div class="m"><span>${new Date(n.updated_at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>${n.shared?'<span class="sh">shared</span>':''}${n.owner!==A.me.email?`<span>${esc(nm(n.owner))}</span>`:''}</div></div>`).join('')||'<p class="empty">No notes yet. Type one above, or tell Nota <b>"note: …"</b> in Talk.</p>';
+  $('j-g').onclick=e=>{const c=e.target.closest('[data-id]');if(c)openNote(r.find(x=>x.id==c.dataset.id))};
+}
+async function openNote(n){
+  const v=await A.editor({title:n?'Page':'New page',del:!!n,fields:[{k:'title',type:'title',label:'Title'},{k:'body',type:'big',label:'Write anything…'},{k:'pinned',type:'check',label:'Pin to top'},{k:'shared',type:'check',label:'Share with Doni (paper stuff)'}],values:n||{}});
+  if(!v)return;if(v.__delete){await A.del(n.id);drawJot();return}
+  const row={title:v.title.trim()||'Untitled',body:v.body,pinned:v.pinned,shared:v.shared};
+  n?await A.upd(n.id,row):await A.add({kind:'note',...row});if(A.tab==='jot')drawJot();else A.toast('Saved to Jot');
+}
+A.newNote=()=>openNote(null);
+
+/* ================= Do ================= */
+A.render.do=async el=>{
+  el.innerHTML=ph('Do','Type it in plain words: <b>"call the printer friday 3pm"</b>. Check it off for the stamp.','<label class="tg" style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut)"><input type="checkbox" id="d-shared" style="width:auto">Paper task (shared)</label>')+
+   `<form class="addbar" id="d-add"><input id="d-q" placeholder="Add a task… (Enter saves)" autocomplete="off"><button class="btn">Add</button></form><div id="d-l"><div class="ai-sh">Loading</div></div>`;
+  $('d-add').onsubmit=async e=>{e.preventDefault();const v=$('d-q').value.trim();if(!v)return;const p=A.parseWhen(v);
+    await A.add({kind:'task',title:p.title,due:p.due?p.due.toISOString():null,shared:$('d-shared').checked});$('d-q').value='';A.click();drawDo()};
+  drawDo();
+};
+async function drawDo(){
+  const r=await A.items('task',{order:'due',asc:true});
+  const open=r.filter(x=>!x.done),done=r.filter(x=>x.done).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at)).slice(0,15);
+  const t0=new Date();t0.setHours(0,0,0,0);const t1=new Date(t0.getTime()+864e5);
+  const g={Overdue:[],Today:[],Upcoming:[],'No date':[],'Paper tasks':[]};
+  open.forEach(x=>{if(x.shared){g['Paper tasks'].push(x);return}if(!x.due)g['No date'].push(x);else if(new Date(x.due)<t0)g.Overdue.push(x);else if(new Date(x.due)<t1)g.Today.push(x);else g.Upcoming.push(x)});
+  const row=x=>`<div class="row" data-id="${x.id}"><input type="checkbox" class="ck" ${x.done?'checked':''} aria-label="Done"><div class="main"><b>${esc(x.title)}</b><span>${[x.due?A.when(x.due):'',x.shared&&x.assignee?'for '+nm(x.assignee):'',x.shared&&x.owner!==A.me.email?'from '+nm(x.owner):'',x.body].filter(Boolean).map(esc).join(' · ')}</span></div>${x.due&&new Date(x.due)<t0&&!x.done?'<span class="tag red">late</span>':''}${x.shared?'<span class="tag lime">paper</span>':''}<button type="button" class="x" data-e>Edit</button></div>`;
+  const out=Object.entries(g).filter(([k,v])=>v.length).map(([k,v])=>`<div class="sec">${k} · ${v.length}</div>${v.map(row).join('')}`).join('');
+  $('d-l').innerHTML=(out||'<p class="empty">Nothing to do. Add one above, or tell Nota <b>"remind me to…"</b></p>')+(done.length?`<div class="sec">Done</div>${done.map(x=>row(x).replace('class="row"','class="row" style="opacity:.5"')).join('')}`:'');
+  $('d-l').onclick=async e=>{const rw=e.target.closest('[data-id]');if(!rw)return;const x=r.find(i=>i.id==rw.dataset.id);
+    if(e.target.classList.contains('ck')){const v=e.target.checked;if(v)A.stamp(rw);await A.upd(x.id,{done:v});setTimeout(drawDo,v?900:0);return}
+    if(e.target.closest('[data-e]'))editTask(x)};
+}
+async function editTask(x){
+  const adm=await A.admins();
+  const v=await A.editor({title:'Task',del:true,fields:[{k:'title',type:'title',label:'Task'},{k:'due',type:'datetime-local',label:'Due'},{k:'assignee',type:'select',label:'For (paper tasks)',options:[['','Anyone'],...adm.map(e=>[e,nm(e)])]},{k:'shared',type:'check',label:'Paper task (shared with Doni)'},{k:'body',type:'area',label:'Notes'}],values:{...x,due:A.dt(x.due)}});
+  if(!v)return;if(v.__delete){await A.del(x.id);drawDo();return}
+  await A.upd(x.id,{title:v.title,due:v.due?new Date(v.due).toISOString():null,assignee:v.assignee||null,shared:v.shared,body:v.body});drawDo();
+}
+
+/* ================= People ================= */
+let pq='';
+A.render.people=async el=>{
+  el.innerHTML=ph('People','Writers and sponsors come in from the paper. Add anyone else. Nota remembers notes about people.','<button type="button" class="btn" id="pp-new">Add person</button>')+
+   `<div class="addbar"><input id="pp-q" placeholder="Search people…" value="${esc(pq)}" autocomplete="off"></div><div id="pp-l"><div class="ai-sh">Loading</div></div>`;
+  $('pp-new').onclick=()=>editPerson(null);
+  $('pp-q').oninput=e=>{pq=e.target.value;drawPeople()};
+  drawPeople();
+};
+let PEOPLE=null;
+async function loadPeople(){
+  const [mine,ws,sp]=await Promise.all([A.items('contact',{order:'title',asc:true}),sb.from('writers').select('id,name,col,email,active').eq('active',true).order('name'),sb.from('settings').select('value').eq('key','sponsors').maybeSingle()]);
+  const paper=[...(ws.data||[]).map(w=>({src:'Writer',title:w.name,sub:w.col,email:w.email})),...(((sp.data||{}).value||{}).ads||[]).filter(a=>a.name).map(a=>({src:'Sponsor',title:a.name,sub:a.info||''}))];
+  return PEOPLE={mine,paper};
+}
+async function drawPeople(){
+  const {mine,paper}=PEOPLE||await loadPeople();const q=pq.toLowerCase();
+  const hit=x=>!q||JSON.stringify(x).toLowerCase().includes(q);
+  const m=mine.filter(hit),p=paper.filter(hit);
+  $('pp-l').innerHTML=(m.length?`<div class="sec">Your people · ${m.length}</div>${m.map(x=>`<div class="row" data-id="${x.id}"><div class="main"><b>${esc(x.title)}</b><span>${[x.data.role,x.data.email,x.data.phone,x.body].filter(Boolean).map(esc).join(' · ')}</span></div>${x.shared?'<span class="tag lime">shared</span>':''}<button type="button" class="x">Edit</button></div>`).join('')}`:'')+
+    (p.length?`<div class="sec">From the paper · ${p.length}</div>${p.map((x,i)=>`<div class="row" data-p="${i}"><div class="main"><b>${esc(x.title)}</b><span>${[x.sub,x.email].filter(Boolean).map(esc).join(' · ')}</span></div><span class="tag">${x.src}</span><button type="button" class="x">Save</button></div>`).join('')}`:'')||
+    '<p class="empty">Nobody matches.</p>';
+  $('pp-l').onclick=e=>{const r=e.target.closest('[data-id]');if(r)return editPerson(m.find(x=>x.id==r.dataset.id));
+    const pr=e.target.closest('[data-p]');if(pr){const x=p[+pr.dataset.p];editPerson(null,{title:x.title,role:x.src+(x.sub?': '+x.sub:''),email:x.email||''})}};
+}
+async function editPerson(x,pre={}){
+  const d=x?{title:x.title,body:x.body,shared:x.shared,...x.data}:pre;
+  const v=await A.editor({title:x?'Person':'Add person',del:!!x,fields:[{k:'title',type:'title',label:'Name'},{k:'email',label:'Email',type:'email'},{k:'phone',label:'Phone'},{k:'role',label:'Who they are (writer, sponsor, friend…)'},{k:'birthday',label:'Birthday',type:'date'},{k:'body',type:'area',label:'Notes (Nota reads these)'},{k:'shared',type:'check',label:'Share with Doni'}],values:d});
+  if(!v)return;if(v.__delete){await A.del(x.id);PEOPLE=null;drawPeople();return}
+  const row={title:v.title.trim()||'No name',body:v.body,shared:v.shared,data:{email:v.email,phone:v.phone,role:v.role,birthday:v.birthday}};
+  x?await A.upd(x.id,row):await A.add({kind:'contact',...row});PEOPLE=null;drawPeople();
+}
+
+/* ================= Money ================= */
+let mf='paper';
+A.render.money=async el=>{
+  el.innerHTML=ph('Money','Paper money is shared with Doni. Your own money is only yours. Typed in by hand, no bank connection.','<button type="button" class="btn" id="mo-new">Add</button>')+
+   `<div class="chips" id="mo-ch">${[['paper','Paper'],['mine','Mine'],['owed','Sponsors who owe'],['nota','Nota costs']].map(c=>`<button type="button" data-f="${c[0]}" class="${mf===c[0]?'on':''}">${c[1]}</button>`).join('')}</div><div id="mo-l"><div class="ai-sh">Loading</div></div>`;
+  $('mo-new').onclick=()=>editMoney(null);
+  $('mo-ch').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;mf=b.dataset.f;A.render.money(el)};
+  drawMoney();
+};
+async function drawMoney(){
+  if(mf==='nota'){
+    const since=A.day(new Date(Date.now()-90*864e5));const r=(await sb.from('nota_usage').select('day,who,cents').gte('day',since).order('day',{ascending:false})).data||[];
+    const mo=A.day(new Date()).slice(0,7),sum=f=>r.filter(f).reduce((a,x)=>a+Number(x.cents),0);
+    $('mo-l').innerHTML=`<div class="tot"><div><div class="big">${A.money(sum(x=>x.day===A.day(new Date()))/100)}</div><span>today</span></div><div><div class="big">${A.money(sum(x=>x.day.startsWith(mo))/100)}</div><span>this month</span></div><div><div class="big">${A.money(sum(()=>true)/100)}</div><span>90 days</span></div></div>`+
+      r.slice(0,40).map(x=>`<div class="row"><div class="main"><b>${esc(x.day)}</b><span>${esc(nm(x.who))}</span></div><span class="mono">${A.money(x.cents/100)}</span></div>`).join('');return}
+  let r=await A.items('money',{order:'due'});
+  if(mf==='paper')r=r.filter(x=>x.shared);if(mf==='mine')r=r.filter(x=>!x.shared);if(mf==='owed')r=r.filter(x=>x.shared&&x.data.status==='owed');
+  const amt=x=>(+x.data.amount||0)*(x.data.dir==='out'?-1:1);
+  const inn=r.filter(x=>x.data.dir!=='out'&&x.data.status!=='owed').reduce((a,x)=>a+amt(x),0),out=-r.filter(x=>x.data.dir==='out').reduce((a,x)=>a+amt(x),0),owed=r.filter(x=>x.data.status==='owed').reduce((a,x)=>a+(+x.data.amount||0),0);
+  $('mo-l').innerHTML=`<div class="tot"><div><div class="big">${A.money(inn)}</div><span>in</span></div><div><div class="big red">${A.money(out)}</div><span>out</span></div><div><div class="big">${A.money(inn-out)}</div><span>left</span></div>${owed?`<div><div class="big" style="color:#F6E58D">${A.money(owed)}</div><span>still owed</span></div>`:''}</div>`+
+    (r.map(x=>`<div class="row" data-id="${x.id}"><div class="main"><b>${esc(x.title)}</b><span>${[x.due?new Date(x.due).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'',x.data.cat,x.body].filter(Boolean).map(esc).join(' · ')}</span></div>${x.data.status==='owed'?'<span class="tag" style="background:#3A3410;color:#F6E58D">owes</span>':''}<span class="mono" style="color:${x.data.dir==='out'?'var(--red)':'var(--lime)'}">${x.data.dir==='out'?'-':'+'}${A.money(+x.data.amount||0).replace('$','$')}</span><button type="button" class="x">Edit</button></div>`).join('')||'<p class="empty">Nothing here yet. Click <b>Add</b>, or tell Nota "Kaplan paid $50 for an ad".</p>');
+  $('mo-l').onclick=e=>{const rw=e.target.closest('[data-id]');if(rw)editMoney(r.find(x=>x.id==rw.dataset.id))};
+}
+async function editMoney(x){
+  const d=x?{title:x.title,body:x.body,shared:x.shared,due:A.dt(x.due),...x.data}:{shared:mf!=='mine',dir:'in',status:'paid',due:A.dt(new Date())};
+  const v=await A.editor({title:x?'Money':'Add money',del:!!x,fields:[{k:'title',type:'title',label:'What (e.g. Kaplan ad, printing)'},{k:'amount',label:'Amount ($)',type:'number',step:'0.01'},{k:'dir',type:'select',label:'Type',options:[['in','Money in'],['out','Money out']]},{k:'status',type:'select',label:'Status',options:[['paid','Paid'],['owed','Still owed']]},{k:'cat',label:'Category (ads, printing, personal…)'},{k:'due',type:'datetime-local',label:'Date'},{k:'body',type:'area',label:'Notes'},{k:'shared',type:'check',label:'Paper money (shared with Doni)'}],values:d});
+  if(!v)return;if(v.__delete){await A.del(x.id);drawMoney();return}
+  const row={title:v.title||'Money',body:v.body,shared:v.shared,due:v.due?new Date(v.due).toISOString():null,data:{amount:+v.amount||0,dir:v.dir,status:v.status,cat:v.cat}};
+  x?await A.upd(x.id,row):await A.add({kind:'money',...row});drawMoney();
+}
+
+/* ================= Later (saved links) ================= */
+A.render.later=async el=>{
+  const bm=`javascript:(()=>{location.href='${location.origin}/nota/?save='+encodeURIComponent(location.href)+'&t='+encodeURIComponent(document.title)})()`;
+  el.innerHTML=ph('Later','Save links to read later. Nota reads them and gives you the short version.',`<a class="btn alt sm" href="${esc(bm)}" title="Drag me to your bookmarks bar" onclick="event.preventDefault();alert('Drag this button to your bookmarks bar. Then click it on any page to save it to Later.')">Save to Nota (drag to bookmarks)</a>`)+
+   `<form class="addbar" id="lt-add"><input id="lt-q" placeholder="Paste a link…" autocomplete="off"><button class="btn">Save</button></form>
+    <p class="empty" style="padding:0 0 14px;font-size:13.5px">Or email yourself a link with <b>nota</b> in the subject. It gets saved next time you say "do my emails".</p><div id="lt-l"><div class="ai-sh">Loading</div></div>`;
+  $('lt-add').onsubmit=async e=>{e.preventDefault();const v=$('lt-q').value.trim();if(!/^https?:\/\//.test(v)){A.toast('Paste a full link (https://…)');return}
+    await A.add({kind:'link',title:v.replace(/^https?:\/\/(www\.)?/,'').slice(0,90),data:{url:v}});$('lt-q').value='';A.click();drawLater()};
+  drawLater();
+};
+async function drawLater(){
+  const r=await A.items('link',{order:'created_at'});
+  const open=r.filter(x=>!x.done),read=r.filter(x=>x.done);
+  const row=x=>`<div class="row" data-id="${x.id}"><input type="checkbox" class="ck" ${x.done?'checked':''} aria-label="Read"><div class="main"><b><a href="${esc(x.data.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(x.title)}</a></b><span>${esc(x.data.summary||x.data.url)}</span></div><button type="button" class="x" data-s>${x.data.summary?'Re-sum':'Sum it up'}</button><button type="button" class="x" data-d>Delete</button></div>`;
+  $('lt-l').innerHTML=(open.map(row).join('')||'<p class="empty">Nothing saved.</p>')+(read.length?`<div class="sec">Read</div>${read.map(row).join('')}`:'');
+  $('lt-l').onclick=async e=>{const rw=e.target.closest('[data-id]');if(!rw)return;const x=r.find(i=>i.id==rw.dataset.id);
+    if(e.target.classList.contains('ck')){if(e.target.checked)A.stamp(rw,'READ');await A.upd(x.id,{done:e.target.checked});setTimeout(drawLater,600)}
+    if(e.target.closest('[data-d]')){await A.del(x.id);drawLater()}
+    if(e.target.closest('[data-s]')){A.go('talk',true);NOTA.newChat();NOTA.ask(`Read this link and sum it up in 3 short bullets, then save the summary on my saved link #${x.id}: ${x.data.url}`)}};
+}
+/* the bookmark button sends you here with ?save= */
+addEventListener('nota-ready',async()=>{const p=new URLSearchParams(location.search);const u=p.get('save');if(!u)return;
+  history.replaceState(null,'',location.pathname+'#later');await A.add({kind:'link',title:(p.get('t')||u).slice(0,120),data:{url:u}});A.toast('Saved to Later');A.go('later')});
+
+/* ================= Plugs ================= */
+const PLUGS=[
+  {k:'google',n:'Google',d:'Gmail, Calendar, Drive and Contacts. Do-my-emails, events on Days, find docs. Nota always asks before sending.',google:true},
+  {k:'nfl',n:'NFL',d:'Live scores and schedules on Desk and Days. Pick your team.',team:true},
+  {k:'weather',n:'Weather',d:'Monsey weather on Desk.'},
+  {k:'zmanim',n:'Zmanim',d:'Daily zmanim, candle lighting and Yom Tov on Desk and Days (Hebcal).'},
+  {k:'news',n:'News + stocks',d:'Top headlines and a few markets on Desk.'},
+  {k:'sefaria',n:'Sefaria',d:'Nota can look up any pasuk, Rashi, Mishna or Gemara. Great for a dvar torah.'},
+  {k:'web',n:'Web search',d:'Nota can search the web and read pages when it needs to.'},
+  {k:'computer',n:'Computer use',d:'Nota drives a cloud Chrome to use websites with no plugin. You watch it live; it asks before logging in, buying or submitting.',setup:['Make a free Steel account (steel.dev): $30 free credit','Create an API key there','Add it in Supabase as STEEL_API_KEY (with Moe)']},
+  {k:'spotify',n:'Spotify',d:"What you're playing and making playlists.",setup:['Make a Spotify developer app (developer.spotify.com)','Add the Client ID and secret in Supabase (with Moe)']},
+  {k:'canva',n:'Canva',d:'Make flyers and ads for the paper.',setup:['Make a Canva developer integration','Add its keys in Supabase (with Moe)']},
+];
+A.plugOn=k=>!A.prefs.plugs||A.prefs.plugs[k]!==false;
+A.render.plugs=async el=>{
+  el.innerHTML=ph('Plugs','Turn Nota\'s add-ons on and off. Some need a one-time setup with Moe.')+`<div class="plugs" id="pl"></div>`;
+  let gs=[],gerr=null;try{gs=await A.googleStatus()}catch(e){gerr=e.message}
+  let cfg={};try{cfg=await A.backend('config')}catch(e){}
+  $('pl').innerHTML=PLUGS.map(p=>{
+    const needs=p.setup&&!(cfg[p.k]),on=!needs&&A.plugOn(p.k)&&(!p.google||gs.length);
+    let body='',st=on?'On':'Off';
+    if(p.google){
+      if(!cfg.google){st='Needs setup';body=`<div class="setup"><b>Set up with Moe</b> (about 15 minutes, one time):<ol><li>Google Cloud project "Nota"</li><li>Turn on Gmail, Calendar, Drive, People APIs</li><li>OAuth screen "Nota by MBWEBS", add testers</li><li>Web client, redirect: <span class="mono" style="font-size:11px">${esc(cfg.redirect||'')}</span></li><li>Client ID + secret into Supabase</li></ol></div>`}
+      else body=(gs.map(g=>`<div class="li"><span>${esc(g.email)}</span><span class="s">${g.ok?'connected':'reconnect'}</span><button type="button" class="x" data-gx="${esc(g.email)}">Remove</button></div>`).join('')||'<p style="margin:0;color:var(--mut);font-size:13px">Not connected yet.</p>')+`<div class="bt"><button type="button" class="btn sm" data-gc>${gs.length?'Connect another account':'Connect Google'}</button></div>`;
+    }else if(needs){st='Needs setup';body=`<div class="setup"><b>Set up with Moe:</b><ol>${p.setup.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`}
+    else if(p.team)body=`<div class="bt"><select id="pl-team" style="width:auto">${[['nyj','Jets'],['kc','Chiefs'],['nyg','Giants'],['buf','Bills'],['phi','Eagles'],['dal','Cowboys'],['ne','Patriots']].map(t=>`<option value="${t[0]}" ${A.me.team===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>`;
+    const sw=p.google||needs?'':`<label class="sw"><input type="checkbox" data-k="${p.k}" ${A.plugOn(p.k)?'checked':''}><span></span></label>`;
+    return `<div class="plug${on?' on':''}"><h3>${esc(p.n)}${sw}</h3><span class="st${needs||st==='Needs setup'?' need':''}">${st}</span><p>${esc(p.d)}</p>${body}</div>`}).join('');
+  $('pl').onchange=async e=>{if(e.target.dataset.k){A.prefs.plugs={...(A.prefs.plugs||{}),[e.target.dataset.k]:e.target.checked};await A.savePrefs();A.click();A.render.plugs(el)}
+    if(e.target.id==='pl-team'){A.prefs.team=A.me.team=e.target.value;await A.savePrefs();A.toast('Team saved')}};
+  $('pl').onclick=async e=>{if(e.target.closest('[data-gc]'))A.googleConnect();const x=e.target.closest('[data-gx]');if(x){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Sure?';return}await A.backend('google_disconnect',{email:x.dataset.gx});A.render.plugs(el)}};
+};
+})();
