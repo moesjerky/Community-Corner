@@ -51,6 +51,11 @@ A.editor=({title,fields,values={},del,big})=>new Promise(res=>{
     if(a.dataset.a==='del'){if(a.dataset.arm){done({__delete:true})}else{a.dataset.arm=1;a.textContent='Sure? Delete';a.classList.add('red')}}};
   setTimeout(()=>{const el=s.querySelector('[data-k]');el&&el.focus()},30);
 });
+/* yes/no sheet (instead of the browser's pop-up) */
+A.confirm=(msg,yes='Yes',no='Cancel')=>new Promise(res=>{const s=document.createElement('div');s.className='ed';
+  s.innerHTML=`<div class="ed-in" style="width:min(460px,100%)"><div class="ed-body"><div style="font:400 24px/1.15 var(--display)">${esc(msg)}</div><div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px"><button type="button" class="btn alt" data-a="n">${esc(no)}</button><button type="button" class="btn" data-a="y">${esc(yes)}</button></div></div></div>`;
+  document.body.append(s);const done=v=>{s.remove();removeEventListener('keydown',kd);res(v)};const kd=e=>{if(e.key==='Escape')done(false);if(e.key==='Enter')done(true)};addEventListener('keydown',kd);
+  s.onclick=e=>{if(e.target===s)done(false);const a=e.target.closest('[data-a]');if(a)done(a.dataset.a==='y')};setTimeout(()=>s.querySelector('[data-a="y"]').focus(),30)});
 A.dt=v=>{if(!v)return '';const d=new Date(v);if(isNaN(d))return '';const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
 
 /* ---------- tabs ---------- */
@@ -78,10 +83,10 @@ async function boot(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){showLogin();return}
   const {data:ok}=await sb.rpc('is_admin');
-  if(!ok){showLogin("This account isn't a Community Corner admin.");await sb.auth.signOut();return}
+  if(!ok){showLogin("This account isn't a Community Corner admin. Log in with an admin account.");return}
   A.me.email=session.user.email.toLowerCase();
   const r=(await sb.from('admins').select('owner').ilike('email',A.me.email).maybeSingle()).data||{};A.me.owner=!!r.owner;
-  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');await sb.auth.signOut();return}   // LOCKED: owner only until it's done
+  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');$('lf').querySelectorAll('label,button[type=submit]').forEach(x=>x.hidden=true);return}   // LOCKED: owner only until it's done (don't sign them out of the admin)
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
   $('who').textContent=A.me.email;
@@ -100,7 +105,7 @@ function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lm').tex
 $('lf').onsubmit=async e=>{e.preventDefault();$('lm').textContent='Logging in…';
   const {error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});
   if(error){$('lm').textContent='Wrong email or password.';return}$('lm').textContent='';boot()};
-$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('out').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};   // this browser only
 
 /* ---------- Desk: quick buttons + widgets under the big greeting ---------- */
 const QB=[['Do my emails','Do my emails: go through my inbox, sort what matters, and draft replies for the ones that need one.'],
@@ -113,8 +118,10 @@ function drawQB(){$('qb').innerHTML=QB.map((q,i)=>`<button type="button" data-q=
     go('talk',true);NOTA.newChat();NOTA.ask(q[1])}}
 
 const W={};   // cached widget data
-async function drawDesk(){
+let lastDesk=0;
+async function drawDesk(force){
   if(!A.me.email)return;
+  if(!force&&Date.now()-lastDesk<4000)return;lastDesk=Date.now();
   if(!$('qb').children.length)drawQB();
   const fri=new Date().getDay()===5;
   $('dw').innerHTML=`${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
@@ -140,9 +147,9 @@ async function wToday(){
   const evs=(await sb.from('nota_items').select('id,title,due,ends,kind,done,data').in('kind',['event','task']).gte('due',t0.toISOString()).lt('due',t1.toISOString()).order('due')).data||[];
   let g=[];try{g=A.googleEvents?await A.googleEvents(t0,t1):[]}catch(e){}
   const paper=A.paperDates?await A.paperDates(t0,t1).catch(()=>[]):[];
-  const all=[...evs.map(e=>({t:e.due,title:e.title,s:e.kind==='task'?'task':'',done:e.done})),...g.map(e=>({t:e.start,title:e.title,s:'Google'})),...paper.map(e=>({t:e.start,title:e.title,s:e.tag}))].sort((a,b)=>new Date(a.t)-new Date(b.t));
+  const all=[...evs.map(e=>({t:e.due,title:e.title,s:e.kind==='task'?'task':'',done:e.done,allDay:!!(e.data&&e.data.allDay)})),...g.map(e=>({t:e.start,title:e.title,s:'Google',allDay:e.allDay})),...paper.map(e=>({t:e.start,title:e.title,s:e.tag,allDay:e.allDay}))].sort((a,b)=>new Date(a.t)-new Date(b.t));
   const today=all.filter(x=>A.day(x.t)===A.day(t0)),tom=all.filter(x=>A.day(x.t)!==A.day(t0));
-  const row=x=>`<div class="li${x.done?' done':''}"><span class="t">${new Date(x.t).getHours()||new Date(x.t).getMinutes()?A.time(x.t):'all day'}</span><span>${esc(x.title)}</span><span class="s">${esc(x.s||'')}</span></div>`;
+  const row=x=>`<div class="li${x.done?' done':''}"><span class="t">${!x.allDay&&(new Date(x.t).getHours()||new Date(x.t).getMinutes())?A.time(x.t):'all day'}</span><span>${esc(x.title)}</span><span class="s">${esc(x.s||'')}</span></div>`;
   fill('w-today',`<div class="big">${today.length}<small>${today.length===1?'thing':'things'} today</small></div>${today.map(row).join('')||'<p class="empty">Nothing on the calendar today.</p>'}${tom.length?`<div class="sec">Tomorrow</div>${tom.map(row).join('')}`:''}`);
 }
 async function wInbox(){
@@ -212,6 +219,6 @@ async function wRecap(){
 }
 
 /* redraw Desk widgets when you come back to Desk (talk.js draws the greeting + brief) */
-addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk()},5*60e3)});
+addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk(true)},5*60e3)});
 addEventListener('load',()=>{$('smark').innerHTML=NOTA.mark;boot()});
 })();

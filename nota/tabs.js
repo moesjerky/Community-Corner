@@ -91,7 +91,10 @@ A.render.people=async el=>{
 let PEOPLE=null;
 async function loadPeople(){
   const [mine,ws,sp]=await Promise.all([A.items('contact',{order:'title',asc:true}),sb.from('writers').select('id,name,col,email,active').eq('active',true).order('name'),sb.from('settings').select('value').eq('key','sponsors').maybeSingle()]);
-  const paper=[...(ws.data||[]).map(w=>({src:'Writer',title:w.name,sub:w.col,email:w.email})),...(((sp.data||{}).value||{}).ads||[]).filter(a=>a.name).map(a=>({src:'Sponsor',title:a.name,sub:a.info||''}))];
+  const unz=v=>{try{return v&&typeof v.z==='string'?JSON.parse(decodeURIComponent(escape(atob(v.z)))):v}catch(e){return v}};   // sponsors are saved scrambled
+  const seen=new Set(),ads=((unz((sp.data||{}).value)||{}).ads||[]).filter(a=>a.name&&!seen.has(a.name.toLowerCase())&&seen.add(a.name.toLowerCase()));
+  const byName=new Map();(ws.data||[]).forEach(w=>{const k=(w.name||'').trim().toLowerCase();if(!k)return;const o=byName.get(k)||{src:'Writer',title:w.name,cols:[],email:w.email};if(w.col)o.cols.push(w.col);if(!o.email&&w.email)o.email=w.email;byName.set(k,o)});   // one row per column -> one per person
+  const paper=[...[...byName.values()].map(o=>({src:'Writer',title:o.title,sub:o.cols.join(', ')||'Editor',email:o.email})),...ads.map(a=>({src:'Sponsor',title:a.name,sub:a.info||''}))];
   return PEOPLE={mine,paper};
 }
 async function drawPeople(){
@@ -146,7 +149,7 @@ async function editMoney(x){
 /* ================= Later (saved links) ================= */
 A.render.later=async el=>{
   const bm=`javascript:(()=>{location.href='${location.origin}/nota/?save='+encodeURIComponent(location.href)+'&t='+encodeURIComponent(document.title)})()`;
-  el.innerHTML=ph('Later','Save links to read later. Nota reads them and gives you the short version.',`<a class="btn alt sm" href="${esc(bm)}" title="Drag me to your bookmarks bar" onclick="event.preventDefault();alert('Drag this button to your bookmarks bar. Then click it on any page to save it to Later.')">Save to Nota (drag to bookmarks)</a>`)+
+  el.innerHTML=ph('Later','Save links to read later. Nota reads them and gives you the short version.',`<a class="btn alt sm" href="${esc(bm)}" title="Drag me to your bookmarks bar" onclick="event.preventDefault();NA.toast('Drag this button up to your bookmarks bar, then click it on any page to save it here.')">Save to Nota (drag to bookmarks)</a>`)+
    `<form class="addbar" id="lt-add"><input id="lt-q" placeholder="Paste a link…" autocomplete="off"><button class="btn">Save</button></form>
     <p class="empty" style="padding:0 0 14px;font-size:13.5px">Or email yourself a link with <b>nota</b> in the subject. It gets saved next time you say "do my emails".</p><div id="lt-l"><div class="ai-sh">Loading</div></div>`;
   $('lt-add').onsubmit=async e=>{e.preventDefault();const v=$('lt-q').value.trim();if(!/^https?:\/\//.test(v)){A.toast('Paste a full link (https://…)');return}

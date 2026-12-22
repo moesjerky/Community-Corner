@@ -83,10 +83,9 @@ function listen(){
     if(/^(stop|end|bye|goodbye|that's it|thats it)\b/i.test(q)){NOTA.speak('Talk soon.',true);vClose();return}
     state('think','Thinking…');
     const before=document.querySelectorAll('#ai-log .ai-m.bot').length;
-    await NOTA.ask(q);
-    // wait for the answer bubble to finish typing, then read it out
-    const wait=async()=>{for(let i=0;i<120;i++){const b=document.querySelectorAll('#ai-log .ai-m.bot');if(b.length>before&&!document.querySelector('#ai-log .draw')){await new Promise(r=>setTimeout(r,500));return b[b.length-1]}await new Promise(r=>setTimeout(r,500))}return null};
-    const b=await wait();if(!live)return;
+    try{await NOTA.ask(q)}catch(e){}   // resolves once the answer is fully typed out
+    if(!live)return;
+    const all=document.querySelectorAll('#ai-log .ai-m.bot'),b=all.length>before?all[all.length-1]:null;
     const txt=b?b.querySelector('.ai-t').innerText.replace(/\n+/g,'. ').slice(0,900):'Sorry, I lost that one.';
     state('talk',txt.length>160?txt.slice(0,157)+'…':txt);
     try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.rate=1.05;u.onend=()=>setTimeout(listen,250);u.onerror=()=>setTimeout(listen,250);speechSynthesis.speak(u)}catch(e){setTimeout(listen,400)}};

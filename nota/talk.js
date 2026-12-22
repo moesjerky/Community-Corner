@@ -126,7 +126,8 @@ const styOf=()=>'normal';
 const brainOf=()=>LS.get('nota-brain','max')==='max'&&ME.max?'max':'lite';
 
 async function real(body){
-  const {data,error}=await sb().functions.invoke('ai',{body:{...body,style:styOf(),brain:brainOf()}});
+  const pl=(window.NA&&NA.prefs&&NA.prefs.plugs)||{};   // plugins switched off in Plugs: the brain skips those tools
+  const {data,error}=await sb().functions.invoke('ai',{body:{...body,style:styOf(),brain:brainOf(),off:Object.keys(pl).filter(k=>pl[k]===false)}});
   if(!error)return data;
   let j={};try{j=await error.context.json()}catch(e){}
   const st=error.context&&error.context.status;
@@ -420,7 +421,7 @@ async function undoLast(){
   if($('v-bot').hidden)return;
   const r=(await sb().from('activity_log').select('id,tbl,row_id').eq('via','nota').eq('who',ME.email).is('undone_at',null).order('at',{ascending:false}).limit(1)).data;
   if(!r||!r.length)return note('Shake detected. Nothing of mine to undo.');
-  if(!confirm(`Undo Nota's last change (${r[0].tbl} ${r[0].row_id})?`))return;
+  if(!(window.NA&&NA.confirm?await NA.confirm(`Undo Nota's last change (${r[0].tbl} ${r[0].row_id})?`,'Undo it'):confirm(`Undo Nota's last change (${r[0].tbl} ${r[0].row_id})?`)))return;
   const {data,error}=await sb().rpc('undo_activity',{aid:r[0].id});note(error?'Undo failed: '+error.message:'Shake undo: '+data+'.');
 }
 

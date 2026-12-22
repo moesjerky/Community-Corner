@@ -74,6 +74,8 @@ The data:
 - settings: key, value (jsonb). Keys include: sponsors ({ads:[{img,name,info}], print, hide, issue}), writers_due ({issue, due, writers:{id: due}, words}), noface ({list:[exact column names, like "Mega Vort", that run with no caricature/face picture on the writer page, editors page and builder]}; Parsha Question never has one), site settings.
 - editors: id, name, active.
 - admins: email, owner (true = Moe), max (can use Nota Max). The people who run the site.
+- settings key nota_limits: {cents: number or null (daily Nota limit in cents for everyone but Moe), people: {email: cents}}. Only Moe may change it (set_setting).
+- settings key nota_credit: {start_cents, since, warned}: Moe's API credit count for the "$1 left" email. When Moe says he added credits, set start_cents to what's left + what he added (ask him the Console balance), since = today, warned = false.
 The next issue = the newest published issue's num + 1. Times are New York time.`;
 
 const tools: Anthropic.Tool[] = [
@@ -232,7 +234,15 @@ Deno.serve(async (req) => {
     const row = (await admin.from("admins").select("owner,max").ilike("email", me).maybeSingle()).data ?? { owner: false, max: false };
     if (!row.owner) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);   // LOCKED: owner only for now
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-    const spent = ((await admin.from("nota_usage").select("cents").eq("day", today)).data ?? []).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
+    const usage = ((await admin.from("nota_usage").select("who,cents").eq("day", today)).data ?? []) as any[];
+    const spent = usage.reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
+    // per-person daily limit (settings key nota_limits = {cents: number|null, people: {email: cents}}); Moe has none, only the shared cap
+    if (!row.owner) {
+      const lim = (await admin.from("settings").select("value").eq("key", "nota_limits").maybeSingle()).data?.value ?? {};
+      const mine = lim.people?.[me] ?? lim.cents;
+      const used = usage.filter((r) => r.who === me).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
+      if (mine != null && used >= Number(mine)) return json({ error: `You've used your Nota limit for today (${mine}¢). It resets tomorrow.` }, 429);
+    }
     const capped = spent >= DAILY_CAP_CENTS;
     let brainName: "lite" | "max" = body.brain === "max" && row.max && !capped ? "max" : "lite";
     let brain = BRAINS[brainName];
@@ -241,6 +251,9 @@ Deno.serve(async (req) => {
     if (messages.some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))
       && messages.slice(-6).some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))) codeTurn();
     let cents = 0;
+    // plugins switched off in Plugs
+    const off = new Set<string>((Array.isArray(body.off) ? body.off : []).map(String));
+    const offNote = off.size ? `\nTurned off in Plugs by this person (don't use them; say they can turn them back on in Plugs): ${[...off].join(", ")}.` : "";
     const mem = ((await admin.from("nota_memory").select("id,owner,kind,text").or(`owner.is.null,owner.eq.${me}`).order("id").limit(300)).data ?? []) as any[];
     const memText = mem.length ? "\n\nWhat you remember (id: text):\n" + mem.map((m) => `${m.id} [${m.owner ? "about " + me : "paper"}, ${m.kind}]: ${m.text}`).join("\n") : "\n\nYou don't remember anything yet.";
     const next = async () => (((await admin.from("issues").select("num").eq("published", true).order("num", { ascending: false }).limit(1).maybeSingle()).data?.num) ?? 0) + 1;
@@ -265,6 +278,8 @@ Deno.serve(async (req) => {
       }
       if (name === "set_setting") {
         if (NO_TOUCH_SETTINGS.test(input.key)) return "That setting is off limits.";
+        if (input.key === "nota_code") return "Code requests are changed in Requests, not here.";
+        if (/^nota_(limits|credit)$/.test(input.key) && !row.owner) return "Only Moe can change that.";
         const r = await nuser.from("settings").upsert({ key: input.key, value: input.key === "sponsors" ? enz(input.value) : input.value });
         return r.error ? "Error: " + r.error.message : "Done. Saved.";
       }
@@ -432,8 +447,8 @@ Deno.serve(async (req) => {
         ...(brainName === "max" ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),   // Haiku has no server-side fallback
         output_config: { effort: "medium" },
         cache_control: { type: "ephemeral" },
-        system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}${row.owner ? " (Moe, the owner)" : ""}.` + memText,
-        tools: [...tools, ...SERVER_TOOLS],
+        system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}${row.owner ? " (Moe, the owner)" : ""}.` + offNote + memText,
+        tools: [...tools.filter((t) => !(off.has("google") && /^google/.test(t.name))), ...(off.has("web") ? [] : SERVER_TOOLS)],
         messages,
       } as any);
       const u = res.usage ?? {}, p = brain.price;

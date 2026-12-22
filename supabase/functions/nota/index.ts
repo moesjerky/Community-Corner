@@ -83,16 +83,16 @@ async function gmailRead(who: string, id: string, only?: string) {
       const m = await g(a, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`);
       return { id, thread: m.threadId, account: a.email, from: hdr(m, "From"), to: hdr(m, "To"), subject: hdr(m, "Subject"), date: new Date(Number(m.internalDate)).toISOString(),
         messageId: hdr(m, "Message-ID"), text: bodyText(m.payload).slice(0, 20000), snippet: m.snippet, labels: m.labelIds ?? [] };
-    } catch (e) { if (accs1(only)) throw e; }
+    } catch (e) { if (only) throw e; }   // one account asked for: say why; otherwise try the next account
   }
   throw new Oops("Couldn't find that email.");
 }
-const accs1 = (o?: string) => !!o;
 function raw(to: string, subject: string, text: string, from?: string, inReplyTo?: string) {
   const enc = (s: string) => /[^\x20-\x7E]/.test(s) ? `=?UTF-8?B?${btoa(unescape(encodeURIComponent(s)))}?=` : s;
-  const lines = [from ? `From: ${from}` : "", `To: ${to}`, `Subject: ${enc(subject)}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit",
-    inReplyTo ? `In-Reply-To: ${inReplyTo}` : "", inReplyTo ? `References: ${inReplyTo}` : "", "", text].filter((l, i) => l !== "" || i > 5);
-  return btoa(unescape(encodeURIComponent(lines.join("\r\n")))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const head = [from ? `From: ${from}` : "", `To: ${to}`, `Subject: ${enc(subject)}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit",
+    inReplyTo ? `In-Reply-To: ${inReplyTo}` : "", inReplyTo ? `References: ${inReplyTo}` : ""].filter(Boolean);
+  const msg = head.join("\r\n") + "\r\n\r\n" + String(text ?? "").replace(/\r?\n/g, "\r\n");
+  return btoa(unescape(encodeURIComponent(msg))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function gmailCompose(who: string, b: any, send: boolean) {
   const [a] = await accounts(who, b.account);
@@ -233,7 +233,6 @@ async function googleStart(who: string, back: string) {
   return { url: u.toString() };
 }
 async function googleCallback(url: URL) {
-  const back = (b: string, ok: boolean, why = "") => { const u = new URL(b); u.searchParams.set("google", ok ? "ok" : "error"); if (why) u.searchParams.set("why", why); return Response.redirect(u.toString().replace(/%23/g, "#"), 302); };
   const st = (await db.from("nota_oauth_state").select("*").eq("state", url.searchParams.get("state") ?? "").maybeSingle()).data;
   if (!st) return new Response("That sign-in link expired. Go back to Nota and click Connect again.", { status: 400 });
   await db.from("nota_oauth_state").delete().eq("state", st.state);
@@ -250,7 +249,6 @@ async function googleCallback(url: URL) {
   const old = (await db.from("nota_google").select("refresh_token").eq("who", st.who).eq("email", email).maybeSingle()).data;
   await db.from("nota_google").upsert({ who: st.who, email, refresh_token: j.refresh_token ?? old?.refresh_token ?? null, access_token: j.access_token,
     expires_at: new Date(Date.now() + (j.expires_in ?? 3600) * 1000).toISOString(), scopes: j.scope, connected_at: new Date().toISOString() });
-  void back;
   return ret(true);
 }
 
