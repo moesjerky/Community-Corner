@@ -441,7 +441,6 @@ async function start(){
   started=true;
   try{await loadMe()}catch(e){}
   paintBrain();showHome();
-  if(!ME.profile.length&&LS.get('nota-onb-'+ME.email,'')!=='1')onboard();
   if(/iP(hone|ad)/.test(navigator.userAgent)&&window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)$('v-bot').addEventListener('click',()=>DeviceMotionEvent.requestPermission().then(p=>{if(p==='granted')addEventListener('devicemotion',onMotion)}).catch(()=>{}),{once:true});
   else addEventListener('devicemotion',onMotion);
   setInterval(()=>{const c=$('ai-cd'),s=shabbosLeft();if(c&&s)c.textContent=`${Math.floor(s/36e5)}h ${Math.floor(s%36e5/6e4)}m`},30000);
@@ -465,7 +464,7 @@ window.addEventListener('load',()=>{
   $('ai-wake').onclick=()=>{if(!SR)return note('"Hey Nota" works in Chrome.');WAKE=!WAKE;$('ai-wake').classList.toggle('on',WAKE);WAKE?startWake():stopWake()};
   document.querySelectorAll('#ai-brain button').forEach(b=>b.onclick=()=>{if(b.disabled)return;LS.set('nota-brain',b.dataset.b);paintBrain();SND.click()});
   $('ai-new').onclick=()=>newChat();
-  $('ai-memb').onclick=memory;$('ai-meb').onclick=onboard;
+  $('ai-memb').onclick=memory;
   $('ai-cost').onclick=costSheet;paintCost();
   $('ai-back').onclick=()=>{if($('v-bot').classList.contains('home'))window.showView('list');else newChat()};
 });
