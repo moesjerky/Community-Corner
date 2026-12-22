@@ -176,6 +176,7 @@ const PLUGS=[
   {k:'news',n:'News + stocks',d:'Top headlines and a few markets on Desk.'},
   {k:'sefaria',n:'Sefaria',d:'Nota can look up any pasuk, Rashi, Mishna or Gemara. Great for a dvar torah.'},
   {k:'web',n:'Web search',d:'Nota can search the web and read pages when it needs to.'},
+  {k:'code',n:'Code changes',d:'Ask Nota to change the website ("take away the picture on the writers page"). It writes the change as a request; only Moe\'s Accept puts it live.',setup:['GitHub → Settings → Developer settings → Fine-grained tokens','Only the Community-Corner repo; Contents + Pull requests: Read and write','Add it in Supabase as GITHUB_TOKEN (with Moe)']},
   {k:'computer',n:'Computer use',d:'Nota drives a cloud Chrome to use websites with no plugin. You watch it live; it asks before logging in, buying or submitting.',setup:['Make a free Steel account (steel.dev): $30 free credit','Create an API key there','Add it in Supabase as STEEL_API_KEY (with Moe)']},
   {k:'spotify',n:'Spotify',d:"What you're playing and making playlists.",setup:['Make a Spotify developer app (developer.spotify.com)','Add the Client ID and secret in Supabase (with Moe)']},
   {k:'canva',n:'Canva',d:'Make flyers and ads for the paper.',setup:['Make a Canva developer integration','Add its keys in Supabase (with Moe)']},
@@ -199,4 +200,41 @@ A.render.plugs=async el=>{
     if(e.target.id==='pl-team'){A.prefs.team=A.me.team=e.target.value;await A.savePrefs();A.toast('Team saved')}};
   $('pl').onclick=async e=>{if(e.target.closest('[data-gc]'))A.googleConnect();const x=e.target.closest('[data-gx]');if(x){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Sure?';return}await A.backend('google_disconnect',{email:x.dataset.gx});A.render.plugs(el)}};
 };
+})();
+
+/* ================= Requests: code changes Nota proposes. Nothing goes live until Moe clicks Accept. ================= */
+(()=>{
+const A=window.NA,{$,esc}=A;
+const ST={open:['Waiting','lime'],merged:['Live',''],closed:['Rejected','red'],undone:['Undone','']};
+A.render.requests=async el=>{
+  el.innerHTML=`<div class="ph"><div><h1>Requests</h1><p>Ask Nota to change the site, like <b>"take away the picture on the writers page."</b> It writes the change here. Nothing goes live until Moe clicks <b>Accept</b>.</p></div><div class="tools"><button type="button" class="btn" id="rq-ask">Ask for a change</button></div></div><div id="rq-l"><div class="ai-sh">Loading</div></div>`;
+  $('rq-ask').onclick=()=>{A.go('talk',true);NOTA.newChat();$('ai-q').value='Change the site: ';$('ai-q').focus()};
+  let d;try{d=await A.backend('code_requests')}catch(e){$('rq-l').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
+  const setup=d.ready?'':`<div class="setup" style="margin-bottom:18px"><b>Set up with Moe</b> (5 minutes, one time) so Nota can send requests:<ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate</li><li>Only the Community-Corner repo. Permissions: Contents + Pull requests = Read and write</li><li>Add it in Supabase → Edge Functions → Secrets as <span class="mono">GITHUB_TOKEN</span></li></ol>Until then Nota can still read the code and show the change in chat.</div>`;
+  const L=d.list||[];paintCount(L);
+  $('rq-l').innerHTML=setup+(L.map(r=>`<div class="row" data-id="${r.id}"><div class="main"><b>#${r.id} ${esc(r.title)}</b><span>${[r.who===A.me.email?'You':r.who.split('@')[0],A.when(r.created_at),r.files.map(f=>f.path).join(', ')].map(esc).join(' · ')}</span></div><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span><button type="button" class="x">Open</button></div>`).join('')||'<p class="empty">No requests yet.</p>');
+  $('rq-l').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openReq(+r.dataset.id,d.owner,el)};
+};
+function paintCount(L){const n=L.filter(r=>r.status==='open').length;const b=$('rq-n');if(b){b.hidden=!n;b.textContent=n}}
+async function openReq(id,owner,el){
+  const s=document.createElement('div');s.className='ed';
+  s.innerHTML=`<div class="ed-in" style="width:min(1100px,100%)"><div class="ed-top"><b style="font:400 24px var(--display)">Request #${id}</b><span class="sp"></span><button type="button" class="btn alt sm" data-a="x">Close</button></div><div class="ed-body"><div class="ai-sh">Loading the change</div></div></div>`;
+  document.body.append(s);const close=()=>s.remove();s.onclick=e=>{if(e.target===s||e.target.closest('[data-a="x"]'))close()};
+  let r;try{r=await A.backend('code_diff',{id})}catch(e){s.querySelector('.ed-body').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
+  const lines=p=>String(p).split('\n').map(l=>`<div class="${l.startsWith('@@')?'h':l[0]==='+'?'a':l[0]==='-'?'d':''}">${esc(l)}</div>`).join('');
+  const act=r.status==='open'?(owner?'<button type="button" class="btn big" data-do="accept">Accept: put it live</button><button type="button" class="btn alt" data-do="reject">Reject</button>':'<span style="color:var(--mut)">Waiting for Moe to accept.</span>')
+    :r.status==='merged'?(owner?'<button type="button" class="btn alt" data-do="undo">Undo (put the old version back)</button>':''):'';
+  s.querySelector('.ed-body').innerHTML=`<div style="font:400 30px/1.1 var(--display)">${esc(r.title)}</div>
+    <div style="color:var(--mut);font-size:14px">${esc(r.why)}</div>
+    <div class="mono" style="font-size:12px;color:var(--dim)">Asked by ${esc(r.who)} · ${esc(A.when(r.created_at))} · <a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--mut)">GitHub #${r.pr}</a></div>
+    ${r.diff.map(f=>`<div class="diff"><div class="fh">${esc(f.path)} <span style="color:var(--lime)">+${f.add}</span> <span style="color:var(--red)">−${f.del}</span></div>${lines(f.patch)}</div>`).join('')}
+    <div class="rq-act">${act}</div>`;
+  s.querySelector('.rq-act').onclick=async e=>{const b=e.target.closest('[data-do]');if(!b)return;const k=b.dataset.do;
+    if(k!=='accept'&&!b.dataset.arm){b.dataset.arm=1;b.textContent='Sure? Click again';return}
+    s.querySelectorAll('[data-do]').forEach(x=>x.disabled=true);b.textContent='Working…';
+    try{await A.backend('code_'+k,{id});close();
+      if(k==='accept'){A.toast('Accepted. Live on the site in about a minute.');NOTA.confetti&&NOTA.confetti(['#C6F432','#F5F7FA'])}else A.toast(k==='undo'?'Undone. Old version back in about a minute.':'Rejected.');
+      A.render.requests(el)}catch(err){A.toast(err.message);s.querySelectorAll('[data-do]').forEach(x=>x.disabled=false);b.textContent='Try again'}};
+}
+addEventListener('nota-ready',async()=>{try{const d=await A.backend('code_requests');paintCount(d.list||[])}catch(e){}});
 })();

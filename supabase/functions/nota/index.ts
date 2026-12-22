@@ -4,9 +4,10 @@
 //
 // POST { action, ... } with the admin's login (Authorization header). Actions:
 //   config, google_start, google_disconnect, gmail_list, gmail_read, gmail_draft, gmail_send, gmail_modify,
-//   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news
+//   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news,
+//   code_files, code_read, code_search, code_request, code_requests, code_diff, code_accept, code_reject, code_undo
 // GET ?code=&state=  <- Google sends the browser back here after "Allow".
-// Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (Moe adds them; until then Google shows "needs setup").
+// Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_TOKEN (Moe adds them; until then those show "needs setup").
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const URL_ = Deno.env.get("SUPABASE_URL")!;
@@ -253,10 +254,163 @@ async function googleCallback(url: URL) {
   return ret(true);
 }
 
+/* ---------------- code powers: read the site's code, propose changes as GitHub pull requests ----------------
+   Nota never pushes to main by itself. It makes a request (branch + pull request); only the owner's Accept merges it.
+   Reading works without a key (the repo is public). Making requests needs GITHUB_TOKEN (fine-grained, this repo only,
+   Contents + Pull requests: read/write). Requests are listed in settings key "nota_code". */
+const REPO = "moesjerky/Community-Corner";
+const GHT = Deno.env.get("GITHUB_TOKEN") ?? "";
+const SKIP = /^(i\/|issues\/|search\.json$|.*\.(png|jpe?g|gif|webp|pdf|ico|woff2?|ttf|mp3|mp4|zip)$)/i;
+async function gh(path: string, init: RequestInit = {}) {
+  const r = await fetch(`https://api.github.com${path}`, { ...init, headers: { Accept: "application/vnd.github+json", "User-Agent": "nota-mbwebs", ...(GHT ? { Authorization: `Bearer ${GHT}` } : {}), ...(init.body ? { "Content-Type": "application/json" } : {}), ...(init.headers ?? {}) } });
+  if (r.status === 204) return {};
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Oops(`GitHub said: ${j.message ?? r.status}`);
+  return j;
+}
+let HEAD: { at: number; sha: string; tree: any[] } | null = null;
+async function head(fresh = false) {
+  if (!fresh && HEAD && Date.now() - HEAD.at < 60e3) return HEAD;
+  const br = await gh(`/repos/${REPO}/branches/main`);
+  const t = await gh(`/repos/${REPO}/git/trees/${br.commit.sha}?recursive=1`);
+  HEAD = { at: Date.now(), sha: br.commit.sha, tree: (t.tree ?? []).filter((x: any) => x.type === "blob") };
+  return HEAD;
+}
+const FILES = new Map<string, string>();   // blob sha -> text
+async function rawAt(sha: string, path: string): Promise<string | null> {
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/${path.split("/").map(encodeURIComponent).join("/")}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Oops(`Couldn't read ${path} (${r.status}).`);
+  return await r.text();
+}
+async function readFile(path: string) {
+  const h = await head();
+  const f = h.tree.find((x: any) => x.path === path);
+  if (!f) throw new Oops(`No file called ${path}. Use code_files to see what's there.`);
+  if (FILES.has(f.sha)) return { text: FILES.get(f.sha)!, blob: f.sha };
+  const t = await rawAt(h.sha, path) ?? "";
+  FILES.set(f.sha, t);
+  return { text: t, blob: f.sha };
+}
+async function codeFiles(prefix = "") {
+  const h = await head();
+  const list = h.tree.filter((x: any) => x.path.startsWith(prefix) && (prefix || !SKIP.test(x.path)));
+  return { count: list.length, files: list.slice(0, 400).map((x: any) => `${x.path} (${Math.round(x.size / 1024 * 10) / 10}KB)`), note: prefix ? undefined : "Hidden: i/ and issues/ (one folder per issue), search.json, pictures. Pass a prefix to see them." };
+}
+async function codeRead(path: string, from = 1, to?: number) {
+  const { text } = await readFile(path);
+  const lines = text.split("\n");
+  const a = Math.max(1, from), b = Math.min(lines.length, to ?? a + 249);
+  let out = "", i = a;
+  for (; i <= b; i++) { const l = `${i}\t${lines[i - 1]}\n`; if (out.length + l.length > 30000) break; out += l; }
+  return { path, lines: lines.length, showing: `${a}-${i - 1}`, text: out };
+}
+async function codeSearch(q: string, path?: string) {
+  const h = await head();
+  const files = path ? [path] : h.tree.filter((x: any) => !SKIP.test(x.path) && x.size < 400000).map((x: any) => x.path);
+  const needle = q.toLowerCase(), hits: string[] = [];
+  await Promise.all(files.map(async (p: string) => {
+    try {
+      const { text } = await readFile(p);
+      text.split("\n").forEach((l, k) => { if (hits.length < 80 && l.toLowerCase().includes(needle)) hits.push(`${p}:${k + 1}: ${l.trim().slice(0, 240)}`); });
+    } catch { /* skip */ }
+  }));
+  return { q, matches: hits.sort(), more: hits.length >= 80 ? "Stopped at 80 matches; search something more exact." : undefined };
+}
+const jsOk = (path: string, src: string) => {   // quick syntax check for plain scripts
+  if (!/\.js$/.test(path) || /^\s*(import|export)\s/m.test(src)) return "";
+  try { new Function(src); return ""; } catch (e) { return `${path} has a JavaScript error after the change: ${(e as Error).message}`; }
+};
+async function codeList() { return ((await db.from("settings").select("value").eq("key", "nota_code").maybeSingle()).data?.value?.list ?? []) as any[]; }
+async function codeSave(list: any[]) { await db.from("settings").upsert({ key: "nota_code", value: { list: list.slice(-200) } }); }
+async function isOwner(who: string) { return !!(await db.from("admins").select("owner").ilike("email", who).maybeSingle()).data?.owner; }
+async function codeRequest(who: string, b: any) {
+  const edits: any[] = Array.isArray(b.edits) ? b.edits : [];
+  if (!edits.length) throw new Oops("No changes in the request.");
+  if (!GHT) throw new Oops("Code requests need setup: Moe adds a GITHUB_TOKEN in Supabase (Plugs > Code changes). Show the change in chat for now.");
+  const h = await head(true);
+  // 1) work out every file's new text first; if anything doesn't fit, nothing is touched
+  const byPath = new Map<string, { old: string | null; blob?: string; text: string | null }>();
+  for (const e of edits) {
+    const path = String(e.path ?? "").replace(/^\/+/, "");
+    if (!path || path.includes("..")) throw new Oops(`Bad path: ${e.path}`);
+    if (!byPath.has(path)) {
+      const f = h.tree.find((x: any) => x.path === path);
+      const old = f ? (await readFile(path)).text : null;
+      byPath.set(path, { old, blob: f?.sha, text: old });
+    }
+    const cur = byPath.get(path)!;
+    if (e.delete) { if (cur.old === null) throw new Oops(`${path} doesn't exist.`); cur.text = null; continue; }
+    if (typeof e.content === "string") { cur.text = e.content; continue; }
+    if (cur.text === null) throw new Oops(`${path} doesn't exist; give the whole file as content to make it.`);
+    const find = String(e.find ?? ""), n = find ? cur.text.split(find).length - 1 : 0;
+    if (n !== 1) throw new Oops(`In ${path}, the "find" text shows up ${n} times (must be exactly once). Read the file again and use a longer, exact piece.`);
+    cur.text = cur.text.replace(find, () => String(e.replace ?? ""));
+  }
+  for (const [p, f] of byPath) { const bad = f.text !== null && jsOk(p, f.text); if (bad) throw new Oops(bad); }
+  // 2) branch + commits + pull request
+  const slug = String(b.title ?? "change").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
+  const branch = `nota/${Date.now().toString(36)}-${slug || "change"}`;
+  await gh(`/repos/${REPO}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: h.sha }) });
+  const b64 = (t: string) => { const u = new TextEncoder().encode(t); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+  const files: any[] = [];
+  for (const [p, f] of byPath) {
+    if (f.text === f.old) continue;
+    if (f.text === null) await gh(`/repos/${REPO}/contents/${p}`, { method: "DELETE", body: JSON.stringify({ message: `Nota: delete ${p}`, sha: f.blob, branch }) });
+    else await gh(`/repos/${REPO}/contents/${p}`, { method: "PUT", body: JSON.stringify({ message: `Nota: ${b.title ?? "change"} (${p})`, content: b64(f.text), branch, ...(f.blob ? { sha: f.blob } : {}) }) });
+    files.push({ path: p, kind: f.text === null ? "deleted" : f.old === null ? "new" : "changed" });
+  }
+  if (!files.length) { await gh(`/repos/${REPO}/git/refs/heads/${branch}`, { method: "DELETE" }).catch(() => {}); throw new Oops("Those edits don't change anything."); }
+  const pr = await gh(`/repos/${REPO}/pulls`, { method: "POST", body: JSON.stringify({ title: `Nota: ${b.title ?? "change"}`, head: branch, base: "main",
+    body: `${b.why ?? ""}\n\nAsked for by ${who} in Nota. It only goes live when Moe clicks Accept.` }) });
+  const list = await codeList();
+  const id = (list.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1;
+  const row = { id, who, title: String(b.title ?? "Change"), why: String(b.why ?? ""), branch, pr: pr.number, url: pr.html_url, status: "open", files, created_at: new Date().toISOString() };
+  list.push(row); await codeSave(list);
+  return { ok: true, request: id, pr: pr.html_url, files, note: "Waiting for Moe's Accept in Nota > Requests. Nothing is live yet." };
+}
+async function codeDiff(id: number) {
+  const r = (await codeList()).find((x) => x.id === id); if (!r) throw new Oops("No request with that number.");
+  const f = await gh(`/repos/${REPO}/pulls/${r.pr}/files?per_page=50`);
+  return { ...r, diff: (f ?? []).map((x: any) => ({ path: x.filename, status: x.status, add: x.additions, del: x.deletions, patch: String(x.patch ?? "(too big to show; open it on GitHub)").slice(0, 20000) })) };
+}
+async function codeDecide(who: string, id: number, what: string) {
+  if (!(await isOwner(who))) throw new Oops("Only Moe can accept, reject or undo code changes.");
+  if (!GHT) throw new Oops("Needs the GITHUB_TOKEN setup first.");
+  const list = await codeList(), r = list.find((x) => x.id === id);
+  if (!r) throw new Oops("No request with that number.");
+  if (what === "accept") {
+    if (r.status !== "open") throw new Oops(`That request is already ${r.status}.`);
+    const m = await gh(`/repos/${REPO}/pulls/${r.pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", commit_title: `Nota #${id}: ${r.title}` }) });
+    r.status = "merged"; r.merge_sha = m.sha;
+    await gh(`/repos/${REPO}/git/refs/heads/${r.branch}`, { method: "DELETE" }).catch(() => {});
+  } else if (what === "reject") {
+    if (r.status !== "open") throw new Oops(`That request is already ${r.status}.`);
+    await gh(`/repos/${REPO}/pulls/${r.pr}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
+    await gh(`/repos/${REPO}/git/refs/heads/${r.branch}`, { method: "DELETE" }).catch(() => {});
+    r.status = "closed";
+  } else if (what === "undo") {
+    if (r.status !== "merged" || !r.merge_sha) throw new Oops("Only accepted changes can be undone.");
+    const c = await gh(`/repos/${REPO}/commits/${r.merge_sha}`);
+    const parent = c.parents?.[0]?.sha; if (!parent) throw new Oops("Couldn't find the old version.");
+    const h = await head(true);
+    for (const f of c.files ?? []) {
+      const p = f.filename, now = h.tree.find((x: any) => x.path === p), old = await rawAt(parent, p);
+      if (old === null) { if (now) await gh(`/repos/${REPO}/contents/${p}`, { method: "DELETE", body: JSON.stringify({ message: `Undo Nota #${id}`, sha: now.sha, branch: "main" }) }); }
+      else { const u = new TextEncoder().encode(old); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        await gh(`/repos/${REPO}/contents/${p}`, { method: "PUT", body: JSON.stringify({ message: `Undo Nota #${id}: ${r.title}`, content: btoa(s), branch: "main", ...(now ? { sha: now.sha } : {}) }) }); }
+    }
+    r.status = "undone"; HEAD = null;
+  } else throw new Oops("Unknown choice.");
+  r.decided_at = new Date().toISOString();
+  await codeSave(list);
+  return { ok: true, request: r };
+}
+
 /* ---------------- the door ---------------- */
 export async function run(who: string, b: any) {
   switch (b.action) {
-    case "config": return { google: !!(GID && GSECRET), redirect: REDIRECT, computer: !!Deno.env.get("STEEL_API_KEY"), spotify: !!Deno.env.get("SPOTIFY_CLIENT_ID"), canva: !!Deno.env.get("CANVA_CLIENT_ID") };
+    case "config": return { google: !!(GID && GSECRET), redirect: REDIRECT, computer: !!Deno.env.get("STEEL_API_KEY"), spotify: !!Deno.env.get("SPOTIFY_CLIENT_ID"), canva: !!Deno.env.get("CANVA_CLIENT_ID"), code: !!GHT };
     case "google_start": return await googleStart(who, String(b.back ?? ""));
     case "google_disconnect": {
       const a = (await db.from("nota_google").select("*").eq("who", who).eq("email", String(b.email ?? "")).maybeSingle()).data;
@@ -277,6 +431,15 @@ export async function run(who: string, b: any) {
     case "drive_save": return await driveSave(who, b);
     case "contacts_search": return { people: await contactsSearch(who, String(b.q ?? "")) };
     case "news": return await news();
+    case "code_files": return await codeFiles(String(b.prefix ?? ""));
+    case "code_read": return await codeRead(String(b.path ?? ""), Number(b.from ?? 1), b.to ? Number(b.to) : undefined);
+    case "code_search": return await codeSearch(String(b.q ?? ""), b.path ? String(b.path) : undefined);
+    case "code_request": return await codeRequest(who, b);
+    case "code_requests": return { list: (await codeList()).slice().reverse(), owner: await isOwner(who), ready: !!GHT };
+    case "code_diff": return await codeDiff(Number(b.id));
+    case "code_accept": return await codeDecide(who, Number(b.id), "accept");
+    case "code_reject": return await codeDecide(who, Number(b.id), "reject");
+    case "code_undo": return await codeDecide(who, Number(b.id), "undo");
     default: throw new Oops("Unknown action.");
   }
 }

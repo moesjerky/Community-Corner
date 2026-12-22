@@ -148,8 +148,21 @@ function lock(v){busy=v;$('ai-go').disabled=v||READONLY;if(!v&&!READONLY&&matchM
 
 /* what Nota looked up for its last answer ("how I got this") */
 function toolsSince(n){
-  const out=[];for(const m of HIST.slice(n))if(m.role==='assistant'&&Array.isArray(m.content))for(const b of m.content)if(b.type==='tool_use'){
-    const i=b.input||{};out.push(b.name==='query'?`Looked up ${i.table}${i.filters&&i.filters.length?' where '+i.filters.map(f=>`${f.column} ${f.op} ${f.value}`).join(', '):''}${i.count_only?' (count)':''}`:b.name==='remember'?`Remembered: ${i.text}`:b.name==='forget'?`Forgot memory #${i.id}`:`Asked to: ${i.summary||b.name}`)}
+  const KIND={note:'Jot',task:'Do',event:'Days',contact:'People',money:'Money',link:'Later'};
+  const out=[];for(const m of HIST.slice(n))if(m.role==='assistant'&&Array.isArray(m.content))for(const b of m.content){
+    const i=b.input||{},a=i.args||{};
+    if(b.type==='server_tool_use'){out.push(b.name==='web_search'?`Searched the web: ${i.query||''}`:`Read a web page: ${i.url||''}`);continue}
+    if(b.type!=='tool_use')continue;
+    out.push(b.name==='query'?`Looked up ${i.table}${i.filters&&i.filters.length?' where '+i.filters.map(f=>`${f.column} ${f.op} ${f.value}`).join(', '):''}${i.count_only?' (count)':''}`
+      :b.name==='remember'?`Remembered: ${i.text}`:b.name==='forget'?`Forgot memory #${i.id}`
+      :b.name==='my_items_list'?`Checked ${KIND[i.kind]||i.kind}${i.search?' for "'+i.search+'"':''}`
+      :b.name==='my_items_add'?`Saved to ${KIND[i.kind]||i.kind}: ${i.title}`
+      :b.name==='my_items_update'?`Updated item #${i.id}`
+      :b.name==='google'?({gmail_list:`Checked Gmail${a.q?' ('+a.q+')':''}`,gmail_read:'Read an email',gmail_draft:'Saved a Gmail draft',cal_events:'Checked Google Calendar',drive_search:`Searched Drive: ${a.q||''}`,drive_read:'Opened a Drive file',contacts_search:`Searched contacts: ${a.q||''}`}[i.action]||i.action)
+      :b.name==='lookup'?`Looked up ${i.source}${a.ref?': '+a.ref:a.team?': '+a.team:''}`
+      :b.name==='code'?(i.action==='code_search'?`Searched the code for "${a.q||''}"`:i.action==='code_read'?`Read ${a.path||''}${a.from?' from line '+a.from:''}`:'Listed the code files')
+      :b.name==='code_request'?`Made a code request: ${i.title}`
+      :`Asked to: ${i.summary||b.name}`)}
   return out;
 }
 function extras(t,item){

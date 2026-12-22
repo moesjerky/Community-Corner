@@ -4,7 +4,7 @@
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
-const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later'];
+const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','requests'];
 const PANES=['days','mail','jot','do','plugs','people','money','later'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
@@ -92,6 +92,10 @@ async function boot(){
   if(p.get('ask')){history.replaceState(null,'',location.pathname+'#talk');setTimeout(()=>{go('talk',true);NOTA.newChat();NOTA.ask(p.get('ask'))},400)}
   dispatchEvent(new Event('nota-ready'));
 }
+/* "Continue with Google": shows up by itself once Google login is turned on in Supabase (Auth > Providers > Google) */
+(async()=>{try{const r=await fetch(window.CC_URL+'/auth/v1/settings',{headers:{apikey:window.CC_KEY}}).then(r=>r.json());
+  if(r.external&&r.external.google){$('lg').hidden=false;$('lor').hidden=false}}catch(e){}})();
+$('lg').onclick=async()=>{$('lm').textContent='';const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)$('lm').textContent=error.message};
 function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lm').textContent=msg||'';$('lmark').innerHTML=NOTA.mark}
 $('lf').onsubmit=async e=>{e.preventDefault();$('lm').textContent='Logging in…';
   const {error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});

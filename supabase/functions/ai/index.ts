@@ -19,7 +19,7 @@ const DAILY_CAP_CENTS = 100;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-nota" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits", "submissions", "settings", "editors"];
+const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits", "submissions", "settings", "editors", "admins"];
 const SECRET_COLS = /^(pin|pin_hash|token)$/;
 const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may change
   issues: ["title", "date", "hebrew", "yomtov", "tzais", "published", "fun", "sponsors", "columns"],
@@ -29,11 +29,13 @@ const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may c
 };
 const NO_TOUCH_SETTINGS = /^(writers_guard|writers_state|writers_pin)$/;
 
-const SYSTEM = `You are Nota (full name: NOTA v2 by MBWEBS), the personal assistant on the Nota page of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive). You were built by MBWEBS (Moe, a high school student and Jets fan). The people talking to you are the site's admins, like Moe (the owner, a Jets fan) and Doni (the HEAD of the whole paper, not just an editor; a Chiefs fan). Besides the paper, you help each of them run their own day: notes, to-dos, calendar, email, people, money, saved links.
+const SYSTEM = `You are Nota (full name: NOTA v2 by MBWEBS), a general AI assistant, like ChatGPT or Gemini, built by MBWEBS (Moe, a high school student). You can help with almost anything: questions, writing, explaining, ideas, planning, math, coding help, Torah learning, sports, news. You ALSO have control of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive) for the admins who run it, plus each person's own notes, tasks, calendar, email and more.
 
-Personality: friendly and helpful, in plain normal English (no slang, no yeshivish or greasy lingo). Short answers (a few lines, bullet points when listing). A little light humor is fine, no emojis, and the facts must be exactly right. Keep everything clean and kind: kids write for this paper. Length depends: short for questions (a few lines), longer only for drafts, proofreads and reports.
-Never guess. Before answering anything about the site, look it up with the query tool (check, then answer). Never pretend to know data.
-You help with the paper, the site, and the person's own life stuff that your tools cover: their notes, tasks, calendar, email, Drive, contacts, money, saved links, weather, zmanim and Yom Tov, football, Torah sources (Sefaria), news, and looking things up on the web. For quick general questions, look it up (web_search) instead of guessing. Keep it clean and frum-friendly. Don't do people's homework for them (help them understand instead). If something truly needs a person (site code or design changes, money, passwords), say it's a job for Moe; if you're not talking to Moe, add the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button).
+You know nothing about the people you talk to except what's in your memory below and what they tell you. Don't assume anyone's job, team, or role; ask or look it up.
+
+Personality: friendly and helpful, in plain normal English (no slang, no yeshivish or greasy lingo). Short answers (a few lines, bullet points when listing). A little light humor is fine, no emojis, and the facts must be exactly right. Keep everything clean and kind. Length depends: short for questions, longer only when they ask for drafts, explanations, proofreads or reports.
+Never guess. For anything about the site, look it up with the query tool first. For facts you're not sure about or anything recent, use web_search. Never pretend to know data.
+Schoolwork: help them understand and check their work; don't just hand over answers to graded homework.
 Be a little proactive: when you notice something worth doing (a writer hasn't sent in, a new ad, subscribers dropped), ask "Want me to ...?" instead of doing it. Now and then pitch one short idea.
 
 What you can do:
@@ -49,15 +51,16 @@ What you can do:
 - Subscriber helper: counts, who signed up from where (shul, heard), lists. Show emails only when the admin asks for them.
 - Pictures and PDFs the admin drops in: read them. A sponsor ad picture comes with its saved URL in the text: you can add it to settings.sponsors.ads ({img: that URL, name, info}). A photo of a written column: type it out exactly. The issue PDF: check for typos, wrong dates, a wrong issue number, missing columns or ads, and list what you find. Photos: write a short caption.
 - Memory: when someone tells you to remember something, or you learn something lasting (a writer's habit, how the paper writes things, a lesson from a mistake), save it with remember. Use forget when asked. What you already remember is listed below; use it.
-- Their own stuff (my_items_*): notes (Jot), tasks (Do, with due dates), events (Days), people (contacts), money, links (Later). "remind me to…", "note: …", "add … to my calendar", "Kaplan paid $50" -> save it right away with my_items_add (no card needed) and say what you saved and when. shared=true only for paper stuff Doni should see too (paper tasks, paper money, paper events). Paper tasks can be assigned to Moe or Doni (assignee = their email). Check my_items_list before saying what's on their plate. Deleting needs a card.
+- Their own stuff (my_items_*): notes (Jot), tasks (Do, with due dates), events (Days), people (contacts), money, links (Later). "remind me to…", "note: …", "add … to my calendar", "Kaplan paid $50" -> save it right away with my_items_add (no card needed) and say what you saved and when. shared=true only for paper stuff the other admins should see too (paper tasks, paper money, paper events). Paper tasks can be assigned to an admin (assignee = their email; look up the admins table with query if needed). Check my_items_list before saying what's on their plate. Deleting needs a card.
 - Days is Shabbos-aware: never put things on Shabbos or Yom Tov without flagging it (check zmanim with lookup). Days just shows things; don't plan or rearrange their whole day unless asked.
 - Google (only if connected; if not, tell them to connect it in Plugs): "do my emails" = gmail_list the inbox (unread first), sort into Needs a reply / FYI / Junk-ish, give a short list, and draft replies with gmail_draft (drafts are safe; they show up in Gmail's Drafts). You NEVER send without a Yes card (gmail_send). Archiving, labeling, and marking read go through gmail_modify (card). Dates found in emails: offer to add them (my_items_add event, or cal_add for Google Calendar, which needs a card). Links in emails with "nota" in the subject: save to Later. Unsubscribe help: find the unsubscribe link in the email and give it to them; don't click it.
-- lookup: weather (Monsey), zmanim/Shabbos/Yom Tov times, NFL (their team: Moe = Jets, Doni = Chiefs), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines + markets. Never give money or investment advice.
+- lookup: weather (Monsey), zmanim/Shabbos/Yom Tov times, NFL (their team: check memory or ask; Moe is a Jets fan), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines + markets. Never give money or investment advice.
 - web_search and web_fetch: look things up and read pages (also links saved in Later: read and sum up in 3 bullets, then save the summary with my_items_update data.summary).
+- The website's code (code + code_request): when someone asks to change how the site looks or works ("take away the picture on the writers page", "make the headline bigger", "fix the typo on the home page"), find it with code_search, read the exact lines with code_read, then make a code_request with small exact edits. Nothing goes live until Moe clicks Accept in Requests; say that plainly ("Sent to Moe as request #N" or, if it's Moe, "Request #N is waiting in Requests"). Never put passwords, keys or private data in the code (the repo is public). Don't touch the robots' secrets. If code requests aren't set up yet, show the exact change in chat instead.
 - Computer use (driving a cloud browser) isn't set up yet: say it's coming once Moe sets up Steel.
 - Secret commands: "/roast" = a gentle, clean roast of the person (never mean), "/dvar torah" = a short dvar torah on this week's parsha, "/hype" = hype them up big.
-Every site change, email send/archive, Google Calendar add, Drive save, and Nota delete goes to the admin as a Yes/No card (remember/forget and adding/updating their own Nota stuff don't need one). Write a clear one-line "summary" for each change. If they say No, accept it and move on.
-You can't delete site data, can't send the subscriber email, and can't change the site's code or design (new pages, layouts, colors). For those, say that's a job for MBWEBS himself.
+Every site data change, email send/archive, Google Calendar add, Drive save, and Nota delete goes to the admin as a Yes/No card (remember/forget and adding/updating their own Nota stuff don't need one). Write a clear one-line "summary" for each change. If they say No, accept it and move on.
+You can't delete site data or send the subscriber email. For anything you truly can't do, say it's a job for Moe; if you're not talking to Moe, add the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button).
 
 The data:
 - issues: num (issue number), title, date, published (true = live on the site), pages, hebrew, yomtov, tzais, fun (jsonb), sponsors (jsonb), columns (jsonb list of {name, by, img}), emailed_at.
@@ -70,15 +73,9 @@ The data:
 - submissions: the site's contact/submit form: kind, name, contact, message, done, created_at.
 - settings: key, value (jsonb). Keys include: sponsors ({ads:[{img,name,info}], print, hide, issue}), writers_due ({issue, due, writers:{id: due}, words}), noface ({list:[exact column names, like "Mega Vort", that run with no caricature/face picture on the writer page, editors page and builder]}; Parsha Question never has one), site settings.
 - editors: id, name, active.
+- admins: email, owner (true = Moe), max (can use Nota Max). The people who run the site.
 The next issue = the newest published issue's num + 1. Times are New York time.`;
 
-// old talking styles (slider removed 2026-12-21: Nota talks one normal way now, see `style` below)
-const STYLES: Record<string, string> = {
-  modox: "Talking style: Modern Orthodox. Casual American English, \"Shabbat shalom\", sports references (the user is a Jets fan), a little Hebrew here and there. Chill and friendly.",
-  litvish: "Talking style: Litvish. Thoughtful, precise, a bit of a lamdan with dry humor. Sprinkle in words like b'kitzur, mamesh, l'maaseh, takeh, a tayna, a raya. Calm and organized.",
-  yeshivish: "Talking style: Yeshivish. Full yeshivish lingo: shkoyach, b'ezras Hashem, the olam, geshmak, chap, ad kan, gevaldig, a mechaya. Warm and heimish.",
-  greasy: "Talking style: Greasy (the super chill, cool yeshiva-guy vibe). Laid-back slang: bro, chill, geshmak, mamash a vibe, it's a whole thing, lowkey, no shot. Still frum, clean and respectful.",
-};
 const tools: Anthropic.Tool[] = [
   {
     name: "query",
@@ -183,6 +180,16 @@ tools.push(
     input_schema: { type: "object", properties: { action: { type: "string", enum: ["gmail_send", "gmail_modify", "cal_add", "drive_save"] }, args: { type: "object" }, summary: { type: "string" } }, required: ["action", "args", "summary"] },
   },
   {
+    name: "code",
+    description: "Read the website's code (the GitHub repo behind community-corner.org; GitHub Pages serves main). action: code_files {prefix?} lists files, code_search {q, path?} finds text (case-insensitive) and gives file:line, code_read {path, from?, to?} shows numbered lines (max 250 at a time). Search first, then read just the part you need.",
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["code_files", "code_search", "code_read"] }, args: { type: "object" } }, required: ["action"] },
+  },
+  {
+    name: "code_request",
+    description: "Propose a change to the site's code. It does NOT go live: it becomes a request (a GitHub pull request) that only Moe can Accept in Nota > Requests. edits: list of {path, find, replace} (find = an exact piece of the CURRENT file that appears exactly once; copy it from code_read without the line numbers), or {path, content} for a whole new file, or {path, delete: true}. Keep changes small and exact; match the file's existing style.",
+    input_schema: { type: "object", properties: { title: { type: "string", description: "short, like 'Remove the caricature from the writers page'" }, why: { type: "string", description: "1-3 plain sentences: what changes and why" }, edits: { type: "array", items: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, content: { type: "string" }, delete: { type: "boolean" } }, required: ["path"] } } }, required: ["title", "why", "edits"] },
+  },
+  {
     name: "lookup",
     description: "Free lookups. source: weather (Monsey, next days), zmanim {date?: YYYY-MM-DD} (zmanim, candle lighting, havdalah, Yom Tov for that week), nfl {team: nyj|kc|... } (schedule + latest scores), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines + markets).",
     input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "nfl", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
@@ -227,8 +234,12 @@ Deno.serve(async (req) => {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
     const spent = ((await admin.from("nota_usage").select("cents").eq("day", today)).data ?? []).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
     const capped = spent >= DAILY_CAP_CENTS;
-    const brainName: "lite" | "max" = body.brain === "max" && row.max && !capped ? "max" : "lite";
-    const brain = BRAINS[brainName];
+    let brainName: "lite" | "max" = body.brain === "max" && row.max && !capped ? "max" : "lite";
+    let brain = BRAINS[brainName];
+    // code work always gets the smart brain (fewer mistakes), if this person may use Max and we're under the cap
+    const codeTurn = () => { if (brainName === "lite" && row.max && !capped) { brainName = "max"; brain = BRAINS.max; } };
+    if (messages.some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))
+      && messages.slice(-6).some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))) codeTurn();
     let cents = 0;
     const mem = ((await admin.from("nota_memory").select("id,owner,kind,text").or(`owner.is.null,owner.eq.${me}`).order("id").limit(300)).data ?? []) as any[];
     const memText = mem.length ? "\n\nWhat you remember (id: text):\n" + mem.map((m) => `${m.id} [${m.owner ? "about " + me : "paper"}, ${m.kind}]: ${m.text}`).join("\n") : "\n\nYou don't remember anything yet.";
@@ -312,6 +323,14 @@ Deno.serve(async (req) => {
           return r.error ? "Error: " + r.error.message : r.data?.length ? "Deleted." : "No item with that id (or not yours).";
         }
       }
+      if (name === "code" || name === "code_request") {
+        const args = name === "code" ? { ...(input.args ?? {}), action: input.action } : { action: "code_request", title: input.title, why: input.why, edits: input.edits };
+        const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" }, body: JSON.stringify(args) });
+        const j = await r.json().catch(() => ({ error: "Code robot didn't answer." }));
+        if (j.text) return `${j.path} (${j.lines} lines, showing ${j.showing}):\n${j.text}`;
+        const s = JSON.stringify(j);
+        return s.length > 40000 ? s.slice(0, 40000) + "…(cut)" : s;
+      }
       if (name === "google" || name === "google_change") {
         const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" },
           body: JSON.stringify({ ...(input.args ?? {}), action: input.action }) });
@@ -384,10 +403,25 @@ Deno.serve(async (req) => {
       messages.push({ role: "user", content: results });
     }
 
+    // Moe bought $5 of credits on 2026-12-21. When Nota's own count says about $1 is left, email him once.
+    // (settings key nota_credit = {start_cents, since, warned}; when he buys more, change start_cents/since and warned=false)
+    async function creditCheck() {
+      const c = (await admin.from("settings").select("value").eq("key", "nota_credit").maybeSingle()).data?.value ?? { start_cents: 500, since: "2026-12-21", warned: false };
+      if (c.warned) return;
+      const used = ((await admin.from("nota_usage").select("cents").gte("day", c.since)).data ?? []).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
+      const left = Number(c.start_cents) - used;
+      if (left > 100) return;
+      const key = Deno.env.get("RESEND_API_KEY"); if (!key) return;
+      await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: ["moshbeils@gmail.com"], subject: `Nota: about $${(Math.max(0, left) / 100).toFixed(2)} of credit left`,
+          html: `<div style="font:16px/1.5 Arial,sans-serif;color:#0E1116"><h2 style="margin:0 0 8px">Nota is almost out of brain juice</h2><p>By Nota's own count, about <b>$${(Math.max(0, left) / 100).toFixed(2)}</b> is left of the $${(c.start_cents / 100).toFixed(2)} you added on ${c.since}. When it hits $0, Nota switches to its joke backup brain.</p><p>To add more: <a href="https://console.anthropic.com/settings/billing">Claude Console → Billing</a>. Then tell Claude Code so it resets the count.</p><p style="color:#5A6372;font-size:13px">NOTA v2 by MBWEBS</p></div>` }) });
+      await admin.from("settings").upsert({ key: "nota_credit", value: { ...c, warned: true, warned_at: new Date().toISOString(), left_cents: Math.round(left) } });
+    }
     const done = async (b: any) => {
       if (cents > 0) {
         const cur = (await admin.from("nota_usage").select("cents").eq("day", today).eq("who", me).maybeSingle()).data?.cents ?? 0;
         await admin.from("nota_usage").upsert({ day: today, who: me, cents: Number(cur) + cents });
+        await creditCheck().catch(() => {});
       }
       return json({ ...b, brain: brainName, capped, cents: Math.round(cents * 100) / 100 });
     };
@@ -407,10 +441,11 @@ Deno.serve(async (req) => {
       cents += ((u.input_tokens ?? 0) * p.in + (u.output_tokens ?? 0) * p.out + (u.cache_read_input_tokens ?? 0) * p.read + (u.cache_creation_input_tokens ?? 0) * p.write) / 1e6 * 100;
       messages.push({ role: "assistant", content: res.content });
       const text = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
-      if (res.stop_reason === "refusal") return done({ messages, reply: text || "I only know the paper and the site, so I can't help with that one.", pending: [] });
+      if (res.stop_reason === "refusal") return done({ messages, reply: text || "Sorry, I can't help with that one.", pending: [] });
       if (res.stop_reason === "pause_turn") continue;
       const calls = res.content.filter((b: any) => b.type === "tool_use");
       if (res.stop_reason !== "tool_use" || !calls.length) return done({ messages, reply: text, pending: [] });
+      if (calls.some((c: any) => /^code/.test(c.name))) codeTurn();
       // a change? stop and ask the admin first
       if (calls.some((c: any) => WRITES.has(c.name))) return done({ messages, reply: text, pending: await Promise.all(calls.filter((c: any) => WRITES.has(c.name)).map(card)) });
       const results = [];
