@@ -162,7 +162,7 @@ main{min-width:0;position:relative}
 .cal-top{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
 .cal-top h2{font:400 34px var(--display);margin:0 10px 0 0}
 .seg{display:inline-flex;border:1px solid var(--line2)}.seg button{background:none;border:0;color:#C9D0DA;font:600 13px var(--body);padding:7px 12px;cursor:pointer}.seg button.on{background:var(--lime);color:var(--bg)}
-.month{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
 .month .dh{font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);padding:8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .month .d{min-height:118px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;position:relative;transition:background .12s}
 .month .d.out{opacity:.4}.month .d.sat{background:#12161C}
@@ -173,13 +173,13 @@ main{min-width:0;position:relative}
 .ev.paper{border-left-color:#F6E58D}.ev.shabbos{border-left-color:#8AB4FF;background:#151C2A}.ev.game{border-left-color:#FF8A3D}.ev.task{border-left-color:#C9D0DA;background:transparent;border:1px dashed var(--line2);border-left:3px solid #C9D0DA}
 .ev.google{border-left-color:#7DD3FC}
 .ev.ro{cursor:pointer}
-.week{display:grid;grid-template-columns:56px repeat(7,1fr);border-top:1px solid var(--line)}
+.week{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));border-top:1px solid var(--line)}
 .week .wh{font:700 12px var(--body);color:var(--mut);padding:8px;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}
 .week .wh b{display:block;font:400 26px var(--display);color:var(--text)}.week .wh.today b{color:var(--lime)}
-.week .ad{grid-column:1/-1;display:grid;grid-template-columns:56px repeat(7,1fr);border-bottom:1px solid var(--line)}
+.week .ad{grid-column:1/-1;display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .week .ad>div{border-left:1px solid var(--line);padding:3px;min-height:30px}
 .week .ad>div:first-child{font:600 10px var(--mono);color:var(--dim);padding:8px 4px;border-left:0}
-.week .hrs{grid-column:1/-1;display:grid;grid-template-columns:56px repeat(7,1fr);position:relative;height:calc(17 * 46px);overflow:hidden}
+.week .hrs{grid-column:1/-1;display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));position:relative;height:calc(17 * 46px);overflow:hidden}
 .week .hrs .hl{font:600 10px var(--mono);color:var(--dim)}
 .week .col{border-left:1px solid var(--line);position:relative;background:repeating-linear-gradient(to bottom,transparent 0,transparent 45px,var(--line) 45px,var(--line) 46px)}
 .week .col.over{background-color:var(--s1)}
@@ -231,7 +231,7 @@ main{min-width:0;position:relative}
 
 /* phone (desktop first, still usable) */
 @media(max-width:860px){
-  .shell{grid-template-columns:1fr}
+  .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}   /* top bar stays its own height on short pages */
   .side{position:sticky;top:0;height:auto;z-index:50;flex-direction:row;align-items:center;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
   .brand{border:0;padding:0 10px 0 4px}.brand small{display:none}.brand .mk svg{width:34px}.brand b{font-size:20px}
   .tabs{flex-direction:row;padding:0;gap:0}.tabs .sep,.tabs kbd{display:none}
@@ -240,7 +240,15 @@ main{min-width:0;position:relative}
   .dw section,.dw section.wide{grid-column:1/-1}
   .mrow{grid-template-columns:1fr auto}.mrow span{grid-column:1/-1}
   .ed-body .two{grid-template-columns:1fr}
-  .month .d{min-height:70px}
+  .month .d{min-height:64px;padding:3px}
+  .month .d .n{font-size:16px}
+  .month .dh{padding:6px 2px;font-size:9px;letter-spacing:0;overflow:hidden}
+  .month .ev{font-size:10px;padding:2px 3px;border-left-width:2px}.month .ev .mono{display:none}
+  .week{grid-template-columns:34px repeat(7,minmax(0,1fr))}.week .ad,.week .hrs{grid-template-columns:34px repeat(7,minmax(0,1fr))}
+  .week .wh{padding:6px 2px;font-size:10px}.week .wh b{font-size:18px}
+  .week .tev{font-size:10px;padding:2px}.week .tev small{display:none}
+  .ph{flex-wrap:wrap;gap:10px}
+  .addbar{gap:8px}
 }
 /* Requests (code changes Nota proposes) */
 .diff{background:#0A0D11;border:1px solid var(--line);font:12px/1.55 ui-monospace,Menlo,monospace;overflow:auto;max-height:52vh;margin:0 0 14px}
