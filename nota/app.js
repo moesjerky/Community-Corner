@@ -86,9 +86,9 @@ async function boot(){
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
   $('who').textContent=A.me.email;
   $('login').hidden=true;$('app').hidden=false;
+  const t=location.hash.slice(1);   // read the tab BEFORE the chat brain starts (it resets the address to #desk)
   window.openBot();   // start the chat brain (loads ME, brief, recent chats)
-  const p=new URLSearchParams(location.search);
-  const t=location.hash.slice(1);go(TABS.includes(t)?t:'desk',t==='desk'||!t);
+  const p=new URLSearchParams(location.search);go(TABS.includes(t)?t:'desk',t==='desk'||!t);
   if(p.get('ask')){history.replaceState(null,'',location.pathname+'#talk');setTimeout(()=>{go('talk',true);NOTA.newChat();NOTA.ask(p.get('ask'))},400)}
   dispatchEvent(new Event('nota-ready'));
 }
