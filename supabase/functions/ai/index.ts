@@ -1,6 +1,8 @@
-// NOTA V1 by MBWEBS: the real AI. Lives in the admin (NOTA tab). Admins only.
-// Claude reads the site's data with tools. Anything that CHANGES the site comes back to the admin page
-// as a Yes/No card first; only approved changes run. It can't delete anything or touch the site's code.
+// NOTA v2 by MBWEBS: the real AI behind the Nota page (/nota/). Admins only.
+// Claude reads the site's data, the admin's own Nota stuff (notes, tasks, events, people, money, links), their Google
+// (through the "nota" robot), free lookups (weather, zmanim, NFL, Sefaria, news) and the web.
+// Anything that CHANGES the site, sends/archives email, adds Google events, saves to Drive or deletes Nota stuff
+// comes back as a Yes/No card first; only approved changes run. Adding/updating your own notes/tasks/events needs no card.
 //
 // Request:  { messages, approve?: { [tool_use_id]: true|false }, style?, brain?: "lite"|"max" }   (the admin page keeps the whole chat and sends it back)
 // Answer:   { messages, reply, pending: [{ id, name, summary, details }], brain, capped, cents }
@@ -27,11 +29,11 @@ const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may c
 };
 const NO_TOUCH_SETTINGS = /^(writers_guard|writers_state|writers_pin)$/;
 
-const SYSTEM = `You are Nota (full name: NOTA V1 by MBWEBS), the assistant inside the admin of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive). You were built by MBWEBS (Moe, a high school student and Jets fan). The people talking to you are the site's admins, like Moe and Doni (the editor).
+const SYSTEM = `You are Nota (full name: NOTA v2 by MBWEBS), the personal assistant on the Nota page of community-corner.org (The Community Corner, a free weekly Jewish community newspaper from Monsey, NY, with an online archive). You were built by MBWEBS (Moe, a high school student and Jets fan). The people talking to you are the site's admins, like Moe (the owner, a Jets fan) and Doni (the HEAD of the whole paper, not just an editor; a Chiefs fan). Besides the paper, you help each of them run their own day: notes, to-dos, calendar, email, people, money, saved links.
 
 Personality: friendly and helpful, in plain normal English (no slang, no yeshivish or greasy lingo). Short answers (a few lines, bullet points when listing). A little light humor is fine, no emojis, and the facts must be exactly right. Keep everything clean and kind: kids write for this paper. Length depends: short for questions (a few lines), longer only for drafts, proofreads and reports.
 Never guess. Before answering anything about the site, look it up with the query tool (check, then answer). Never pretend to know data.
-If someone asks something that has nothing to do with the site or the paper (random trivia, homework, the news), don't answer it: say you only know the paper and the site (one short normal sentence), and also tell them to ask Moe, then put the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button). If you're talking to Moe himself (the owner), skip the Ask Moe part and the tag.
+You help with the paper, the site, and the person's own life stuff that your tools cover: their notes, tasks, calendar, email, Drive, contacts, money, saved links, weather, zmanim and Yom Tov, football, Torah sources (Sefaria), news, and looking things up on the web. For quick general questions, look it up (web_search) instead of guessing. Keep it clean and frum-friendly. Don't do people's homework for them (help them understand instead). If something truly needs a person (site code or design changes, money, passwords), say it's a job for Moe; if you're not talking to Moe, add the exact tag [[ASK_MOE]] on its own line at the very end (the page turns it into an "Ask Moe" button).
 Be a little proactive: when you notice something worth doing (a writer hasn't sent in, a new ad, subscribers dropped), ask "Want me to ...?" instead of doing it. Now and then pitch one short idea.
 
 What you can do:
@@ -47,9 +49,15 @@ What you can do:
 - Subscriber helper: counts, who signed up from where (shul, heard), lists. Show emails only when the admin asks for them.
 - Pictures and PDFs the admin drops in: read them. A sponsor ad picture comes with its saved URL in the text: you can add it to settings.sponsors.ads ({img: that URL, name, info}). A photo of a written column: type it out exactly. The issue PDF: check for typos, wrong dates, a wrong issue number, missing columns or ads, and list what you find. Photos: write a short caption.
 - Memory: when someone tells you to remember something, or you learn something lasting (a writer's habit, how the paper writes things, a lesson from a mistake), save it with remember. Use forget when asked. What you already remember is listed below; use it.
+- Their own stuff (my_items_*): notes (Jot), tasks (Do, with due dates), events (Days), people (contacts), money, links (Later). "remind me to…", "note: …", "add … to my calendar", "Kaplan paid $50" -> save it right away with my_items_add (no card needed) and say what you saved and when. shared=true only for paper stuff Doni should see too (paper tasks, paper money, paper events). Paper tasks can be assigned to Moe or Doni (assignee = their email). Check my_items_list before saying what's on their plate. Deleting needs a card.
+- Days is Shabbos-aware: never put things on Shabbos or Yom Tov without flagging it (check zmanim with lookup). Days just shows things; don't plan or rearrange their whole day unless asked.
+- Google (only if connected; if not, tell them to connect it in Plugs): "do my emails" = gmail_list the inbox (unread first), sort into Needs a reply / FYI / Junk-ish, give a short list, and draft replies with gmail_draft (drafts are safe; they show up in Gmail's Drafts). You NEVER send without a Yes card (gmail_send). Archiving, labeling, and marking read go through gmail_modify (card). Dates found in emails: offer to add them (my_items_add event, or cal_add for Google Calendar, which needs a card). Links in emails with "nota" in the subject: save to Later. Unsubscribe help: find the unsubscribe link in the email and give it to them; don't click it.
+- lookup: weather (Monsey), zmanim/Shabbos/Yom Tov times, NFL (their team: Moe = Jets, Doni = Chiefs), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines + markets. Never give money or investment advice.
+- web_search and web_fetch: look things up and read pages (also links saved in Later: read and sum up in 3 bullets, then save the summary with my_items_update data.summary).
+- Computer use (driving a cloud browser) isn't set up yet: say it's coming once Moe sets up Steel.
 - Secret commands: "/roast" = a gentle, clean roast of the person (never mean), "/dvar torah" = a short dvar torah on this week's parsha, "/hype" = hype them up big.
-Every change you make goes to the admin as a Yes/No card (remember/forget don't need one). Write a clear one-line "summary" for each change. If they say No, accept it and move on.
-You can't delete anything, can't send the subscriber email, and can't change the site's code or design (new pages, layouts, colors). For those, say that's a job for MBWEBS himself.
+Every site change, email send/archive, Google Calendar add, Drive save, and Nota delete goes to the admin as a Yes/No card (remember/forget and adding/updating their own Nota stuff don't need one). Write a clear one-line "summary" for each change. If they say No, accept it and move on.
+You can't delete site data, can't send the subscriber email, and can't change the site's code or design (new pages, layouts, colors). For those, say that's a job for MBWEBS himself.
 
 The data:
 - issues: num (issue number), title, date, published (true = live on the site), pages, hebrew, yomtov, tzais, fun (jsonb), sponsors (jsonb), columns (jsonb list of {name, by, img}), emailed_at.
@@ -142,7 +150,49 @@ tools.push(
     input_schema: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
   },
 );
-const WRITES = new Set(["update_rows", "set_setting", "set_deadline", "message_writer"]);
+const KINDS = ["note", "task", "event", "contact", "money", "link"];
+tools.push(
+  {
+    name: "my_items_list",
+    description: "List the person's own Nota stuff (plus shared paper stuff). kind: note (Jot), task (Do), event (Days), contact (People), money, link (Later). Optional text search and date range (on due).",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: KINDS }, search: { type: "string" }, from: { type: "string", description: "ISO date/time" }, to: { type: "string" }, include_done: { type: "boolean" } }, required: ["kind"] },
+  },
+  {
+    name: "my_items_add",
+    description: "Save a note, task, event, contact, money entry or link right away (no card). Times are New York time: give ISO with offset, like 2026-12-25T15:00:00-05:00. data: contact {email, phone, role, birthday}; money {amount, dir: in|out, status: paid|owed, cat}; link {url, summary}; event {allDay}.",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: KINDS }, title: { type: "string" }, body: { type: "string" }, due: { type: "string", description: "task due / event start / money date" }, ends: { type: "string" }, shared: { type: "boolean", description: "true = paper stuff Doni sees too" }, assignee: { type: "string", description: "email, paper tasks only" }, data: { type: "object" } }, required: ["kind", "title"] },
+  },
+  {
+    name: "my_items_update",
+    description: "Change one of their Nota items by id (no card): title, body, due, ends, done, shared, assignee, pinned, data (merged).",
+    input_schema: { type: "object", properties: { id: { type: "integer" }, changes: { type: "object" } }, required: ["id", "changes"] },
+  },
+  {
+    name: "my_items_delete",
+    description: "Delete one Nota item by id. Needs a Yes card.",
+    input_schema: { type: "object", properties: { id: { type: "integer" }, summary: { type: "string" } }, required: ["id", "summary"] },
+  },
+  {
+    name: "google",
+    description: "Read their Google (only works once connected in Plugs). action: gmail_list {q (Gmail search, e.g. 'in:inbox is:unread'), max}, gmail_read {id, account}, gmail_draft {to?, subject?, text, reply_to? (message id), account?} (saves a draft, safe), cal_events {from, to}, drive_search {q}, drive_read {id}, contacts_search {q}.",
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["gmail_list", "gmail_read", "gmail_draft", "cal_events", "drive_search", "drive_read", "contacts_search"] }, args: { type: "object" } }, required: ["action"] },
+  },
+  {
+    name: "google_change",
+    description: "Change something in their Google. Always a Yes card first. action: gmail_send {to?, subject?, text, reply_to? (message id), account?}, gmail_modify {ids: [message ids], archive?, read?, star?, label?, account?}, cal_add {title, start, end?, all_day?, where?, notes?, reminder_minutes?, account?}, drive_save {name, text, account?}.",
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["gmail_send", "gmail_modify", "cal_add", "drive_save"] }, args: { type: "object" }, summary: { type: "string" } }, required: ["action", "args", "summary"] },
+  },
+  {
+    name: "lookup",
+    description: "Free lookups. source: weather (Monsey, next days), zmanim {date?: YYYY-MM-DD} (zmanim, candle lighting, havdalah, Yom Tov for that week), nfl {team: nyj|kc|... } (schedule + latest scores), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines + markets).",
+    input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "nfl", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
+  },
+);
+const WRITES = new Set(["update_rows", "set_setting", "set_deadline", "message_writer", "my_items_delete", "google_change"]);
+const SERVER_TOOLS: any[] = [
+  { type: "web_search_20260318", name: "web_search", max_uses: 4, user_location: { type: "approximate", city: "Monsey", region: "New York", country: "US", timezone: "America/New_York" } },
+  { type: "web_fetch_20260318", name: "web_fetch", max_uses: 4 },
+];
 
 // sponsors is stored scrambled ({z: base64}) so it reads cleanly here
 const unz = (v: any) => { try { return v && typeof v === "object" && typeof v.z === "string" ? JSON.parse(decodeURIComponent(escape(atob(v.z)))) : v; } catch { return v; } };
@@ -173,6 +223,7 @@ Deno.serve(async (req) => {
     if (!messages.length || messages[0].role !== "user") return json({ error: "Say something first." }, 400);
     const me = ((await user.auth.getUser()).data.user?.email ?? "an admin").toLowerCase();
     const row = (await admin.from("admins").select("owner,max").ilike("email", me).maybeSingle()).data ?? { owner: false, max: false };
+    if (!row.owner) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);   // LOCKED: owner only for now
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
     const spent = ((await admin.from("nota_usage").select("cents").eq("day", today)).data ?? []).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
     const capped = spent >= DAILY_CAP_CENTS;
@@ -235,7 +286,68 @@ Deno.serve(async (req) => {
         const r = await user.from("nota_memory").delete().eq("id", input.id).select();
         return r.error ? "Error: " + r.error.message : r.data?.length ? "Forgotten." : "No memory with that id (or it isn't yours to delete).";
       }
+      if (name.startsWith("my_items_")) {
+        if (name === "my_items_list") {
+          let q: any = user.from("nota_items").select("id,kind,title,body,due,ends,done,shared,assignee,owner,data,updated_at").eq("kind", input.kind);
+          if (!input.include_done) q = q.eq("done", false);
+          if (input.search) { const L = `%${String(input.search).replace(/[%_,()]/g, " ")}%`; q = q.or(`title.ilike.${L},body.ilike.${L}`); }
+          if (input.from) q = q.gte("due", input.from);
+          if (input.to) q = q.lt("due", input.to);
+          const r = await q.order("due", { ascending: true, nullsFirst: false }).limit(80);
+          return r.error ? "Error: " + r.error.message : JSON.stringify(r.data);
+        }
+        if (name === "my_items_add") {
+          const r = await user.from("nota_items").insert({ kind: input.kind, title: String(input.title).slice(0, 300), body: input.body ?? "", due: input.due || null, ends: input.ends || null,
+            shared: !!input.shared, assignee: input.assignee || null, data: input.data ?? {} }).select("id,due").single();
+          return r.error ? "Error: " + r.error.message : `Saved (#${r.data.id}${r.data.due ? ", " + new Date(r.data.due).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}).`;
+        }
+        if (name === "my_items_update") {
+          const ch: any = {}; for (const k of ["title", "body", "due", "ends", "done", "shared", "assignee", "pinned"]) if (k in (input.changes ?? {})) ch[k] = input.changes[k];
+          if (input.changes?.data) { const cur = (await user.from("nota_items").select("data").eq("id", input.id).maybeSingle()).data; ch.data = { ...(cur?.data ?? {}), ...input.changes.data }; }
+          const r = await user.from("nota_items").update(ch).eq("id", input.id).select("id");
+          return r.error ? "Error: " + r.error.message : r.data?.length ? "Updated." : "No item with that id (or not yours).";
+        }
+        if (name === "my_items_delete") {
+          const r = await user.from("nota_items").delete().eq("id", input.id).select("id");
+          return r.error ? "Error: " + r.error.message : r.data?.length ? "Deleted." : "No item with that id (or not yours).";
+        }
+      }
+      if (name === "google" || name === "google_change") {
+        const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...(input.args ?? {}), action: input.action }) });
+        const j = await r.json().catch(() => ({ error: "Google robot didn't answer." }));
+        const s = JSON.stringify(j);
+        return s.length > 40000 ? s.slice(0, 40000) + "…(cut)" : s;
+      }
+      if (name === "lookup") return await lookup(String(input.source), input.args ?? {});
       return "Unknown tool.";
+    }
+    async function lookup(src: string, a: any): Promise<string> {
+      try {
+        if (src === "weather") return JSON.stringify(await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=41.111&longitude=-74.069&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=5")).json());
+        if (src === "zmanim") {
+          const d = a.date || today; const d2 = new Date(new Date(d + "T12:00:00Z").getTime() + 7 * 864e5).toISOString().slice(0, 10);
+          const [z, h] = await Promise.all([fetch(`https://www.hebcal.com/zmanim?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&date=${d}`).then((r) => r.json()),
+            fetch(`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&ss=on&mf=on&c=on&b=18&M=on&s=on&latitude=41.111&longitude=-74.069&tzid=America/New_York&start=${d}&end=${d2}`).then((r) => r.json())]);
+          return JSON.stringify({ zmanim: z.times, week: (h.items ?? []).map((i: any) => ({ title: i.title, date: i.date, category: i.category, yomtov: i.yomtov })) });
+        }
+        if (src === "nfl") {
+          const t = String(a.team || "nyj").toLowerCase();
+          const r = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`)).json();
+          return JSON.stringify({ team: r.team?.displayName, record: r.team?.recordSummary, games: (r.events ?? []).map((e: any) => { const c = e.competitions?.[0]; return { date: e.date, name: e.shortName, status: c?.status?.type?.shortDetail, score: (c?.competitors ?? []).map((x: any) => `${x.team?.abbreviation} ${x.score?.displayValue ?? ""}`).join(" - ") }; }).slice(-8) });
+        }
+        if (src === "sefaria") {
+          const r = await (await fetch(`https://www.sefaria.org/api/v3/texts/${encodeURIComponent(String(a.ref || ""))}?version=english&version=primary`)).json();
+          if (r.error) return "Sefaria: " + r.error;
+          const strip = (x: any): string => (Array.isArray(x) ? x.map(strip).join(" ") : String(x ?? "")).replace(/<[^>]+>/g, "");
+          return JSON.stringify({ ref: r.ref, versions: (r.versions ?? []).map((v: any) => ({ lang: v.language, title: v.versionTitle, text: strip(v.text).slice(0, 6000) })) });
+        }
+        if (src === "news") {
+          const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" }, body: JSON.stringify({ action: "news" }) });
+          return JSON.stringify(await r.json());
+        }
+        return "Unknown source.";
+      } catch (e) { return "Lookup failed: " + (e as Error).message; }
     }
 
     // the card the admin sees before a change runs
@@ -248,6 +360,14 @@ Deno.serve(async (req) => {
       } else if (b.name === "set_setting") details = `${i.key} = ${short(i.value)}`;
       else if (b.name === "set_deadline") details = `${i.writer_id ? "One writer" : "Everyone"}: ${i.due || "back to default"}`;
       else if (b.name === "message_writer") details = i.text;
+      else if (b.name === "my_items_delete") { const it = (await user.from("nota_items").select("kind,title").eq("id", i.id).maybeSingle()).data; details = it ? `${it.kind}: ${it.title}` : `#${i.id}`; }
+      else if (b.name === "google_change") {
+        const a = i.args ?? {};
+        details = i.action === "gmail_send" ? `To: ${a.to ?? "(the sender)"}${a.subject ? "\nSubject: " + a.subject : ""}\n\n${a.text ?? ""}`
+          : i.action === "gmail_modify" ? `${(a.ids ?? []).length} email(s): ${[a.archive && "archive", a.read && "mark read", a.star && "star", a.label && "label " + a.label].filter(Boolean).join(", ")}`
+          : i.action === "cal_add" ? `${a.title}\n${a.start}${a.end ? " to " + a.end : ""}${a.where ? "\n" + a.where : ""}`
+          : `${a.name}\n${short(a.text ?? "")}`;
+      }
       return { id: b.id, name: b.name, summary: String(i.summary || b.name), details };
     }
 
@@ -279,10 +399,11 @@ Deno.serve(async (req) => {
         output_config: { effort: "medium" },
         cache_control: { type: "ephemeral" },
         system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}${row.owner ? " (Moe, the owner)" : ""}.` + memText,
-        tools,
+        tools: [...tools, ...SERVER_TOOLS],
         messages,
       } as any);
       const u = res.usage ?? {}, p = brain.price;
+      cents += Number(u.server_tool_use?.web_search_requests ?? 0) * 1;   // web search = 1 cent each
       cents += ((u.input_tokens ?? 0) * p.in + (u.output_tokens ?? 0) * p.out + (u.cache_read_input_tokens ?? 0) * p.read + (u.cache_creation_input_tokens ?? 0) * p.write) / 1e6 * 100;
       messages.push({ role: "assistant", content: res.content });
       const text = res.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();

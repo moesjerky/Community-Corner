@@ -81,6 +81,7 @@ async function boot(){
   if(!ok){showLogin("This account isn't a Community Corner admin.");await sb.auth.signOut();return}
   A.me.email=session.user.email.toLowerCase();
   const r=(await sb.from('admins').select('owner').ilike('email',A.me.email).maybeSingle()).data||{};A.me.owner=!!r.owner;
+  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');await sb.auth.signOut();return}   // LOCKED: owner only until it's done
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'kc');
   $('who').textContent=A.me.email;

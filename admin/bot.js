@@ -472,3 +472,10 @@ window.addEventListener('load',()=>{
 /* Nota moved to its own page (NOTA v2, /nota/). The NOTA button, "Hey Nota", search Tab and "draft a reply" all go there now. */
 window.openBot=()=>{location.href='../nota/'};
 window.notaAsk=q=>{location.href='../nota/?ask='+encodeURIComponent(q)};
+/* LOCKED: only the owner sees Nota until it's done (so nobody burns the credits) */
+(async()=>{const hide=()=>document.querySelectorAll('[data-go="bot"],[data-nota]').forEach(b=>b.style.display='none');hide();
+  for(let i=0;i<40&&!(window.CC_SB);i++)await new Promise(r=>setTimeout(r,250));
+  const {data:{session}}=await window.CC_SB.auth.getSession();if(!session)return;
+  const r=(await window.CC_SB.from('admins').select('owner').ilike('email',session.user.email).maybeSingle()).data;
+  if(r&&r.owner)document.querySelectorAll('[data-go="bot"],[data-nota]').forEach(b=>b.style.display='');
+  else{window.openBot=()=>{};window.notaAsk=()=>{};new MutationObserver(hide).observe(document.body,{childList:true,subtree:true})}})();
