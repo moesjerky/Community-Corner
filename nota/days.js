@@ -1,6 +1,6 @@
 /* NOTA v2: Days, the calendar. Month + week views, drag to move, type it in plain words.
    Shows: your Nota events + tasks, Google Calendar (once connected), paper dates (column deadline, issue Fridays),
-   Shabbos/Yom Tov (Hebcal, Monsey) and Jets/Chiefs games (ESPN). It shows things; it doesn't plan your day. */
+   Shabbos/Yom Tov (Hebcal, Monsey) and your team's games (ESPN). It shows things; it doesn't plan your day. */
 (()=>{
 const A=window.NA,{$,esc,sb}=A;
 let VIEW=localStorage.getItem('nota-days-view')||'month',CUR=new Date(),EV=[],HC=[];
@@ -20,7 +20,7 @@ A.paperDates=async(t0,t1)=>{
 };
 async function games(t0,t1){
   if(!A.plugOn('nfl'))return [];
-  const teams=[...new Set([A.me.team,'nyj','kc'])].slice(0,2);
+  const teams=A.me.team?[A.me.team]:[];
   const all=[];await Promise.all(teams.map(async t=>{try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`).then(r=>r.json());
     (r.events||[]).forEach(e=>{const d=new Date(e.date);if(d>=t0&&d<t1)all.push({start:e.date,end:new Date(d.getTime()+3.25*3600e3).toISOString(),title:e.shortName,tag:'game',cls:'game'})})}catch(e){}}));
   const seen=new Set();return all.filter(e=>!seen.has(e.title+e.start)&&seen.add(e.title+e.start));
@@ -121,7 +121,7 @@ function wire(c,where){
 }
 async function openEv(x,start){
   const isTask=x&&x.kind==='task';
-  const v=await A.editor({title:isTask?'Task':x?'Event':'New event',del:!!x,fields:[{k:'title',type:'title',label:'What'},{k:'due',type:'datetime-local',label:'Starts'},...(isTask?[]:[{k:'ends',type:'datetime-local',label:'Ends'}]),{k:'allDay',type:'check',label:'All day'},{k:'shared',type:'check',label:'Paper event (shared with Doni)'},{k:'body',type:'area',label:'Notes'}],
+  const v=await A.editor({title:isTask?'Task':x?'Event':'New event',del:!!x,fields:[{k:'title',type:'title',label:'What'},{k:'due',type:'datetime-local',label:'Starts'},...(isTask?[]:[{k:'ends',type:'datetime-local',label:'Ends'}]),{k:'allDay',type:'check',label:'All day'},{k:'shared',type:'check',label:'Paper event (other admins see it)'},{k:'body',type:'area',label:'Notes'}],
     values:x?{...x,due:A.dt(x.due),ends:A.dt(x.ends),allDay:x.data.allDay}:{due:A.dt(start),ends:A.dt(new Date(start.getTime()+3600e3))}});
   if(!v)return;if(v.__delete){await A.del(x.id);draw();return}
   const due=v.due?new Date(v.due):null;if(due&&isHoly(due)&&!confirm('That lands on Shabbos or Yom Tov. Save it anyway?'))return;

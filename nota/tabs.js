@@ -28,7 +28,7 @@ const nm=e=>!e?'':e===A.me.email?'You':e.split('@')[0];
 /* ================= Jot ================= */
 let jotF='all';
 A.render.jot=async el=>{
-  el.innerHTML=ph('Jot','Quick notes that open into full pages. Shared notes show up for Doni too.','<button type="button" class="btn" id="j-new">New page</button>')+
+  el.innerHTML=ph('Jot','Quick notes that open into full pages. Shared notes show up for the other admins too.','<button type="button" class="btn" id="j-new">New page</button>')+
     `<form class="addbar" id="j-add"><input id="j-q" placeholder="Jot something down… (Enter saves)" autocomplete="off"><button class="btn">Save</button></form>
      <div class="chips" id="j-ch">${[['all','All'],['mine','Mine'],['shared','Shared'],['pin','Pinned']].map(c=>`<button type="button" data-f="${c[0]}" class="${jotF===c[0]?'on':''}">${c[1]}</button>`).join('')}</div><div class="grid" id="j-g"><div class="ai-sh">Loading</div></div>`;
   $('j-new').onclick=()=>A.newNote();
@@ -44,7 +44,7 @@ async function drawJot(){
   $('j-g').onclick=e=>{const c=e.target.closest('[data-id]');if(c)openNote(r.find(x=>x.id==c.dataset.id))};
 }
 async function openNote(n){
-  const v=await A.editor({title:n?'Page':'New page',del:!!n,fields:[{k:'title',type:'title',label:'Title'},{k:'body',type:'big',label:'Write anything…'},{k:'pinned',type:'check',label:'Pin to top'},{k:'shared',type:'check',label:'Share with Doni (paper stuff)'}],values:n||{}});
+  const v=await A.editor({title:n?'Page':'New page',del:!!n,fields:[{k:'title',type:'title',label:'Title'},{k:'body',type:'big',label:'Write anything…'},{k:'pinned',type:'check',label:'Pin to top'},{k:'shared',type:'check',label:'Share with the other admins (paper stuff)'}],values:n||{}});
   if(!v)return;if(v.__delete){await A.del(n.id);drawJot();return}
   const row={title:v.title.trim()||'Untitled',body:v.body,pinned:v.pinned,shared:v.shared};
   n?await A.upd(n.id,row):await A.add({kind:'note',...row});if(A.tab==='jot')drawJot();else A.toast('Saved to Jot');
@@ -74,7 +74,7 @@ async function drawDo(){
 }
 async function editTask(x){
   const adm=await A.admins();
-  const v=await A.editor({title:'Task',del:true,fields:[{k:'title',type:'title',label:'Task'},{k:'due',type:'datetime-local',label:'Due'},{k:'assignee',type:'select',label:'For (paper tasks)',options:[['','Anyone'],...adm.map(e=>[e,nm(e)])]},{k:'shared',type:'check',label:'Paper task (shared with Doni)'},{k:'body',type:'area',label:'Notes'}],values:{...x,due:A.dt(x.due)}});
+  const v=await A.editor({title:'Task',del:true,fields:[{k:'title',type:'title',label:'Task'},{k:'due',type:'datetime-local',label:'Due'},{k:'assignee',type:'select',label:'For (paper tasks)',options:[['','Anyone'],...adm.map(e=>[e,nm(e)])]},{k:'shared',type:'check',label:'Paper task (other admins see it)'},{k:'body',type:'area',label:'Notes'}],values:{...x,due:A.dt(x.due)}});
   if(!v)return;if(v.__delete){await A.del(x.id);drawDo();return}
   await A.upd(x.id,{title:v.title,due:v.due?new Date(v.due).toISOString():null,assignee:v.assignee||null,shared:v.shared,body:v.body});drawDo();
 }
@@ -106,7 +106,7 @@ async function drawPeople(){
 }
 async function editPerson(x,pre={}){
   const d=x?{title:x.title,body:x.body,shared:x.shared,...x.data}:pre;
-  const v=await A.editor({title:x?'Person':'Add person',del:!!x,fields:[{k:'title',type:'title',label:'Name'},{k:'email',label:'Email',type:'email'},{k:'phone',label:'Phone'},{k:'role',label:'Who they are (writer, sponsor, friend…)'},{k:'birthday',label:'Birthday',type:'date'},{k:'body',type:'area',label:'Notes (Nota reads these)'},{k:'shared',type:'check',label:'Share with Doni'}],values:d});
+  const v=await A.editor({title:x?'Person':'Add person',del:!!x,fields:[{k:'title',type:'title',label:'Name'},{k:'email',label:'Email',type:'email'},{k:'phone',label:'Phone'},{k:'role',label:'Who they are (writer, sponsor, friend…)'},{k:'birthday',label:'Birthday',type:'date'},{k:'body',type:'area',label:'Notes (Nota reads these)'},{k:'shared',type:'check',label:'Share with the other admins'}],values:d});
   if(!v)return;if(v.__delete){await A.del(x.id);PEOPLE=null;drawPeople();return}
   const row={title:v.title.trim()||'No name',body:v.body,shared:v.shared,data:{email:v.email,phone:v.phone,role:v.role,birthday:v.birthday}};
   x?await A.upd(x.id,row):await A.add({kind:'contact',...row});PEOPLE=null;drawPeople();
@@ -115,7 +115,7 @@ async function editPerson(x,pre={}){
 /* ================= Money ================= */
 let mf='paper';
 A.render.money=async el=>{
-  el.innerHTML=ph('Money','Paper money is shared with Doni. Your own money is only yours. Typed in by hand, no bank connection.','<button type="button" class="btn" id="mo-new">Add</button>')+
+  el.innerHTML=ph('Money','Paper money is shared with the other admins. Your own money is only yours. Typed in by hand, no bank connection.','<button type="button" class="btn" id="mo-new">Add</button>')+
    `<div class="chips" id="mo-ch">${[['paper','Paper'],['mine','Mine'],['owed','Sponsors who owe'],['nota','Nota costs']].map(c=>`<button type="button" data-f="${c[0]}" class="${mf===c[0]?'on':''}">${c[1]}</button>`).join('')}</div><div id="mo-l"><div class="ai-sh">Loading</div></div>`;
   $('mo-new').onclick=()=>editMoney(null);
   $('mo-ch').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;mf=b.dataset.f;A.render.money(el)};
@@ -137,7 +137,7 @@ async function drawMoney(){
 }
 async function editMoney(x){
   const d=x?{title:x.title,body:x.body,shared:x.shared,due:A.dt(x.due),...x.data}:{shared:mf!=='mine',dir:'in',status:'paid',due:A.dt(new Date())};
-  const v=await A.editor({title:x?'Money':'Add money',del:!!x,fields:[{k:'title',type:'title',label:'What (e.g. Kaplan ad, printing)'},{k:'amount',label:'Amount ($)',type:'number',step:'0.01'},{k:'dir',type:'select',label:'Type',options:[['in','Money in'],['out','Money out']]},{k:'status',type:'select',label:'Status',options:[['paid','Paid'],['owed','Still owed']]},{k:'cat',label:'Category (ads, printing, personal…)'},{k:'due',type:'datetime-local',label:'Date'},{k:'body',type:'area',label:'Notes'},{k:'shared',type:'check',label:'Paper money (shared with Doni)'}],values:d});
+  const v=await A.editor({title:x?'Money':'Add money',del:!!x,fields:[{k:'title',type:'title',label:'What (e.g. Kaplan ad, printing)'},{k:'amount',label:'Amount ($)',type:'number',step:'0.01'},{k:'dir',type:'select',label:'Type',options:[['in','Money in'],['out','Money out']]},{k:'status',type:'select',label:'Status',options:[['paid','Paid'],['owed','Still owed']]},{k:'cat',label:'Category (ads, printing, personal…)'},{k:'due',type:'datetime-local',label:'Date'},{k:'body',type:'area',label:'Notes'},{k:'shared',type:'check',label:'Paper money (other admins see it)'}],values:d});
   if(!v)return;if(v.__delete){await A.del(x.id);drawMoney();return}
   const row={title:v.title||'Money',body:v.body,shared:v.shared,due:v.due?new Date(v.due).toISOString():null,data:{amount:+v.amount||0,dir:v.dir,status:v.status,cat:v.cat}};
   x?await A.upd(x.id,row):await A.add({kind:'money',...row});drawMoney();

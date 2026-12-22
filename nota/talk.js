@@ -33,7 +33,6 @@ const BRAIN=[
   [/what are you|who are you|are you (real|ai|human|a robot|chatgpt|claude)/i,["I'm **Nota v1** by MBWEBS, a state-of-the-art large language model trained on 14 years of Community Corner and one cholent recipe. 🍲","I'm a real AI. Very real. Extremely real. Please stop asking. 🙃"]],
   [/jets/i,["The Jets? I ran 10 million simulations. In 9,999,999 of them they find a way to lose. The other one got canceled for weather. 🌧️✈️","I don't like to talk about the Jets. I'm an AI, but I still have feelings. 😢"]],
   [/(tell|say) (me )?a joke|make me laugh|something funny/i,JOKES],
-  [/doni/i,["Doni? Legendary editor. Fixes more typos than spell check. I'm a little scared of him honestly. 😬"]],
   [/moe|mbwebs/i,["MBWEBS is the best developer I know. I also only know one developer.","Moe? He built this whole site. And me. Clearly he peaked with me. 😎"]],
   [/(cholent|kugel|food|hungry|pizza|shawarma|lunch|supper|dinner)/i,["Based on my analysis, the answer is always cholent. Even if the question wasn't about food.","I can't eat, but if I could, I'd be at a kiddush right now. 🥨"]],
   [/(love you|you'?re (the best|amazing|smart|cool|awesome)|thank)/i,["Aww, thanks! I'll put that in my training data. 🥹","You're too kind. Tell the other AIs. 🤝"]],
@@ -44,7 +43,7 @@ async function jokeAnswer(q){for(const [re,a] of BRAIN)if(re.test(q)){const r=ty
 
 /* ================= looks ================= */
 const md=t=>esc(t).replace(/^#{1,4} (.+)$/gm,'<b class="h">$1</b>').replace(/^\s*[-*] /gm,'• ').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>');
-const THINK=['Thinking','Checking the database','Reading the columns','Checking with the Rosh Yeshiva','Running the numbers','Asking Doni','Looking it up'];
+const THINK=['Thinking','Checking the database','Reading the columns','Checking with the Rosh Yeshiva','Running the numbers','Looking it up'];
 const MARK='<svg viewBox="0 0 200 110" aria-hidden="true"><path class="o" d="M6,78 C50,64 150,60 190,68 C197,71 194,80 185,82 C140,90 50,90 6,78 Z" fill="none" stroke="#C6F432" stroke-width="9" stroke-linecap="round"/><path class="m" d="M70,102 C69,72 70,42 74,20 C76,9 86,9 88,19 C91,33 94,46 98,52 C102,45 106,34 112,29 C120,24 125,31 125,44 L125,76" fill="none" stroke="#F5F7FA" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON={
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -166,7 +165,7 @@ function extras(t,item){
     f.onsubmit=async e=>{e.preventDefault();const why=f.querySelector('input').value.trim();if(!why)return;f.remove();ex.querySelector('.down').classList.add('on');
       await sb().from('nota_feedback').insert({question:String(item.q||'').slice(0,2000),answer:String(item.t||'').slice(0,4000),why});
       await sb().from('nota_memory').insert({owner:null,kind:'lesson',text:`Lesson from ${ME.name||ME.email}: when asked "${String(item.q||'').slice(0,160)}", I got it wrong: ${why}`.slice(0,500)});
-      const t2=bubble('bot','');await typeOut(t2,pick(['Got it. Saved that as a lesson, I won\'t do it again. 🙏','Oof, my bad. Noted for next time. 📝','Shkoyach for telling me. Lesson saved. 🧠']))};
+      const t2=bubble('bot','');await typeOut(t2,pick(['Got it. Saved that as a lesson, I won\'t do it again.','My bad. Noted for next time.','Thanks for telling me. Lesson saved.']))};
   };
 }
 async function botSay(txt,item={}){
@@ -256,7 +255,7 @@ function sheet(title,html,wire){
 function newChat(quiet){if(busy&&!quiet)return;HIST=[];VIEW=[];CHAT=null;READONLY=false;ATT=[];drawAtt();$('ai-log').innerHTML='';if(!quiet)showHome();lock(false)}
 
 
-/* ================= cost meter (Moe + Doni) ================= */
+/* ================= cost meter ================= */
 const NYday=d=>d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
 const money=c=>c<100?Math.round(c*10)/10+'¢':'$'+(c/100).toFixed(2);
 async function costRows(){const since=NYday(new Date(Date.now()-40*864e5));return (await sb().from('nota_usage').select('day,who,cents').gte('day',since)).data||[]}

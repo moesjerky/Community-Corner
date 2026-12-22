@@ -83,7 +83,7 @@ async function boot(){
   const r=(await sb.from('admins').select('owner').ilike('email',A.me.email).maybeSingle()).data||{};A.me.owner=!!r.owner;
   if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');await sb.auth.signOut();return}   // LOCKED: owner only until it's done
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
-  A.me.team=A.prefs.team||(A.me.owner?'nyj':'kc');
+  A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
   $('who').textContent=A.me.email;
   $('login').hidden=true;$('app').hidden=false;
   window.openBot();   // start the chat brain (loads ME, brief, recent chats)
@@ -173,9 +173,9 @@ async function wZ(){
   const cl=(s.items||[]).find(i=>i.category==='candles'),hv=(s.items||[]).find(i=>i.category==='havdalah'),pa=(s.items||[]).find(i=>i.category==='parashat');
   fill('w-z',`${pa?`<div style="font:400 26px var(--display);margin-bottom:6px">${esc(pa.title)}</div>`:''}${row('Sof zman Shema (GRA)',t.sofZmanShma)}${row('Chatzos',t.chatzot)}${row('Shkia',t.sunset)}${cl?row('Candle lighting '+new Date(cl.date).toLocaleDateString('en-US',{weekday:'short'}),cl.date):''}${hv?row('Havdalah',hv.date):''}`);
 }
-const TEAMS={nyj:'Jets',kc:'Chiefs'};
 async function wNfl(){
-  const teams=[...new Set([A.me.team,A.me.owner?'kc':'nyj'])].slice(0,2);   // your team first, then the other one
+  if(!A.me.team){fill('w-nfl','<p style="margin:0;color:var(--mut);font-size:13.5px">Pick your team in <b>Plugs</b> → NFL.</p>');return}
+  const teams=[A.me.team];
   const cards=await Promise.all(teams.map(async t=>{
     const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`).then(r=>r.json());
     const evs=(r.events||[]),now=Date.now();
