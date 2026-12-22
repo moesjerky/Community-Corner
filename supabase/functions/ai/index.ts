@@ -54,7 +54,7 @@ You can't delete anything, can't send the subscriber email, and can't change the
 The data:
 - issues: num (issue number), title, date, published (true = live on the site), pages, hebrew, yomtov, tzais, fun (jsonb), sponsors (jsonb), columns (jsonb list of {name, by, img}), emailed_at.
 - subscribers: email, name, phone, address, shul, heard (how they heard about us), unsubscribed (true = left), created_at, welcomed_at, last_event, last_at. Active subscribers = unsubscribed is false.
-- writers: id, name, col (their column), email, active, family (if set, this column uses that writer's PIN), created_at.
+- writers: id, name, col (their column), email, active, family (if set, this column uses that writer's PIN), created_at. Each row is ONE column (one person can have several rows, e.g. Yoel Megadesh has Mega Vort and Mega Mishna). A row with an empty col is an editor, not a column: never count it as a missing column. Count columns in for an issue by rows with a post, out of active rows with a col that aren't skipping.
 - writer_posts: id, writer_id, issue, body (what they sent), file, photo, final (the edited version that runs), title, byline, final_photo, done, due, created_at, seen_at. The newest post per writer per issue is the current one.
 - writer_skips: writer_id, issue (they're skipping that issue).
 - writer_msgs: room (a writer's id, or 'group'), who ('writer'|'editor'), author, body, created_at.
