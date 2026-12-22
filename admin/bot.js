@@ -82,8 +82,8 @@ async function brief(){
     sb().from('visits').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-7*day)),
     sb().from('visits').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-14*day)).lt('at',iso(now-7*day))]);
   const writers=ws.data||[],sent=new Set((posts.data||[]).map(p=>p.writer_id)),skip=new Set((skips.data||[]).map(p=>p.writer_id));
-  const due=writers.filter(w=>!skip.has(w.id));
-  BRIEF={next,newSubs:ns.count||0,inCount:due.filter(w=>sent.has(w.id)).length,total:due.length,late:due.filter(w=>!sent.has(w.id)),inbox:inbox.count||0,views:v1.count||0,lastViews:v2.count||0};
+  const due=writers.filter(w=>!skip.has(w.id)&&(w.col||'').trim());  // editors with no column aren't 'missing'
+  BRIEF={at:Date.now(),next,newSubs:ns.count||0,inCount:due.filter(w=>sent.has(w.id)).length,total:due.length,late:due.filter(w=>!sent.has(w.id)),inbox:inbox.count||0,views:v1.count||0,lastViews:v2.count||0};
   return BRIEF;
 }
 /* candle lighting in Monsey (sunset - 18 min), for the Friday countdown */
@@ -232,7 +232,9 @@ async function drawHome(){
   const b=BRIEF;$('ai-brief').innerHTML=b?briefLine(b):'<span class="ai-sh">Checking today\'s numbers</span>';
   const i=idea(b);$('ai-idea').innerHTML=i?`<button type="button">${i.t} <span>→</span></button>`:'';if(i)$('ai-idea').firstChild.onclick=()=>ask(i.q);
   drawRecent();
+  // numbers older than 2 minutes get refreshed in the background (columns come in all day)
   if(!b){try{await brief();drawHome()}catch(e){$('ai-brief').textContent=''}}
+  else if(Date.now()-b.at>12e4){try{await brief();if($('v-bot').classList.contains('home')){$('ai-brief').innerHTML=briefLine(BRIEF)}}catch(e){}}
 }
 async function drawRecent(){
   const r=(await sb().from('nota_chats').select('id,title,owner,updated_at').order('updated_at',{ascending:false}).limit(ME.owner?30:6)).data||[];
