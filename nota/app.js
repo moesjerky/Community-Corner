@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
 const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','requests'];
-const PANES=['days','mail','jot','do','plugs','people','money','later'];
+const PANES=['days','mail','jot','do','plugs','people','money','later','requests'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
 /* ---------- small helpers everyone uses ---------- */
