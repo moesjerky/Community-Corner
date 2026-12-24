@@ -188,8 +188,8 @@ tools.push(
   },
   {
     name: "code_request",
-    description: "Propose a change to the site's code. It does NOT go live: it becomes a request (a GitHub pull request) that only Moe can Accept in Nota > Requests. edits: list of {path, find, replace} (find = an exact piece of the CURRENT file that appears exactly once; copy it from code_read without the line numbers), or {path, content} for a whole new file, or {path, delete: true}. Keep changes small and exact; match the file's existing style.",
-    input_schema: { type: "object", properties: { title: { type: "string", description: "short, like 'Remove the caricature from the writers page'" }, why: { type: "string", description: "1-3 plain sentences: what changes and why" }, edits: { type: "array", items: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, content: { type: "string" }, delete: { type: "boolean" } }, required: ["path"] } } }, required: ["title", "why", "edits"] },
+    description: "Propose a change to the site's code. It does NOT go live: it becomes a request (a GitHub pull request) that only Moe can Accept in Nota > Requests. edits: list of {path, find, replace} (find = an exact piece of the CURRENT file that appears exactly once; copy it from code_read without the line numbers), or {path, content} for a whole new file, or {path, delete: true}, or {path, image: N} to put the Nth picture they sent in this chat (1 = first) on the site as that file (e.g. img/sponsors/kosher-mart.jpg; use .jpg for photos, .png for logos), then add an edit that shows it on the right page. NEW PAGES: give the whole file as content, copy the head, header, fonts, colors and footer from a similar existing page (code_read it first) so it matches the site, and link it from the menu or the page they name. Keep changes small and exact; match the file's existing style.",
+    input_schema: { type: "object", properties: { title: { type: "string", description: "short, like 'Remove the caricature from the writers page'" }, why: { type: "string", description: "1-3 plain sentences: what changes and why" }, edits: { type: "array", items: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, content: { type: "string" }, delete: { type: "boolean" }, image: { type: "integer", description: "Nth picture from this chat (1 = first)" } }, required: ["path"] } } }, required: ["title", "why", "edits"] },
   },
   {
     name: "lookup",
@@ -336,7 +336,14 @@ Deno.serve(async (req) => {
         }
       }
       if (name === "code" || name === "code_request") {
-        const args = name === "code" ? { ...(input.args ?? {}), action: input.action } : { action: "code_request", title: input.title, why: input.why, edits: input.edits };
+        // pictures from this chat ("image": N) become real files: swap in the picture's data
+        const pics: string[] = [];
+        for (const m of messages) if (m.role === "user" && Array.isArray(m.content)) for (const c of m.content) if (c.type === "image" && c.source?.type === "base64") pics.push(c.source.data);
+        let edits = input.edits;
+        if (name === "code_request" && Array.isArray(edits)) {
+          for (const e of edits) if (e.image != null) { const d = pics[Number(e.image) - 1]; if (!d) return `There's no picture #${e.image} in this chat (I can see ${pics.length}). Ask them to send it again.`; e.base64 = d; delete e.image; }
+        }
+        const args = name === "code" ? { ...(input.args ?? {}), action: input.action } : { action: "code_request", title: input.title, why: input.why, edits };
         const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" }, body: JSON.stringify(args) });
         const j = await r.json().catch(() => ({ error: "Code robot didn't answer." }));
         if (j.text) return `${j.path} (${j.lines} lines, showing ${j.showing}):\n${j.text}`;

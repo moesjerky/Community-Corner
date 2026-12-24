@@ -341,13 +341,18 @@ async function codeRequest(who: string, b: any) {
     }
     const cur = byPath.get(path)!;
     if (e.delete) { if (cur.old === null) throw new Oops(`${path} doesn't exist.`); cur.text = null; continue; }
+    if (typeof e.base64 === "string") {   // a picture (sponsor ad, photo) from the chat
+      if (!/\.(jpe?g|png|webp|gif|svg)$/i.test(path)) throw new Oops(`${path}: pictures need a .jpg, .png, .webp or .gif name.`);
+      if (e.base64.length > 4_000_000) throw new Oops("That picture is too big (over about 3 MB).");
+      (cur as any).bin = e.base64.replace(/^data:[^,]+,/, ""); cur.text = "\u0000picture"; continue;
+    }
     if (typeof e.content === "string") { cur.text = e.content; continue; }
     if (cur.text === null) throw new Oops(`${path} doesn't exist; give the whole file as content to make it.`);
     const find = String(e.find ?? ""), n = find ? cur.text.split(find).length - 1 : 0;
     if (n !== 1) throw new Oops(`In ${path}, the "find" text shows up ${n} times (must be exactly once). Read the file again and use a longer, exact piece.`);
     cur.text = cur.text.replace(find, () => String(e.replace ?? ""));
   }
-  for (const [p, f] of byPath) { const bad = f.text !== null && jsOk(p, f.text); if (bad) throw new Oops(bad); }
+  for (const [p, f] of byPath) { const bad = f.text !== null && !(f as any).bin && jsOk(p, f.text); if (bad) throw new Oops(bad); }
   // 2) branch + commits + pull request
   const slug = String(b.title ?? "change").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
   const branch = `nota/${Date.now().toString(36)}-${slug || "change"}`;
@@ -357,7 +362,7 @@ async function codeRequest(who: string, b: any) {
   for (const [p, f] of byPath) {
     if (f.text === f.old) continue;
     if (f.text === null) await gh(`/repos/${REPO}/contents/${p}`, { method: "DELETE", body: JSON.stringify({ message: `Nota: delete ${p}`, sha: f.blob, branch }) });
-    else await gh(`/repos/${REPO}/contents/${p}`, { method: "PUT", body: JSON.stringify({ message: `Nota: ${b.title ?? "change"} (${p})`, content: b64(f.text), branch, ...(f.blob ? { sha: f.blob } : {}) }) });
+    else await gh(`/repos/${REPO}/contents/${p}`, { method: "PUT", body: JSON.stringify({ message: `Nota: ${b.title ?? "change"} (${p})`, content: (f as any).bin ?? b64(f.text), branch, ...(f.blob ? { sha: f.blob } : {}) }) });
     files.push({ path: p, kind: f.text === null ? "deleted" : f.old === null ? "new" : "changed" });
   }
   if (!files.length) { await gh(`/repos/${REPO}/git/refs/heads/${branch}`, { method: "DELETE" }).catch(() => {}); throw new Oops("Those edits don't change anything."); }
