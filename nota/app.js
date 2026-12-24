@@ -75,7 +75,7 @@ addEventListener('nota-mode',e=>{if(!$('v-bot').hidden){A.tab=e.detail==='home'?
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;A.click();go(b.dataset.t)});
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&t!==A.tab)go(t)});
 // number keys 1-7 jump tabs when not typing
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.target.isContentEditable)return;
+addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||$('app').hidden)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.target.isContentEditable)return;
   const n=+e.key;if(n>=1&&n<=7){go(TABS[n-1])}});
 
 /* ---------- login ---------- */
@@ -86,7 +86,7 @@ async function boot(){
   if(!ok){showLogin("This account isn't a Community Corner admin. Log in with an admin account.");return}
   A.me.email=session.user.email.toLowerCase();
   const r=(await sb.from('admins').select('owner').ilike('email',A.me.email).maybeSingle()).data||{};A.me.owner=!!r.owner;
-  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');$('lf').querySelectorAll('label,button[type=submit]').forEach(x=>x.hidden=true);return}   // LOCKED: owner only until it's done (don't sign them out of the admin)
+  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');$('ppad').hidden=$('pdots').hidden=true;$('pf').querySelector('p').hidden=true;return}   // LOCKED: owner only until it's done (don't sign them out of the admin)
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
   $('who').textContent=A.me.email;
@@ -101,7 +101,38 @@ async function boot(){
 (async()=>{try{const r=await fetch(window.CC_URL+'/auth/v1/settings',{headers:{apikey:window.CC_KEY}}).then(r=>r.json());
   if(r.external&&r.external.google){$('lg').hidden=false;$('lor').hidden=false}}catch(e){}})();
 $('lg').onclick=async()=>{$('lm').textContent='';const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)$('lm').textContent=error.message};
-function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lm').textContent=msg||'';$('lmark').innerHTML=NOTA.mark}
+function showLogin(msg){$('app').hidden=true;$('login').hidden=false;$('lm').textContent=$('pm').textContent=msg||'';$('lmark').innerHTML=$('pmark').innerHTML=NOTA.mark;
+  setTimeout(()=>{if(!$('pf').hidden)$('pf').focus()},50)}
+/* PIN pad: 4 digits sends it. Mouse, touch or the number keys. Email + password stays as a backup. */
+let PIN='';
+function paintDots(){[...$('pdots').children].forEach((d,i)=>d.classList.toggle('on',i<PIN.length))}
+async function pinGo(){
+  const pf=$('pf');pf.classList.add('busy');$('pm').style.color='var(--mut)';$('pm').textContent='Checking…';
+  try{
+    const r=await fetch(window.CC_URL+'/functions/v1/nota',{method:'POST',headers:{'Content-Type':'application/json',apikey:window.CC_KEY,Authorization:'Bearer '+window.CC_KEY},body:JSON.stringify({action:'pin_login',pin:PIN})}).then(r=>r.json());
+    if(r.error)throw new Error(r.error);
+    const {error}=await sb.auth.verifyOtp({token_hash:r.token_hash,type:'magiclink'});
+    if(error)throw new Error('Login broke: '+error.message);
+    $('pdots').classList.add('ok');$('pm').textContent='';A.click&&A.click();
+    setTimeout(()=>{$('pdots').classList.remove('ok');PIN='';paintDots();pf.classList.remove('busy');boot()},250);
+  }catch(e){
+    $('pm').style.color='';$('pm').textContent=e.message;PIN='';paintDots();pf.classList.remove('busy');
+    pf.classList.remove('shake');void pf.offsetWidth;pf.classList.add('shake');navigator.vibrate&&navigator.vibrate(120);
+  }
+}
+function pinKey(k){
+  if($('pf').classList.contains('busy'))return;
+  if(k==='mail'){$('pf').hidden=true;$('lf').hidden=false;$('le').focus();return}
+  if(k==='del'){PIN=PIN.slice(0,-1);paintDots();return}
+  if(PIN.length>=4)return;
+  PIN+=k;paintDots();$('pm').textContent='';
+  if(PIN.length===4)pinGo();
+}
+$('ppad').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pinKey(b.dataset.k)};
+addEventListener('keydown',e=>{if($('login').hidden||$('pf').hidden||$('ppad').hidden)return;
+  if(/^\d$/.test(e.key)){pinKey(e.key);const b=$('ppad').querySelector(`[data-k="${e.key}"]`);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}
+  else if(e.key==='Backspace')pinKey('del')});
+$('lpin').onclick=()=>{$('lf').hidden=true;$('pf').hidden=false;$('pm').textContent=''};
 $('lf').onsubmit=async e=>{e.preventDefault();$('lm').textContent='Logging in…';
   const {error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});
   if(error){$('lm').textContent='Wrong email or password.';return}$('lm').textContent='';boot()};

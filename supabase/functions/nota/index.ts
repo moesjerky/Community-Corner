@@ -5,7 +5,8 @@
 // POST { action, ... } with the admin's login (Authorization header). Actions:
 //   config, google_start, google_disconnect, gmail_list, gmail_read, gmail_draft, gmail_send, gmail_modify,
 //   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news,
-//   code_files, code_read, code_search, code_request, code_requests, code_diff, code_accept, code_reject, code_undo
+//   code_files, code_read, code_search, code_request, code_requests, code_diff, code_accept, code_reject, code_undo,
+//   pin_set, pin_status, and pin_login (no login needed: { pin } -> one-time code)
 // GET ?code=&state=  <- Google sends the browser back here after "Allow".
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_TOKEN (Moe adds them; until then those show "needs setup").
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -405,6 +406,70 @@ async function codeDecide(who: string, id: number, what: string) {
   return { ok: true, request: r };
 }
 
+/* ---------------- PIN login ----------------
+   Each admin can have a 4-digit PIN. Saved as HMAC(server key, email:pin) in settings "nota_pins", so nobody can
+   work a PIN out from the database. Wrong tries: 5 per address then 15 min lock, and 30 wrong in an hour pauses PIN login
+   for everyone. A right PIN returns a one-time login code the page trades for a normal session (so it remembers you). */
+const te = new TextEncoder();
+async function pinHash(email: string, pin: string) {
+  const k = await crypto.subtle.importKey("raw", te.encode(SERVICE), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, te.encode("nota-pin:" + email.toLowerCase() + ":" + pin));
+  return [...new Uint8Array(s)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function getSet(key: string) { return (await db.from("settings").select("value").eq("key", key).maybeSingle()).data?.value; }
+async function putSet(key: string, value: unknown) { await db.from("settings").upsert({ key, value }); }
+type Pin = { email: string; hash: string; set_at: string };
+async function pinList(): Promise<Pin[]> { return ((await getSet("nota_pins")) as any)?.list ?? []; }
+
+async function pinLogin(req: Request, pin: string) {
+  pin = String(pin ?? "").trim();
+  if (!/^\d{4}$/.test(pin)) throw new Oops("Type your 4-digit PIN.");
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "?";
+  const now = Date.now();
+  const T: any = (await getSet("nota_pin_tries")) ?? {};
+  T.ips = Object.fromEntries(Object.entries(T.ips ?? {}).filter(([, v]: any) => v.until > now || now - (v.last ?? 0) < 3600e3));
+  T.all = (T.all ?? []).filter((t: number) => now - t < 3600e3);
+  const me = T.ips[ip] ?? { n: 0, until: 0, last: 0 };
+  if (me.until > now) throw new Oops(`Too many wrong tries. Try again in ${Math.ceil((me.until - now) / 60000)} min.`);
+  if (T.all.length >= 30) throw new Oops("PIN login is paused for a bit (too many wrong tries). Use email, or try later.");
+  let hit: Pin | null = null;
+  for (const p of await pinList()) if (p.hash === await pinHash(p.email, pin)) { hit = p; break; }
+  if (!hit) {
+    me.n = (me.n ?? 0) + 1; me.last = now;
+    if (me.n >= 5) { me.until = now + 15 * 60e3; me.n = 0; }
+    T.ips[ip] = me; T.all.push(now);
+    await putSet("nota_pin_tries", T);
+    throw new Oops(me.until > now ? "Wrong PIN. Locked for 15 minutes." : `Wrong PIN. ${5 - me.n} ${5 - me.n === 1 ? "try" : "tries"} left.`);
+  }
+  if (T.ips[ip]) { delete T.ips[ip]; await putSet("nota_pin_tries", T); }
+  const still = (await db.from("admins").select("email").ilike("email", hit.email).maybeSingle()).data;
+  if (!still) throw new Oops("That PIN's account isn't an admin anymore.");
+  const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email: hit.email });
+  if (error || !data?.properties?.hashed_token) throw new Oops("Couldn't log you in: " + (error?.message ?? "no code"));
+  return { email: hit.email, token_hash: data.properties.hashed_token };
+}
+async function pinSet(who: string, b: any) {
+  const owner = await isOwner(who);
+  const email = String(b.email ?? who).toLowerCase().trim();
+  if (email !== who && !owner) throw new Oops("Only Moe can set other people's PINs.");
+  if (!(await db.from("admins").select("email").ilike("email", email).maybeSingle()).data) throw new Oops("That email isn't an admin.");
+  const list = (await pinList()).filter((p) => p.email !== email);
+  if (b.clear) { await putSet("nota_pins", { list }); return { ok: true, cleared: email }; }
+  const pin = String(b.pin ?? "").trim();
+  if (!/^\d{4}$/.test(pin)) throw new Oops("A PIN is 4 numbers.");
+  if (/^(\d)\1+$/.test(pin) || "0123456789".includes(pin) || "9876543210".includes(pin)) throw new Oops("Too easy to guess. Pick another PIN.");
+  for (const p of list) if (p.hash === await pinHash(p.email, pin)) throw new Oops("Someone else already has that PIN. Pick another.");
+  list.push({ email, hash: await pinHash(email, pin), set_at: new Date().toISOString() });
+  await putSet("nota_pins", { list });
+  return { ok: true, email };
+}
+async function pinStatus(who: string) {
+  const owner = await isOwner(who);
+  const pins = await pinList();
+  const admins = owner ? ((await db.from("admins").select("email,owner")).data ?? []) : [{ email: who }];
+  return { owner, people: admins.map((a: any) => ({ email: String(a.email).toLowerCase(), has: pins.some((p) => p.email === String(a.email).toLowerCase()) })) };
+}
+
 /* ---------------- the door ---------------- */
 export async function run(who: string, b: any) {
   switch (b.action) {
@@ -438,6 +503,8 @@ export async function run(who: string, b: any) {
     case "code_accept": return await codeDecide(who, Number(b.id), "accept");
     case "code_reject": return await codeDecide(who, Number(b.id), "reject");
     case "code_undo": return await codeDecide(who, Number(b.id), "undo");
+    case "pin_set": return await pinSet(who, b);
+    case "pin_status": return await pinStatus(who);
     default: throw new Oops("Unknown action.");
   }
 }
@@ -450,6 +517,8 @@ Deno.serve(async (req) => {
     return new Response("Nota v2 by MBWEBS", { status: 200 });
   }
   try {
+    const b = await req.json().catch(() => ({}));
+    if (b.action === "pin_login") return json(await pinLogin(req, b.pin));   // the only thing you can do without a login
     let who = "";
     const auth = req.headers.get("Authorization") ?? "";
     if (auth === `Bearer ${SERVICE}` && req.headers.get("x-nota-who")) who = String(req.headers.get("x-nota-who")).toLowerCase();   // the ai robot, on someone's behalf
@@ -461,7 +530,6 @@ Deno.serve(async (req) => {
       if (!ok) return json({ error: "Admins only." }, 403);
       who = email;
     }
-    const b = await req.json().catch(() => ({}));
     return json(await run(who, b));
   } catch (e) {
     return json({ error: e instanceof Oops ? e.message : "Something broke: " + (e as Error).message }, e instanceof Oops ? 400 : 500);

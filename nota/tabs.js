@@ -199,6 +199,15 @@ A.render.plugs=async el=>{
     else if(p.team)body=`<div class="bt"><select id="pl-team" style="width:auto">${[['nyj','Jets'],['kc','Chiefs'],['nyg','Giants'],['buf','Bills'],['phi','Eagles'],['dal','Cowboys'],['ne','Patriots']].map(t=>`<option value="${t[0]}" ${A.me.team===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>`;
     const sw=p.google||needs?'':`<label class="sw"><input type="checkbox" data-k="${p.k}" ${A.plugOn(p.k)?'checked':''}><span></span></label>`;
     return `<div class="plug${on?' on':''}"><h3>${esc(p.n)}${sw}</h3><span class="st${needs||st==='Needs setup'?' need':''}">${st}</span><p>${esc(p.d)}</p>${body}</div>`}).join('');
+  // PIN login card (first): set your own PIN; Moe can set anyone's
+  try{const ps=await A.backend('pin_status');
+    const rows=ps.people.map(p=>`<div class="li" data-pe="${esc(p.email)}"><span>${esc(p.email===A.me.email?'You':p.email)}</span><span class="s">${p.has?'PIN set':'no PIN'}</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password" placeholder="4 numbers" style="width:110px;padding:6px 8px"><button type="button" class="btn sm" data-pin-save>${p.has?'Change':'Set'}</button>${p.has?'<button type="button" class="x" data-pin-clear>Remove</button>':''}</div>`).join('');
+    $('pl').insertAdjacentHTML('afterbegin',`<div class="plug on"><h3>PIN login</h3><span class="st">${ps.people.filter(p=>p.has).length} set</span><p>Log into Nota with 4 numbers instead of email + password. 5 wrong tries locks it for 15 minutes.${ps.owner?' You can set everyone\'s.':''}</p>${rows}</div>`)}catch(e){}
+  $('pl').addEventListener('click',async e=>{const row=e.target.closest('[data-pe]');if(!row)return;const email=row.dataset.pe;
+    if(e.target.closest('[data-pin-save]')){const pin=row.querySelector('input').value.trim();if(!/^\d{4}$/.test(pin)){A.toast('A PIN is 4 numbers.');return}
+      try{await A.backend('pin_set',{email,pin});A.toast('PIN saved');A.render.plugs(el)}catch(err){A.toast(err.message)}}
+    if(e.target.closest('[data-pin-clear]')){if(!await A.confirm(`Remove the PIN for ${email===A.me.email?'you':email}?`))return;
+      try{await A.backend('pin_set',{email,clear:true});A.toast('PIN removed');A.render.plugs(el)}catch(err){A.toast(err.message)}}});
   $('pl').onchange=async e=>{if(e.target.dataset.k){A.prefs.plugs={...(A.prefs.plugs||{}),[e.target.dataset.k]:e.target.checked};await A.savePrefs();A.click();A.render.plugs(el)}
     if(e.target.id==='pl-team'){A.prefs.team=A.me.team=e.target.value;await A.savePrefs();A.toast('Team saved')}};
   $('pl').onclick=async e=>{if(e.target.closest('[data-gc]'))A.googleConnect();const x=e.target.closest('[data-gx]');if(x){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Sure?';return}await A.backend('google_disconnect',{email:x.dataset.gx});A.render.plugs(el)}};
@@ -225,7 +234,7 @@ async function openReq(id,owner,el){
   document.body.append(s);const close=()=>s.remove();s.onclick=e=>{if(e.target===s||e.target.closest('[data-a="x"]'))close()};
   let r;try{r=await A.backend('code_diff',{id})}catch(e){s.querySelector('.ed-body').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
   const lines=p=>String(p).split('\n').map(l=>`<div class="${l.startsWith('@@')?'h':l[0]==='+'?'a':l[0]==='-'?'d':''}">${esc(l)}</div>`).join('');
-  const act=r.status==='open'?(owner?'<button type="button" class="btn big" data-do="accept">Accept: put it live</button><button type="button" class="btn alt" data-do="reject">Reject</button>':'<span style="color:var(--mut)">Waiting for Moe to accept.</span>')
+  const act=r.status==='open'?(owner?'<button type="button" class="btn btn-xl" data-do="accept">Accept: put it live</button><button type="button" class="btn alt" data-do="reject">Reject</button>':'<span style="color:var(--mut)">Waiting for Moe to accept.</span>')
     :r.status==='merged'?(owner?'<button type="button" class="btn alt" data-do="undo">Undo (put the old version back)</button>':''):'';
   s.querySelector('.ed-body').innerHTML=`<div style="font:400 30px/1.1 var(--display)">${esc(r.title)}</div>
     <div style="color:var(--mut);font-size:14px">${esc(r.why)}</div>
