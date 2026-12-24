@@ -280,7 +280,9 @@ function newChat(quiet){if(busy&&!quiet)return;HIST=[];VIEW=[];CHAT=null;READONL
 const NYday=d=>d.toLocaleDateString('en-CA',{timeZone:'America/New_York'});
 const money=c=>c<100?Math.round(c*10)/10+'¢':'$'+(c/100).toFixed(2);
 async function costRows(){const since=NYday(new Date(Date.now()-40*864e5));return (await sb().from('nota_usage').select('day,who,cents').gte('day',since)).data||[]}
-async function paintCost(){try{const r=await costRows(),t=NYday(new Date());const c=r.filter(x=>x.day===t).reduce((a,x)=>a+Number(x.cents),0);const b=$('ai-cost');b.textContent=money(c)+' today';b.classList.toggle('hot',c>=100)}catch(e){}}
+async function paintCost(){try{const r=await costRows(),t=NYday(new Date());const c=r.filter(x=>x.day===t).reduce((a,x)=>a+Number(x.cents),0);const b=$('ai-cost'),cr=window.NA&&NA.credits;   // credits left (1 credit = 1 cent); used today in the tooltip
+  if(cr){b.textContent=Math.max(0,Math.floor(cr.left))+' credits';b.title=Math.round(c)+' used today';b.classList.toggle('hot',cr.granted&&cr.left/cr.granted<=.25)}else{b.textContent=Math.round(c)+' credits today';b.classList.remove('hot')}}catch(e){}}
+addEventListener('nota-credits',()=>paintCost());
 async function costSheet(){
   const r=await costRows(),now=new Date(),t=NYday(now),m=t.slice(0,7);
   const sum=f=>r.filter(f).reduce((a,x)=>a+Number(x.cents),0);
