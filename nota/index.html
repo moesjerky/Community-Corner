@@ -311,6 +311,8 @@ main{min-width:0;position:relative}
 .pv-frame{background:#fff;display:flex;justify-content:center;min-height:200px}
 .pv-frame iframe{height:62vh;border:0;background:#fff;transition:width .25s}
 .pv-frame .ai-sh,.pv-frame .empty{color:#333}
+.mcr{display:none}
+@media(max-width:860px){.mcr{display:inline-flex;align-items:baseline;gap:4px;flex:none;margin:0 8px 0 0;background:none;border:2px solid var(--lime);color:var(--mut);font:600 11px var(--body);padding:3px 8px;cursor:pointer}.mcr b{font:400 18px var(--display);color:var(--lime)}.mcr.low{border-color:#FF4D4D}.mcr.low b{color:#FF4D4D}}
 /* the admin inside Nota */
 .admin-pane{padding:0!important;max-width:none!important}
 .admin-pane iframe{display:block;width:100%;height:100vh;border:0;background:var(--bg)}
@@ -451,7 +453,7 @@ window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
 <script src="talk.js?v=7"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="tabs.js?v=8"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>
