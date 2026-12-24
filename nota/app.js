@@ -4,7 +4,8 @@
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
-const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests'];
+const ADMIN={issues:'list',inbox:'inbox',writers:'writers',sponsors:'spons',fun:'funs',subscribers:'subs',settings:'settings'};   // admin sections inside Nota
+const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests',...Object.keys(ADMIN)];
 const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
@@ -65,6 +66,7 @@ function go(t,quiet){
   if(!TABS.includes(t))t='desk';A.tab=t;paint(t);
   const chatSide=t==='desk'||t==='talk';
   $('v-bot').hidden=!chatSide;PANES.forEach(p=>$('p-'+p).hidden=p!==t);
+  $('p-admin').hidden=!ADMIN[t];if(ADMIN[t])adminGo(ADMIN[t]);
   if(!quiet){if(t==='desk')NOTA.home();if(t==='talk')NOTA.chat()}
   if(!chatSide&&A.render[t])A.render[t]($('p-'+t));
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
@@ -78,6 +80,14 @@ addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&t!==A.ta
 addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||$('app').hidden)return;const tg=e.target.tagName;if(tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||e.target.isContentEditable)return;
   const n=+e.key;if(n>=1&&n<=7){go(TABS[n-1])}});
 
+/* ---------- the admin, inside Nota: one frame, Nota's sidebar picks the section ---------- */
+let adminReady=false;
+function adminGo(sec){
+  const box=$('p-admin');let f=box.querySelector('iframe');
+  if(!f){f=document.createElement('iframe');f.title='Community Corner admin';f.src='../admin/?embed=1#'+sec;box.append(f);f.onload=()=>{adminReady=true};return}
+  if(adminReady)f.contentWindow.postMessage({go:sec},location.origin);else f.src='../admin/?embed=1#'+sec;
+}
+A.adminGo=adminGo;
 /* ---------- login ---------- */
 async function boot(){
   const {data:{session}}=await sb.auth.getSession();
@@ -294,3 +304,5 @@ async function wRecap(){
 addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk(true)},5*60e3)});
 addEventListener('load',()=>{$('smark').innerHTML=NOTA.mark;boot()});
 })();
+/* Inbox badge: website messages not marked done yet */
+addEventListener('nota-ready',async()=>{try{const {count}=await sb.from('submissions').select('id',{count:'exact',head:true}).eq('done',false);const b=$('ib-n');if(b){b.hidden=!count;b.textContent=count}}catch(e){}});

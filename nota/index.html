@@ -311,6 +311,10 @@ main{min-width:0;position:relative}
 .pv-frame{background:#fff;display:flex;justify-content:center;min-height:200px}
 .pv-frame iframe{height:62vh;border:0;background:#fff;transition:width .25s}
 .pv-frame .ai-sh,.pv-frame .empty{color:#333}
+/* the admin inside Nota */
+.admin-pane{padding:0!important;max-width:none!important}
+.admin-pane iframe{display:block;width:100%;height:100vh;border:0;background:var(--bg)}
+@media(max-width:860px){.admin-pane iframe{height:calc(100vh - 54px)}}
 /* credits gauge (sidebar) + Upgrade sheet */
 .gauge{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 8px;width:100%;background:var(--s1);border:2px solid var(--line);padding:10px 12px;cursor:pointer;text-align:left;color:var(--text);transition:border-color .12s,transform .12s,box-shadow .12s}
 .gauge:hover{border-color:var(--lime);transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--lime)}
@@ -385,6 +389,13 @@ main{min-width:0;position:relative}
       <button type="button" data-t="money">Money</button>
       <button type="button" data-t="later">Later</button>
       <button type="button" data-t="stats">Stats</button>
+      <button type="button" data-t="issues">Issues</button>
+      <button type="button" data-t="inbox">Inbox<i id="ib-n" hidden></i></button>
+      <button type="button" data-t="writers">Writers</button>
+      <button type="button" data-t="sponsors">Sponsors</button>
+      <button type="button" data-t="fun">Fun Stuff</button>
+      <button type="button" data-t="subscribers">Subscribers</button>
+      <button type="button" data-t="settings">Settings</button>
       <button type="button" data-t="requests">Requests<i id="rq-n" hidden></i></button>
       <span class="sep">Tools</span>
       <button type="button" id="k-open">Search<kbd>⌘K</kbd></button>
@@ -427,6 +438,7 @@ main{min-width:0;position:relative}
     <section class="pane" id="p-money" hidden></section>
     <section class="pane" id="p-later" hidden></section>
     <section class="pane" id="p-stats" hidden></section>
+    <section class="pane admin-pane" id="p-admin" hidden></section>
     <section class="pane" id="p-requests" hidden></section>
   </main>
 </div>
@@ -439,7 +451,7 @@ window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
 <script src="talk.js?v=7"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 <script src="tabs.js?v=8"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>

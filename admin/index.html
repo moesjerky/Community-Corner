@@ -573,6 +573,22 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
 .act-i button{position:absolute;right:0;top:12px;background:none;border:1px solid #39404C;color:#D9DEE6;font:600 12px var(--body);padding:5px 9px;cursor:pointer}
 .act-i button:hover,.act-i button.arm{border-color:#FF5A5F;color:#FF5A5F}
 .act-u{font-size:11px;color:#8A93A3}
+
+/* ---- embed mode (inside Nota): black + lime, no header ---- */
+html.embed{--paper:#0E1116;--card:#171C23;--ink:#F5F7FA;--muted:#9AA4B1;--line:#2A313B;--gold:#C6F432}
+html.embed body{background:#0E1116;color:#F5F7FA}
+html.embed .head{display:none!important}
+html.embed main.wrap{max-width:none;padding:26px 34px 60px}
+html.embed .card{background:#171C23;border:2px solid #2A313B}
+html.embed input,html.embed textarea,html.embed select{background:#0E1116;color:#F5F7FA;border-color:#3A424D}
+html.embed input:focus,html.embed textarea:focus,html.embed select:focus{border-color:#C6F432;outline:0}
+html.embed .btn{background:#C6F432;color:#0E1116}
+html.embed .btn.alt{background:none;color:#F5F7FA;border-color:#F5F7FA}
+html.embed .btn.alt:hover{background:#C6F432;color:#0E1116;border-color:#C6F432}
+html.embed a{color:#C6F432}
+html.embed h1,html.embed h2,html.embed h3{color:#F5F7FA}
+html.embed table th{color:#9AA4B1}
+html.embed tr:hover td{background:rgba(198,244,50,.05)}
 </style>
 </head>
 <body>
@@ -928,8 +944,10 @@ async function start(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$('nav').hidden=true;show('login');return}
   const {data,error}=await sb.rpc('is_admin');
-  if(error||!data){$('nav').hidden=true;show('login');say('l-msg',"This account isn't on the admin list. Ask Moe to add your email.",'err');await sb.auth.signOut();return}
-  $('nav').hidden=false;loadList();inboxCount().catch(()=>{});
+  if(error||!data){$('nav').hidden=true;show('login');say('l-msg',"This account isn't on the admin list. Ask Moe to add your email.",'err');await sb.auth.signOut({scope:'local'});return}
+  $('nav').hidden=false;
+  if(EMBED&&location.hash.length>1&&location.hash!=='#list')goSec(location.hash.slice(1));else loadList();
+  inboxCount().catch(()=>{});
 }
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')show('reset')});
 $('v-login').onsubmit=async e=>{
@@ -950,8 +968,13 @@ $('v-reset').onsubmit=async e=>{
   if(error){say('r-msg','Password must be at least 8 characters.','err');return}
   say('r-msg','Password saved.','ok');setTimeout(start,800);
 };
-$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('logout').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters,bot:()=>window.openBot()})[b.dataset.go]());
+/* ---------- inside Nota: ?embed=1#inbox shows one section, no header, Nota colors; Nota's sidebar switches sections ---------- */
+const EMBED=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
+function goSec(v){const f={list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters}[v];if(f)f()}
+if(EMBED){document.documentElement.classList.add('embed');
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.go)goSec(e.data.go)});}
 
 /* ---------- Fun Stuff check ---------- */
 async function loadFuns(){
@@ -2033,6 +2056,6 @@ $('fix-meta').onclick=async()=>{
 
 start();
 </script>
-<script src="tools.js?v=2"></script><script src="bot.js?v=7"></script>
+<script src="tools.js?v=2"></script><script src="bot.js?v=8"></script>
 </body>
 </html>
