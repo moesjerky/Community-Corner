@@ -154,9 +154,6 @@
 .ai-conf{position:fixed;inset:0;pointer-events:none;z-index:100}
 /* phone: Nota takes the whole screen */
 @media(max-width:700px){
-  #v-bot:not([hidden]){position:fixed;inset:0;z-index:55;margin:0;overflow-y:auto;min-height:0;animation:none!important}
-  body:has(#v-bot:not([hidden])) .head{visibility:hidden}
-  #v-bot .ai-top .ai-back{display:block;background:none;border:1px solid #39404C;color:#F5F7FA;font-size:18px;padding:4px 10px}
   .ai-tb{order:10;width:100%;overflow-x:auto}.ai-tb button{white-space:nowrap}
   .ai-hi{padding:5vh 0 40px}.ai-brief i{margin:0 6px}
   .ai-rcs{grid-template-columns:1fr 1fr}

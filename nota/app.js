@@ -188,20 +188,22 @@ async function drawDesk(force){
   if(!force&&Date.now()-lastDesk<4000)return;lastDesk=Date.now();
   if(!$('qb').children.length)drawQB();
   const fri=new Date().getDay()===5;
-  $('dw').innerHTML=`${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
+  const soft=force==='soft'&&$('w-today');   // the 5-minute refresh swaps numbers in place, no "Loading" flash
+  if(!soft)$('dw').innerHTML=`<section class="full board5" id="w-site"><div class="ai-sh">Counting it up</div></section>
+   ${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
    <section class="wide" id="w-today"><h3>Today<button type="button" data-go="days">Days →</button></h3><div class="ai-sh">Loading</div></section>
-   <section class="wide" id="w-site"><h3>On the site<button type="button" data-site-go>Stats →</button></h3><div class="ai-sh">Loading</div></section>
-   <section id="w-inbox"><h3>Inbox<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-do"><h3>To do<button type="button" data-go="do">Do →</button></h3><div class="ai-sh">Loading</div></section>
+   <section class="wide" id="w-nfl"><h3>Football<button type="button" data-go="plugs">Plugs →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-wx"><h3>Monsey weather</h3><div class="ai-sh">Loading</div></section>
    <section id="w-z"><h3>Zmanim</h3><div class="ai-sh">Loading</div></section>
-   <section class="wide" id="w-nfl"><h3>Football<button type="button" data-go="plugs">Plugs →</button></h3><div class="ai-sh">Loading</div></section>
+   <section id="w-inbox"><h3>Mail<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-news"><h3>Headlines</h3><div class="ai-sh">Loading</div></section>`;
   $('dw').onclick=e=>{const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
   const on=k=>A.prefs.plugs?A.prefs.plugs[k]!==false:true;
   const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),on('news')?wNews():hide('w-news')];
   if(fri)jobs.push(wRecap());
   await Promise.allSettled(jobs);
+  $('dw').querySelectorAll('section>div.ai-sh').forEach(x=>{x.className='wb empty';x.textContent="Couldn't load this one. It tries again in 5 minutes."});
 }
 const hide=id=>{const el=$(id);if(el)el.remove()};
 const fill=(id,html)=>{const el=$(id);if(el){el.querySelector('div.ai-sh,div.wb')?.remove();el.insertAdjacentHTML('beforeend',`<div class="wb">${html}</div>`)}};
@@ -228,11 +230,20 @@ async function wSite(){
     sb.from('subscribers').select('email',{count:'exact',head:true}).eq('unsubscribed',false)]);
   const people=new Set((vis.data||[]).map(v=>v.vid).filter(Boolean)).size;
   const S=subs.data||[],M=msgs.data||[];
-  const nums=`<div class="scores"><div><b>${people}</b><span>visitors today</span></div><div><b>${S.length}</b><span>new subs (3 days)</span></div><div><b>${M.length}</b><span>messages waiting</span></div><div><b>${all.count||0}</b><span>subscribers</span></div></div>`;
-  const rows=[...M.map(m=>`<div class="li"><span class="t">${esc(A.when(m.created_at))}</span><span><b>${esc(m.name||'Someone')}</b> · ${esc(String(m.message||'').slice(0,70))}</span><span class="s">${esc(m.kind||'Message')}</span></div>`),
-    ...S.map(x=>`<div class="li"><span class="t">${esc(A.when(x.created_at))}</span><span>Subscribed: <b>${esc(x.name||x.email)}</b></span><span class="s">${esc(x.shul||'')}</span></div>`)].join('');
-  fill('w-site',nums+(rows||'<p class="empty">Nothing new in the last 3 days.</p>'));
-  $('w-site').querySelector('[data-site-go]').onclick=()=>{A.click();if(TABS.includes('stats'))go('stats');else location.href='../admin/'};
+  let b=null;for(let k=0;k<20&&!(b=window.NOTA&&NOTA.brief&&NOTA.brief());k++)await new Promise(r=>setTimeout(r,250));   // columns come from the brief talk.js already loads
+  const tile=(go,n,l,x='')=>`<button type="button" class="b5${x}" data-go="${go}"><b data-n="${n}">${n}</b><span>${l}</span></button>`;
+  const cols=b&&b.total?`<button type="button" class="b5 lead${b.inCount>=b.total?' full':''}" data-go="writers"><b><i data-n="${b.inCount}">${b.inCount}</i><em>/${b.total}</em></b><span>columns in for #${b.next}</span></button>`:'';
+  const rows=[...M.map(m=>`<div class="li"><span class="t">${esc(A.when(m.created_at))}</span><span><b>${esc(m.name||'Someone')}</b>: ${esc(String(m.message||'').slice(0,90))}</span><span class="s">${esc(m.kind||'Message')}</span></div>`),
+    ...S.map(x=>`<div class="li"><span class="t">${esc(A.when(x.created_at))}</span><span>New subscriber: <b>${esc(x.name||x.email)}</b></span><span class="s">${esc(x.shul||'')}</span></div>`)].join('');
+  fill('w-site',`<div class="b5s">${cols}${tile('stats',people,people===1?'visitor today':'visitors today')}${tile('inbox',M.length,M.length===1?'message waiting':'messages waiting',M.length?' hot':'')}${tile('subscribers',all.count||0,'subscribers')}</div>${rows}`);
+  countUp($('w-site'));
+}
+/* numbers roll up from 0 the first time you see them */
+let counted=false;
+function countUp(el){
+  if(counted||!el||matchMedia('(prefers-reduced-motion:reduce)').matches||document.hidden)return;counted=true;
+  const L=[...el.querySelectorAll('[data-n]')].map(x=>[x,+x.dataset.n]).filter(x=>x[1]>0),t0=performance.now();
+  (function f(t){const p=Math.min(1,Math.max(0,(t-t0)/900)),e=1-Math.pow(1-p,3);L.forEach(([x,n])=>x.textContent=Math.round(n*e));if(p<1)requestAnimationFrame(f)})(t0);
 }
 async function wInbox(){
   const s=A.googleStatus?await A.googleStatus().catch(()=>null):null;
@@ -264,7 +275,11 @@ async function wZ(){
     fetch('https://www.hebcal.com/shabbat?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&M=on&b=18').then(r=>r.json())]);
   const t=z.times||{},row=(l,v)=>v?`<div class="li"><span class="t">${A.time(v)}</span><span>${l}</span></div>`:'';
   const cl=(s.items||[]).find(i=>i.category==='candles'),hv=(s.items||[]).find(i=>i.category==='havdalah'),pa=(s.items||[]).find(i=>i.category==='parashat');
-  fill('w-z',`${pa?`<div style="font:400 26px var(--display);margin-bottom:6px">${esc(pa.title)}</div>`:''}${row('Sof zman Shema (GRA)',t.sofZmanShma)}${row('Chatzos',t.chatzot)}${row('Shkia',t.sunset)}${cl?row('Candle lighting '+new Date(cl.date).toLocaleDateString('en-US',{weekday:'short'}),cl.date):''}${hv?row('Havdalah',hv.date):''}`);
+  const list=[['Sof zman Shema (GRA)',t.sofZmanShma],['Chatzos',t.chatzot],['Shkia',t.sunset],['Tzais',t.tzeit7083deg]].filter(x=>x[1]);
+  const up=list.find(x=>new Date(x[1])>new Date()),mins=up?Math.round((new Date(up[1])-Date.now())/6e4):0;
+  fill('w-z',`${up?`<div class="big">${A.time(up[1])}</div><p class="nx">${esc(up[0])} · in ${mins>=60?Math.floor(mins/60)+'h '+mins%60+'m':mins+'m'}</p>`:'<p class="nx">That is all the zmanim for today.</p>'}
+    ${list.filter(x=>x!==up).map(x=>`<div class="li${new Date(x[1])<new Date()?' past':''}"><span class="t">${A.time(x[1])}</span><span>${x[0]}</span></div>`).join('')}
+    ${pa||cl||hv?`<div class="sec">${esc(pa?pa.title:'Shabbos')}</div>`:''}${cl?row('Candle lighting '+new Date(cl.date).toLocaleDateString('en-US',{weekday:'short'}),cl.date):''}${hv?row('Havdalah',hv.date):''}`);
 }
 async function wNfl(){
   if(!A.me.team){fill('w-nfl','<p style="margin:0;color:var(--mut);font-size:13.5px">Pick your team in <b>Plugs</b> → NFL.</p>');return}
@@ -301,7 +316,7 @@ async function wRecap(){
 }
 
 /* redraw Desk widgets when you come back to Desk (talk.js draws the greeting + brief) */
-addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk(true)},5*60e3)});
+addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk('soft')},5*60e3)});
 addEventListener('load',()=>{$('smark').innerHTML=NOTA.mark;boot()});
 /* Inbox badge: website messages not marked done yet */
 addEventListener('nota-ready',async()=>{try{const {count}=await sb.from('submissions').select('id',{count:'exact',head:true}).eq('done',false);const b=$('ib-n');if(b){b.hidden=!count;b.textContent=count}}catch(e){}});
@@ -309,4 +324,10 @@ addEventListener('nota-ready',async()=>{try{const {count}=await sb.from('submiss
 addEventListener('nota-credits',e=>{const c=e.detail;let m=$('mcr');
   if(!m){m=document.createElement('button');m.type='button';m.id='mcr';m.className='mcr';m.onclick=()=>A.upgrade();document.querySelector('.brand')?.after(m)}
   const pct=c.granted?c.left/c.granted:0;m.classList.toggle('low',pct<=.25);m.innerHTML=`<b>${Math.max(0,Math.floor(c.left))}</b> credits`});
+/* phone: a Menu button opens every tab, full screen */
+{const side=document.querySelector('.side'),b=document.createElement('button');b.type='button';b.id='mmenu';b.textContent='Menu';b.setAttribute('aria-expanded','false');
+  const set=o=>{side.classList.toggle('open',o);document.body.style.overflow=o?'hidden':'';b.textContent=o?'Close':'Menu';b.setAttribute('aria-expanded',o)};
+  b.onclick=()=>set(!side.classList.contains('open'));document.querySelector('.brand').after(b);
+  $('tabs').addEventListener('click',e=>{if(e.target.closest('button'))set(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});matchMedia('(min-width:861px)').addEventListener('change',()=>set(false))}
 })();

@@ -94,8 +94,8 @@ main{min-width:0;position:relative}
 #v-bot .ai-tb{margin-left:auto}
 #v-bot:not(.home) .ai-top>#ai-mark,#v-bot:not(.home) .ai-top>b{display:block}
 #v-bot.home #ai-back{display:none}
-.ai-hi{max-width:1180px;padding:6vh clamp(18px,4vw,56px) 60px;text-align:left}
-.ai-hi h2{font-size:clamp(64px,9vw,132px);line-height:.88;margin-bottom:16px}
+#v-bot .ai-hi{max-width:1500px;padding:6vh clamp(18px,4vw,56px) 60px;text-align:left}
+#v-bot .ai-hi h2{font-size:clamp(56px,8vw,124px);line-height:.88;margin-bottom:16px}
 .ai-hi .ai-brief{justify-content:flex-start}
 #ai-slot{max-width:820px}
 .ai-idea{text-align:left}
@@ -103,7 +103,7 @@ main{min-width:0;position:relative}
 .qb button{background:transparent;border:2px solid var(--text);color:var(--text);font:700 15px var(--body);padding:12px 16px;cursor:pointer;box-shadow:4px 4px 0 var(--lime);transition:transform .12s,box-shadow .12s}
 .qb button:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--lime)}
 .qb button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--lime)}
-.dw{display:grid;grid-template-columns:repeat(12,1fr);gap:28px 36px;margin-top:48px;text-align:left}
+.dw{display:grid;grid-template-columns:repeat(12,1fr);gap:44px 40px;margin-top:52px;text-align:left;grid-auto-flow:row dense}
 .dw section{grid-column:span 4;border-top:3px solid var(--line2);padding-top:12px;min-width:0}
 .dw section.wide{grid-column:span 8}
 .dw section.full{grid-column:1/-1}
@@ -313,6 +313,26 @@ main{min-width:0;position:relative}
 .pv-frame .ai-sh,.pv-frame .empty{color:#333}
 .mcr{display:none}
 @media(max-width:860px){.mcr{display:inline-flex;align-items:baseline;gap:4px;flex:none;margin:0 8px 0 0;background:none;border:2px solid var(--lime);color:var(--mut);font:600 11px var(--body);padding:3px 8px;cursor:pointer}.mcr b{font:400 18px var(--display);color:var(--lime)}.mcr.low{border-color:#FF4D4D}.mcr.low b{color:#FF4D4D}}
+/* Desk scoreboard: huge numbers, each one opens its tab */
+.dw .board5{border-top:0;padding-top:0}
+.b5s{display:flex;border-top:3px solid var(--lime);border-bottom:3px solid var(--lime);margin-bottom:10px}
+.b5{flex:1 1 0;min-width:0;background:none;border:0;border-left:1px solid var(--line2);color:var(--text);text-align:left;padding:20px 22px 18px;cursor:pointer;transition:background .14s,color .14s}
+.b5:first-child{border-left:0}.b5.lead{flex-grow:1.7}
+.b5 b{display:block;font:400 clamp(64px,8vw,124px)/.86 var(--display);letter-spacing:-1px;font-variant-numeric:tabular-nums;transition:transform .16s;transform-origin:left bottom}
+.b5 b i{font-style:normal}.b5 b em{font-style:normal;color:var(--dim)}
+.b5 span{display:block;margin-top:12px;font:600 15px var(--body);color:var(--mut)}
+.b5.hot b,.b5.lead b i{color:var(--lime)}
+.b5:hover,.b5:focus-visible{background:var(--lime);color:var(--bg);outline:0}.b5:hover b,.b5:focus-visible b{transform:scale(1.05)}
+.b5:hover *,.b5:focus-visible *{color:var(--bg)!important}
+.dw h3{font:400 24px/1 var(--display);letter-spacing:0;text-transform:none;color:var(--text);margin-bottom:16px}
+.dw h3 button{font-size:14px;padding:4px 0}.dw h3 button:hover{text-decoration:underline;text-underline-offset:4px}
+.dw .li{font-size:16px;padding:10px 0}.dw .li .t{font-size:13px;min-width:72px}.dw .li .s{font-size:14px}
+.dw .li>span:not(.t):not(.s){min-width:0;overflow-wrap:anywhere}
+.dw .recap h3{color:var(--bg)}
+.dw .score{padding:20px 22px}.dw .score .tm{font-size:19px}.dw .score .tm img{width:44px;height:44px}.dw .score .pt{font-size:clamp(48px,5vw,80px)}
+.li.past{opacity:.45}.nx{margin:8px 0 12px;font-weight:600;color:var(--mut)}
+#mmenu{display:none}
+@media(prefers-reduced-motion:reduce){.b5 b,.pane{transition:none;animation:none}}
 /* the admin inside Nota */
 .admin-pane{padding:0!important;max-width:none!important}
 .admin-pane iframe{display:block;width:100%;height:100vh;border:0;background:var(--bg)}
@@ -343,8 +363,26 @@ main{min-width:0;position:relative}
 .diff .a{background:rgba(198,244,50,.12);color:#DDF7A0}.diff .d{background:rgba(255,90,95,.13);color:#FFB3B5}.diff .h{color:var(--dim);background:#11161D}
 .rq-act{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .btn.btn-xl{font-size:17px;padding:14px 26px;color:var(--bg)}
+/* phone: Nota's own top bar stays on every screen (the old admin chat covered it) */
+@media(max-width:860px){
+  #v-bot:not([hidden]){position:static;z-index:auto;overflow:visible;min-height:0}
+  #v-bot .ai-top .ai-back{display:none}
+  .side{overflow:visible;padding:8px 14px;gap:8px;background:var(--bg)}
+  .side .tabs{display:none}
+  .mcr{margin:0 0 0 auto!important;min-height:40px;align-items:center!important}
+  #mmenu{display:block;order:9;background:var(--lime);color:var(--bg);border:0;font:700 15px var(--body);padding:0 16px;min-height:40px;cursor:pointer;margin-left:auto}
+  .mcr+#mmenu,.mcr~#mmenu{margin-left:0}
+  .side.open{position:fixed;inset:0;z-index:90;flex-wrap:wrap;align-content:flex-start;overflow-y:auto}
+  .side.open .tabs{display:grid;grid-template-columns:1fr 1fr;width:100%;order:10;margin-top:10px;overflow:visible;flex:none}
+  .side.open .tabs button{font:400 24px/1.1 var(--display);padding:14px 6px;border:0;border-bottom:1px solid var(--line);text-align:left;white-space:normal}
+  .side.open .tabs button.on{color:var(--lime);background:none}
+  .side.open .side-foot{display:block;width:100%;order:11}
+  .b5s{display:grid;grid-template-columns:1fr 1fr 1fr}.b5.lead{grid-column:1/-1;border-bottom:1px solid var(--line2)}.b5{padding:14px 12px}.b5:nth-child(2){border-left:0}
+  .b5 b{font-size:60px}.b5.lead b{font-size:104px}.b5 span{font-size:13px;line-height:1.25;margin-top:8px}
+  .dw{gap:36px}.dw .score{padding:14px 10px}.dw .score .tm{font-size:14px;flex-direction:column}.dw .score .tm.r{flex-direction:column-reverse}.dw .score .pt{font-size:44px}
+}
 </style>
-<link rel="stylesheet" href="nota.css?v=4">
+<link rel="stylesheet" href="nota.css?v=5">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -452,8 +490,8 @@ main{min-width:0;position:relative}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=8"></script>
-<script src="app.js?v=13"></script>
+<script src="talk.js?v=9"></script>
+<script src="app.js?v=14"></script>
 <script src="tabs.js?v=8"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>

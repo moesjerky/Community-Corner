@@ -116,7 +116,7 @@ function idea(b){
   const s=shabbosLeft();
   if(s){const hh=Math.floor(s/36e5),mm=Math.floor(s%36e5/6e4);return {t:`Shabbos in <b class="mono" id="ai-cd">${hh}h ${mm}m</b>. Want me to check the issue is ready?`,q:'Check that this week\'s issue is ready: columns, ads, date and Fun Stuff.'}}
   if(!b)return null;
-  if(b.late.length&&b.late.length<=3)return {t:`${b.late.map(w=>esc(w.name.split(' ')[0])).join(' and ')} didn't send in yet. Want me to nudge ${b.late.length>1?'them':'them'}?`,q:`Nudge ${b.late.map(w=>w.name).join(', ')} about their column for #${b.next}. Write a friendly message for each.`};
+  if(b.late.length&&b.late.length<=3)return {t:`${b.late.map(w=>esc(w.name)).join(' and ')} didn't send in yet. Want me to nudge them?`,q:`Nudge ${b.late.map(w=>w.name).join(', ')} about their column for #${b.next}. Write a friendly message for each.`};
   if(b.late.length>3)return {t:`${b.late.length} columns still missing for #${b.next}. Want a list?`,q:"Who's late with their column?"};
   if(b.inbox)return {t:`${b.inbox} message${b.inbox>1?'s':''} in the inbox. Want me to draft replies?`,q:'Draft a reply to each unfinished inbox message.'};
   if(b.lastViews&&b.views<b.lastViews)return {t:`Views dipped this week. Want a WhatsApp blast to bring people back?`,q:'Write a short WhatsApp message for groups to get people reading this week\'s issue.'};
