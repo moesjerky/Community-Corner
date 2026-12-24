@@ -138,6 +138,29 @@ $('lf').onsubmit=async e=>{e.preventDefault();$('lm').textContent='Logging in…
   if(error){$('lm').textContent='Wrong email or password.';return}$('lm').textContent='';boot()};
 $('out').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};   // this browser only
 
+/* ---------- credits: gas gauge + Upgrade ($5/$10/$20 top-ups; clicking emails Moe, he invoices by Square) ---------- */
+A.credits=null;
+A.setCredits=c=>{if(!c)return;A.credits=c;const g=$('gauge');if(!g)return;g.hidden=false;
+  const pct=c.granted?Math.max(0,Math.min(1,c.left/c.granted)):0;$('g-n').textContent=Number(c.left).toLocaleString();$('g-bar').style.width=(pct*100)+'%';
+  g.classList.toggle('low',pct<=.25);g.querySelector('.gu').textContent=c.left<=0?'Out. Upgrade \u2192':pct<=.25?'Running low. Upgrade \u2192':'Upgrade';
+  dispatchEvent(new CustomEvent('nota-credits',{detail:c}))};
+A.loadCredits=async()=>{try{A.setCredits(await A.backend('credits'))}catch(e){}};
+A.upgrade=async(why)=>{
+  const c=A.credits||{left:0,granted:0};const low=c.granted&&c.left/c.granted<=.25;
+  const sh=document.createElement('div');sh.className='ed';
+  sh.innerHTML=`<div class="ed-in" style="width:min(980px,100%)"><div class="ed-top"><span class="sp"></span><button type="button" class="btn alt sm" data-a="x">Close</button></div><div class="ed-body">
+    <h2 class="up-h">Upgrade</h2><p class="up-sub">${why?esc(why)+' ':''}Top up whenever. No monthly charge. 100 credits for every $1.</p>
+    <div class="up-now${low?' low':''}"><b>${Number(c.left).toLocaleString()}</b><span>credits left${c.granted?` of ${Number(c.granted).toLocaleString()}`:''}. A normal question is about 1-2 credits. A code change is about 10-20.</span></div>
+    <div class="packs">${[5,10,20].map(u=>`<button type="button" class="pack${u===10?' best':''}" data-usd="${u}"><div class="usd">$${u}</div><div class="cr">${(u*100).toLocaleString()} credits</div><div class="nt">${u===5?'About 300 questions':u===10?'About 600 questions':'About 1,200 questions'}</div></button>`).join('')}</div>
+    <p class="up-sub" id="up-msg" style="margin:20px 0 0">Pick one and Moe gets a note. He sends you a Square invoice, and your credits show up when it's paid.</p></div></div>`;
+  document.body.append(sh);const close=()=>sh.parentNode&&sh.parentNode.removeChild(sh);
+  sh.onclick=async e=>{if(e.target===sh||e.target.closest('[data-a="x"]'))return close();const b=e.target.closest('[data-usd]');if(!b)return;
+    sh.querySelectorAll('.pack').forEach(x=>x.disabled=true);$('up-msg').textContent='Sending\u2026';
+    try{await A.backend('upgrade',{usd:+b.dataset.usd});$('up-msg').innerHTML=`<b style="color:var(--lime)">Sent.</b> Moe got your $${b.dataset.usd} request. He'll send you a Square invoice.`;A.click&&A.click()}
+    catch(err){$('up-msg').textContent=err.message;sh.querySelectorAll('.pack').forEach(x=>x.disabled=false)}}};
+$('gauge').onclick=()=>A.upgrade();
+addEventListener('nota-ready',()=>A.loadCredits());
+
 /* ---------- Desk: quick buttons + widgets under the big greeting ---------- */
 const QB=[['Do my emails','Do my emails: go through my inbox, sort what matters, and draft replies for the ones that need one.'],
   ["What's on today?","What's on my calendar and to-do list today and tomorrow? Keep it short."],

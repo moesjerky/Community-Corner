@@ -6,7 +6,7 @@
 //   config, google_start, google_disconnect, gmail_list, gmail_read, gmail_draft, gmail_send, gmail_modify,
 //   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news,
 //   code_files, code_read, code_search, code_request, code_requests, code_diff, code_accept, code_reject, code_undo,
-//   pin_set, pin_status, and pin_login (no login needed: { pin } -> one-time code)
+//   pin_set, pin_status, credits, credits_add, upgrade, and pin_login (no login needed: { pin } -> one-time code)
 // GET ?code=&state=  <- Google sends the browser back here after "Allow".
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_TOKEN (Moe adds them; until then those show "needs setup").
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -23,6 +23,7 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const db = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 class Oops extends Error {}
+const esc = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
 /* ---------------- Google tokens ---------------- */
 async function accounts(who: string, only?: string) {
@@ -470,6 +471,54 @@ async function pinStatus(who: string) {
   return { owner, people: admins.map((a: any) => ({ email: String(a.email).toLowerCase(), has: pins.some((p) => p.email === String(a.email).toLowerCase()) })) };
 }
 
+/* ---------------- credits ----------------
+   settings "nota_credits" = {people: {email: {granted, used}}, asks: [...], log: [...]}. 1 credit = 1 cent of AI.
+   Moe starts with 100, other admins 400. Upgrade = $5/$10/$20 top-ups at cost (100 credits per $1): clicking one emails Moe,
+   he invoices by Square, then taps Add in Nota. */
+const PACKS = [5, 10, 20];
+async function creditsAll() { const v: any = (await getSet("nota_credits")) ?? {}; v.people = v.people ?? {}; v.asks = v.asks ?? []; v.log = v.log ?? []; return v; }
+const startFor = async (email: string) => ((await isOwner(email)) ? 100 : 400);
+async function creditsStatus(who: string) {
+  const C = await creditsAll(); const owner = await isOwner(who);
+  const me = C.people[who] ?? { granted: await startFor(who), used: 0 };
+  const out: any = { left: Math.max(0, Math.round(me.granted - me.used)), granted: me.granted, used: Math.round(me.used), packs: PACKS, owner };
+  if (owner) {
+    const admins = (await db.from("admins").select("email")).data ?? [];
+    out.people = await Promise.all(admins.map(async (a: any) => { const e = String(a.email).toLowerCase(); const p = C.people[e] ?? { granted: await startFor(e), used: 0 }; return { email: e, left: Math.max(0, Math.round(p.granted - p.used)), granted: p.granted }; }));
+    out.asks = C.asks.filter((x: any) => !x.done).slice(-20);
+  }
+  return out;
+}
+async function creditsAdd(who: string, b: any) {
+  if (!(await isOwner(who))) throw new Oops("Only Moe can add credits.");
+  const email = String(b.email ?? "").toLowerCase(); const n = Math.round(Number(b.credits));
+  if (!email || !(n > 0 && n <= 100000)) throw new Oops("Pick who and how many credits.");
+  const C = await creditsAll();
+  const p = C.people[email] ?? { granted: await startFor(email), used: 0 };
+  p.granted = Number(p.granted) + n; C.people[email] = p;
+  C.log.push({ at: new Date().toISOString(), by: who, email, credits: n, note: String(b.note ?? "").slice(0, 120) }); C.log = C.log.slice(-200);
+  if (b.ask) C.asks = C.asks.map((x: any) => (x.id === b.ask ? { ...x, done: true, done_at: new Date().toISOString() } : x));
+  await putSet("nota_credits", C);
+  return { ok: true, email, left: Math.round(p.granted - p.used) };
+}
+async function upgradeAsk(who: string, b: any) {
+  const usd = Number(b.usd);
+  if (!PACKS.includes(usd)) throw new Oops("Pick $5, $10 or $20.");
+  const C = await creditsAll();
+  if (C.asks.some((x: any) => x.who === who && !x.done && Date.now() - new Date(x.at).getTime() < 10 * 60e3)) throw new Oops("Moe already got your request. He'll send you an invoice.");
+  const id = Date.now().toString(36);
+  C.asks.push({ id, who, usd, credits: usd * 100, at: new Date().toISOString() }); C.asks = C.asks.slice(-100);
+  await putSet("nota_credits", C);
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (key) await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: ["moshbeils@gmail.com"], subject: `Nota: ${who} wants $${usd} of credits`,
+      html: `<div style="background:#0E1116;padding:28px;font-family:Arial,sans-serif;color:#F5F7FA"><div style="font-size:13px;letter-spacing:2px;color:#C6F432;font-weight:bold">NOTA UPGRADE</div>
+        <div style="font-size:56px;font-weight:900;line-height:1;margin:10px 0 6px;color:#C6F432">$${usd}</div><div style="font-size:18px;margin-bottom:18px">${esc(who)} wants ${(usd * 100).toLocaleString()} credits.</div>
+        <div style="font-size:15px;color:#A9B2BE;line-height:1.5">1. Send them a Square invoice for $${usd}.<br>2. When it's paid, open Nota → Plugs → Credits and tap <b>Add</b> on their request.</div>
+        <a href="https://community-corner.org/nota/#plugs" style="display:inline-block;margin-top:20px;background:#C6F432;color:#0E1116;font-weight:bold;padding:12px 20px;text-decoration:none">Open Nota</a></div>` }) }).catch(() => {});
+  return { ok: true };
+}
+
 /* ---------------- the door ---------------- */
 export async function run(who: string, b: any) {
   switch (b.action) {
@@ -505,6 +554,9 @@ export async function run(who: string, b: any) {
     case "code_undo": return await codeDecide(who, Number(b.id), "undo");
     case "pin_set": return await pinSet(who, b);
     case "pin_status": return await pinStatus(who);
+    case "credits": return await creditsStatus(who);
+    case "credits_add": return await creditsAdd(who, b);
+    case "upgrade": return await upgradeAsk(who, b);
     default: throw new Oops("Unknown action.");
   }
 }

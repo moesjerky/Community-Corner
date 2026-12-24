@@ -15,7 +15,7 @@ const BRAINS = {
   lite: { model: "claude-haiku-5-5", max_tokens: 8000, price: { in: 0.10, out: 0.50, read: 0.01, write: 0.125 } },
   max: { model: "claude-opus-5-5", max_tokens: 16000, price: { in: 4, out: 20, read: 0.20, write: 5 } },
 };
-const DAILY_CAP_CENTS = 100;
+const DAILY_CAP_CENTS = 100;   // (old, unused: credits replaced it)
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-nota" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -74,7 +74,7 @@ The data:
 - settings: key, value (jsonb). Keys include: sponsors ({ads:[{img,name,info}], print, hide, issue}), writers_due ({issue, due, writers:{id: due}, words}), noface ({list:[exact column names, like "Mega Vort", that run with no caricature/face picture on the writer page, editors page and builder]}; Parsha Question never has one), site settings.
 - editors: id, name, active.
 - admins: email, owner (true = Moe), max (can use Nota Max). The people who run the site.
-- settings key nota_limits: {cents: number or null (daily Nota limit in cents for everyone but Moe), people: {email: cents}}. Only Moe may change it (set_setting).
+- settings key nota_credits: {people: {email: {granted, used}}, log: [...]}: Nota credits (1 credit = 1 cent of AI). Moe starts with 100, other admins 400. Don't change it with set_setting: credits are added in Nota (Upgrade / Moe's add button).
 - settings key nota_credit: {start_cents, since, warned}: Moe's API credit count for the "$1 left" email. When Moe says he added credits, set start_cents to what's left + what he added (ask him the Console balance), since = today, warned = false.
 The next issue = the newest published issue's num + 1. Times are New York time.`;
 
@@ -219,6 +219,7 @@ Deno.serve(async (req) => {
     const ok = (await user.rpc("is_admin")).data === true;
     if (!ok) return json({ error: "Admins only." }, 403);
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);   // only for writer chat + deadlines, after the check above
+    const creditsGet = async () => { const v: any = (await admin.from("settings").select("value").eq("key", "nota_credits").maybeSingle()).data?.value ?? {}; v.people = v.people ?? {}; return v; };
     const key = Deno.env.get("ANTHROPIC_API_KEY");
     if (!key) return json({ error: "Nota needs its brain: add the ANTHROPIC_API_KEY secret in Supabase." }, 503);
     const client = new Anthropic({ apiKey: key });
@@ -234,16 +235,11 @@ Deno.serve(async (req) => {
     const row = (await admin.from("admins").select("owner,max").ilike("email", me).maybeSingle()).data ?? { owner: false, max: false };
     if (!row.owner) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);   // LOCKED: owner only for now
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-    const usage = ((await admin.from("nota_usage").select("who,cents").eq("day", today)).data ?? []) as any[];
-    const spent = usage.reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
-    // per-person daily limit (settings key nota_limits = {cents: number|null, people: {email: cents}}); Moe has none, only the shared cap
-    if (!row.owner) {
-      const lim = (await admin.from("settings").select("value").eq("key", "nota_limits").maybeSingle()).data?.value ?? {};
-      const mine = lim.people?.[me] ?? lim.cents;
-      const used = usage.filter((r) => r.who === me).reduce((a: number, r: any) => a + Number(r.cents || 0), 0);
-      if (mine != null && used >= Number(mine)) return json({ error: `You've used your Nota limit for today (${mine}¢). It resets tomorrow.` }, 429);
-    }
-    const capped = spent >= DAILY_CAP_CENTS;
+    // credits (settings key nota_credits = {people: {email: {granted, used}}}); 1 credit = 1 cent of AI. At 0, Talk stops.
+    const CR = await creditsGet();
+    const myCr = CR.people[me] ?? { granted: row.owner ? 100 : 400, used: 0 };
+    if (Number(myCr.granted) - Number(myCr.used) <= 0) return json({ error: "You're out of credits. Hit Upgrade to get more.", out: true, credits: { left: 0, granted: Number(myCr.granted) } }, 402);
+    const capped = false;   // the old $1/day cap is gone: credits are the limit now
     let brainName: "lite" | "max" = body.brain === "max" && row.max && !capped ? "max" : "lite";
     let brain = BRAINS[brainName];
     // code work always gets the smart brain (fewer mistakes), if this person may use Max and we're under the cap
@@ -279,6 +275,7 @@ Deno.serve(async (req) => {
       if (name === "set_setting") {
         if (NO_TOUCH_SETTINGS.test(input.key)) return "That setting is off limits.";
         if (input.key === "nota_code") return "Code requests are changed in Requests, not here.";
+        if (/^nota_(credits|pins|pin_tries)$/.test(input.key)) return "That's changed in Nota itself (Upgrade / Plugs), not here.";
         if (/^nota_(limits|credit)$/.test(input.key) && !row.owner) return "Only Moe can change that.";
         const r = await nuser.from("settings").upsert({ key: input.key, value: input.key === "sponsors" ? enz(input.value) : input.value });
         return r.error ? "Error: " + r.error.message : "Done. Saved.";
@@ -436,9 +433,13 @@ Deno.serve(async (req) => {
       if (cents > 0) {
         const cur = (await admin.from("nota_usage").select("cents").eq("day", today).eq("who", me).maybeSingle()).data?.cents ?? 0;
         await admin.from("nota_usage").upsert({ day: today, who: me, cents: Number(cur) + cents });
+        const C2 = await creditsGet(); const c2 = C2.people[me] ?? { granted: row.owner ? 100 : 400, used: 0 };
+        c2.used = Math.round((Number(c2.used) + cents) * 100) / 100; C2.people[me] = c2;
+        await admin.from("settings").upsert({ key: "nota_credits", value: C2 });
+        myCr.used = c2.used; myCr.granted = c2.granted;
         await creditCheck().catch(() => {});
       }
-      return json({ ...b, brain: brainName, capped, cents: Math.round(cents * 100) / 100 });
+      return json({ ...b, brain: brainName, capped, cents: Math.round(cents * 100) / 100, credits: { left: Math.max(0, Math.round(Number(myCr.granted) - Number(myCr.used))), granted: Number(myCr.granted) } });
     };
     for (let step = 0; step < 10; step++) {
       const res: any = await client.beta.messages.create({

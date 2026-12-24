@@ -269,6 +269,25 @@ main{min-width:0;position:relative}
   .ph{flex-wrap:wrap;gap:10px}
   .addbar{gap:8px}
 }
+/* credits gauge (sidebar) + Upgrade sheet */
+.gauge{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 8px;width:100%;background:var(--s1);border:2px solid var(--line);padding:10px 12px;cursor:pointer;text-align:left;color:var(--text);transition:border-color .12s,transform .12s,box-shadow .12s}
+.gauge:hover{border-color:var(--lime);transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--lime)}
+.gauge .gl{font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.gauge b{grid-row:1/3;grid-column:2;font:400 34px/1 var(--display);color:var(--lime)}
+.gauge .gb{grid-column:1/-1;height:8px;background:var(--s2);margin-top:6px;overflow:hidden}.gauge .gb i{display:block;height:100%;background:var(--lime);transition:width .4s}
+.gauge .gu{grid-column:1/-1;font:700 12px var(--body);color:var(--mut);margin-top:4px}
+.gauge.low b{color:var(--red)}.gauge.low .gb i{background:var(--red)}.gauge.low .gu{color:var(--red)}
+.up-h{font:400 clamp(56px,7vw,96px)/.9 var(--display);margin:0 0 6px}
+.up-sub{color:var(--mut);font-size:16px;margin:0 0 26px}
+.packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pack{background:var(--s2);border:3px solid var(--line);padding:22px 20px 20px;text-align:left;cursor:pointer;color:var(--text);transition:transform .12s,box-shadow .12s,border-color .12s}
+.pack:hover{border-color:var(--lime);transform:translate(-4px,-4px);box-shadow:8px 8px 0 var(--lime)}
+.pack .usd{font:400 72px/.9 var(--display);color:var(--lime)}.pack .cr{font:700 18px var(--body);margin:8px 0 4px}.pack .nt{color:var(--mut);font-size:13px}
+.pack.best{border-color:var(--lime)}
+.up-now{display:flex;align-items:baseline;gap:14px;margin:0 0 22px;padding:16px 18px;border-left:4px solid var(--lime);background:var(--s1)}
+.up-now b{font:400 54px/1 var(--display)}.up-now span{color:var(--mut)}
+.up-now.low{border-left-color:var(--red)}.up-now.low b{color:var(--red)}
+@media(max-width:860px){.packs{grid-template-columns:1fr}.pack .usd{font-size:56px}}
 /* Requests (code changes Nota proposes) */
 .diff{background:#0A0D11;border:1px solid var(--line);font:12px/1.55 ui-monospace,Menlo,monospace;overflow:auto;max-height:52vh;margin:0 0 14px}
 .diff .fh{position:sticky;top:0;background:var(--s2);padding:7px 12px;font-weight:700;color:var(--text);border-bottom:1px solid var(--line)}
@@ -329,6 +348,7 @@ main{min-width:0;position:relative}
       <button type="button" id="vm-open">Voice mode</button>
     </nav>
     <div class="side-foot">
+      <button type="button" class="gauge" id="gauge" hidden title="Credits left"><span class="gl">Credits</span><b id="g-n">0</b><span class="gb"><i id="g-bar"></i></span><span class="gu">Upgrade</span></button>
       <div class="k"><span class="who" id="who"></span></div>
       <div class="row"><a href="../admin/">Admin</a><a href="../" target="_blank" rel="noopener">Site</a><button type="button" id="out">Log out</button></div>
     </div>
@@ -374,9 +394,9 @@ main{min-width:0;position:relative}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=5"></script>
-<script src="app.js?v=8"></script>
-<script src="tabs.js?v=5"></script>
+<script src="talk.js?v=6"></script>
+<script src="app.js?v=9"></script>
+<script src="tabs.js?v=6"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>
 <script src="search.js?v=2"></script>

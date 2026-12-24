@@ -132,6 +132,7 @@ async function real(body){
   let j={};try{j=await error.context.json()}catch(e){}
   const st=error.context&&error.context.status;
   if(st===503||st===404||!st){REAL=false;return null}
+  if(st===402&&window.NA){if(j.credits)NA.setCredits(j.credits);setTimeout(()=>NA.upgrade("You're out of credits."),300)}
   throw new Error(j.error||'Something broke. Try again.');
 }
 
@@ -211,7 +212,7 @@ function cards(list,done){
 }
 async function handle(data,th,n,q){
   HIST=data.messages||HIST;th.done();
-  if(data.capped&&brainOf()==='max')note('Hit the $1 daily cap, so Nota Lite is answering until tomorrow.');
+  if(data.credits&&window.NA)NA.setCredits(data.credits);
   await botSay(data.reply||(data.pending&&data.pending.length?'Here\'s what I want to change:':'Done.'),{t:th.t,tools:toolsSince(n),q});
   if(data.pending&&data.pending.length){cards(data.pending);save()}else{lock(false);save()}
   paintCost();

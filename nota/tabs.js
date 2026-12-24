@@ -203,6 +203,21 @@ A.render.plugs=async el=>{
   try{const ps=await A.backend('pin_status');
     const rows=ps.people.map(p=>`<div class="li" data-pe="${esc(p.email)}"><span>${esc(p.email===A.me.email?'You':p.email)}</span><span class="s">${p.has?'PIN set':'no PIN'}</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password" placeholder="4 numbers" style="width:110px;padding:6px 8px"><button type="button" class="btn sm" data-pin-save>${p.has?'Change':'Set'}</button>${p.has?'<button type="button" class="x" data-pin-clear>Remove</button>':''}</div>`).join('');
     $('pl').insertAdjacentHTML('afterbegin',`<div class="plug on"><h3>PIN login</h3><span class="st">${ps.people.filter(p=>p.has).length} set</span><p>Log into Nota with 4 numbers instead of email + password. 5 wrong tries locks it for 15 minutes.${ps.owner?' You can set everyone\'s.':''}</p>${rows}</div>`)}catch(e){}
+  // Credits card: everyone sees their own; Moe sees everyone + Upgrade requests and can add credits
+  try{const c=await A.backend('credits');A.setCredits&&A.setCredits(c);
+    const me=`<div class="li"><span>You</span><span class="s">${c.left.toLocaleString()} of ${Number(c.granted).toLocaleString()} left</span><button type="button" class="btn sm" data-up>Upgrade</button></div>`;
+    const asks=(c.asks||[]).map(x=>`<div class="li" data-ask="${esc(x.id)}" data-ae="${esc(x.who)}" data-ac="${x.credits}"><span><b>${esc(x.who)}</b> wants $${x.usd}</span><span class="s">${A.when(x.at)}</span><button type="button" class="btn sm" data-ask-add>Paid: add ${x.credits.toLocaleString()}</button></div>`).join('');
+    const ppl=(c.people||[]).map(x=>`<div class="li" data-ce="${esc(x.email)}"><span>${esc(x.email===A.me.email?'You':x.email)}</span><span class="s">${x.left.toLocaleString()} left</span><input type="number" min="1" step="100" placeholder="credits" style="width:100px;padding:6px 8px"><button type="button" class="btn sm" data-cr-add>Add</button></div>`).join('');
+    $('pl').insertAdjacentHTML('afterbegin',`<div class="plug on"><h3>Credits</h3><span class="st">${c.left.toLocaleString()} left</span><p>1 credit = 1 cent of AI. At 0, Talk stops (everything else keeps working). Top-ups: $5 = 500, $10 = 1,000, $20 = 2,000.</p>${c.owner?(asks?`<p style="margin:10px 0 4px;font-weight:700;color:var(--lime)">Upgrade requests</p>${asks}`:'')+`<p style="margin:10px 0 4px;font-weight:700">Everyone</p>${ppl}`:me}</div>`)}catch(e){}
+  $('pl').addEventListener('click',async e=>{
+    if(e.target.closest('[data-up]')){A.upgrade();return}
+    const ar=e.target.closest('[data-ask-add]')&&e.target.closest('[data-ask]');
+    if(ar){if(!await A.confirm(`Add ${(+ar.dataset.ac).toLocaleString()} credits for ${ar.dataset.ae}? (Only after the Square invoice is paid.)`,'Add them'))return;
+      try{await A.backend('credits_add',{email:ar.dataset.ae,credits:+ar.dataset.ac,ask:ar.dataset.ask,note:'Upgrade paid'});A.toast('Credits added');A.render.plugs(el)}catch(err){A.toast(err.message)}return}
+    const cr=e.target.closest('[data-cr-add]')&&e.target.closest('[data-ce]');
+    if(cr){const n=Math.round(+cr.querySelector('input').value);if(!(n>0)){A.toast('Type how many credits.');return}
+      if(!await A.confirm(`Add ${n.toLocaleString()} credits for ${cr.dataset.ce}?`,'Add them'))return;
+      try{await A.backend('credits_add',{email:cr.dataset.ce,credits:n,note:'Added by Moe'});A.toast('Credits added');A.render.plugs(el)}catch(err){A.toast(err.message)}}});
   $('pl').addEventListener('click',async e=>{const row=e.target.closest('[data-pe]');if(!row)return;const email=row.dataset.pe;
     if(e.target.closest('[data-pin-save]')){const pin=row.querySelector('input').value.trim();if(!/^\d{4}$/.test(pin)){A.toast('A PIN is 4 numbers.');return}
       try{await A.backend('pin_set',{email,pin});A.toast('PIN saved');A.render.plugs(el)}catch(err){A.toast(err.message)}}
