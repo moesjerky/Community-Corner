@@ -578,8 +578,11 @@ main>section:not([hidden]){animation:kIn .25s ease-out}
 html.embed{--paper:#0E1116;--card:#171C23;--ink:#F5F7FA;--muted:#9AA4B1;--line:#2A313B;--gold:#C6F432}
 html.embed body{background:#0E1116;color:#F5F7FA}
 html.embed .head{display:none!important}
-html.embed main.wrap{max-width:none;padding:26px 34px 60px}
-html.embed .card{background:#171C23;border:2px solid #2A313B}
+html.embed main.wrap{max-width:1500px;padding:34px clamp(18px,4vw,56px) 80px}
+html.embed .card{background:none!important;border:0!important;border-top:3px solid #39404C!important;box-shadow:none!important;padding:20px 0 8px!important;margin-bottom:34px}
+html.embed main h1,html.embed main h2{font:400 clamp(44px,6vw,84px)/.95 var(--display)!important;letter-spacing:0!important;margin:0 0 14px!important}
+html.embed main h3{font:400 27px/1.1 var(--display)!important;letter-spacing:0!important}
+html.embed main .hint,html.embed main p{font-size:15px}
 html.embed input,html.embed textarea,html.embed select{background:#0E1116;color:#F5F7FA;border-color:#3A424D}
 html.embed input:focus,html.embed textarea:focus,html.embed select:focus{border-color:#C6F432;outline:0}
 html.embed .btn{background:#C6F432;color:#0E1116}

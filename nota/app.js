@@ -306,7 +306,7 @@ async function wHot(){
   if(!top.length){fill('w-hot','<p class="empty">No reads yet this week.</p>');return}
   const t=(await sb.from('issues').select('num,title').in('num',top.map(x=>+x[0]))).data||[],ti=n=>(t.find(x=>x.num===+n)||{}).title||'';
   const ppl=n=>n+(n===1?' reader':' readers');
-  fill('w-hot',`<a class="hot1" href="../i/${top[0][0]}/" target="_blank" rel="noopener"><div class="big">#${top[0][0]}</div><p class="nx">${esc(ti(top[0][0]))} · ${ppl(top[0][1])}</p></a>${top.slice(1).map(([k,n])=>`<div class="li"><span class="t">#${k}</span><span>${esc(ti(k))}</span><span class="s">${ppl(n)}</span></div>`).join('')}`);
+  fill('w-hot',`<a class="hot1" href="../#${top[0][0]}" target="_blank" rel="noopener"><div class="big">#${top[0][0]}</div><p class="nx">${esc(ti(top[0][0]))} · ${ppl(top[0][1])}</p></a>${top.slice(1).map(([k,n])=>`<div class="li"><span class="t">#${k}</span><span>${esc(ti(k))}</span><span class="s">${ppl(n)}</span></div>`).join('')}`);
 }
 async function wNews(){
   const r=A.backend?await A.backend('news').catch(()=>null):null;

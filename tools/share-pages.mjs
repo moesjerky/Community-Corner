@@ -136,8 +136,10 @@ for (const c of cols) {
 }
 if (existsSync("c")) for (const d of readdirSync("c")) if (!keepC.has(d)) { rmSync(`c/${d}`, { recursive: true }); changed++; }
 
+// extra pages (made in Nota from pages/template.html) go in the sitemap too
+const extra = readdirSync(".", { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "pages" && existsSync(`${d.name}/index.html`) && readFileSync(`${d.name}/index.html`, "utf8").includes("../pages/page.js")).map((d) => d.name).sort();
 const today = new Date().toISOString().slice(0, 10);
-const urls = [{ loc: `${SITE}/`, mod: issues[0].date || today }, ...issues.map((i) => ({ loc: `${SITE}/i/${i.num}/`, mod: i.date }))];
+const urls = [{ loc: `${SITE}/`, mod: issues[0].date || today }, ...extra.map((d) => ({ loc: `${SITE}/${d}/` })), ...issues.map((i) => ({ loc: `${SITE}/i/${i.num}/`, mod: i.date }))];
 writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u.loc}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}</url>`).join("\n")}
