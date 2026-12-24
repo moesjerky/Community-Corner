@@ -589,6 +589,7 @@ html.embed a{color:#C6F432}
 html.embed h1,html.embed h2,html.embed h3{color:#F5F7FA}
 html.embed table th{color:#9AA4B1}
 html.embed tr:hover td{background:rgba(198,244,50,.05)}
+.btn.locked{opacity:.45;cursor:not-allowed}
 </style>
 </head>
 <body>
@@ -1050,11 +1051,15 @@ async function loadList(){
   });
   $('list').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmDelete(b));
   $('list').querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>mailIssue(+b.dataset.test,true,b));
+  $('list').querySelectorAll('[data-mail]').forEach(b=>{if(!tested(+b.dataset.mail)){b.classList.add('locked');b.title='Send the test to yourself first'}});
   $('list').querySelectorAll('[data-mail]').forEach(b=>b.onclick=()=>{
+    if(!tested(+b.dataset.mail)){say('list-msg','Send the test to yourself first ("Send test to me"), check it, then this unlocks.','err');return}
     if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Click again to send';b.classList.add('red');setTimeout(()=>{delete b.dataset.armed;b.textContent='Email subscribers';b.classList.remove('red')},4000);return}
     mailIssue(+b.dataset.mail,false,b)});
   checkImports();
 }
+const tested=n=>{try{return (JSON.parse(localStorage.getItem('cc_tested')||'[]')).includes(n)}catch(e){return false}};
+const markTested=n=>{try{const l=JSON.parse(localStorage.getItem('cc_tested')||'[]');if(!l.includes(n))l.push(n);localStorage.setItem('cc_tested',JSON.stringify(l.slice(-20)))}catch(e){}};
 async function mailIssue(num,test,btn,quiet,when){
   if(btn)btn.disabled=true;say('list-msg',test?'Sending a test email to you…':`Emailing issue #${num} to subscribers…`);
   const {data,error}=await sb.functions.invoke('send-issue',{body:{num,test,...(when?{when}:{})}});
@@ -1062,7 +1067,8 @@ async function mailIssue(num,test,btn,quiet,when){
   if(error&&!msg){try{msg=(await error.context.json()).error}catch{msg=error.message}}
   if(btn)btn.disabled=false;
   if(msg){say('list-msg',/RESEND_API_KEY|not found|Failed to send|FunctionsFetchError/i.test(msg)?'Email robot is not set up yet ('+msg+').':msg,'err');return false}
-  say('list-msg',test?'Test sent. Check your inbox (and spam).':`Emailed #${num} to ${data.sent} subscriber${data.sent===1?'':'s'}. 📬`,'ok');
+  if(test){markTested(num);document.querySelectorAll(`[data-mail="${num}"]`).forEach(x=>{x.classList.remove('locked');x.title=''})}
+  say('list-msg',test?'Test sent. Check your inbox (and spam). "Email subscribers" is unlocked now.':`Emailed #${num} to ${data.sent} subscriber${data.sent===1?'':'s'}. 📬`,'ok');
   if(!test&&!quiet)loadList();
   return data&&data.scheduled?{scheduled:data.scheduled}:true;
 }
@@ -1499,10 +1505,12 @@ $('v-edit').onsubmit=async e=>{
       if(robot.error||robot.data?.version!==2){
         say('save-msg','Saved and live.'+adNote+' The email was NOT sent: the email robot needs its one-time update before it can wait for Friday. Until then, click "Email subscribers" on the list when you want it to go out.','err');
       }else{
-        say('save-msg','Saved and live. Setting up the email…','ok');
+        say('save-msg','Saved and live. Sending you a test email first…','ok');
+        const t=await mailIssue(num,true,null,true);
+        if(!t){say('save-msg','Saved and live, but the test email failed, so the real one is NOT set up. Fix it, then use "Email subscribers" on the list.'+adNote,'err');setTimeout(loadList,1800);return}
         const ok=await mailIssue(num,false,null,true,'friday');
         const at=ok&&ok.scheduled?new Date(ok.scheduled).toLocaleString('en-US',{weekday:'long',hour:'numeric',minute:'2-digit'}):'';
-        say('save-msg',(ok?(at?`Saved and live. The email will go out ${at}.`:'Saved, live, and emailed to subscribers.'):'Saved and live, but the email did not get set up. Use "Email subscribers" on the list.')+adNote,ok?'ok':'err');
+        say('save-msg',(ok?(at?`Saved and live. A test went to your inbox; the real email goes out ${at}.`:'Saved, live, and emailed to subscribers.'):'Saved and live, but the email did not get set up. Use "Email subscribers" on the list.')+adNote,ok?'ok':'err');
       }
     }
     setTimeout(loadList,1800);
