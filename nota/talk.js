@@ -44,8 +44,11 @@ async function jokeAnswer(q){for(const [re,a] of BRAIN)if(re.test(q)){const r=ty
 /* ================= looks ================= */
 const md=t=>{const blocks=[];   // ```code blocks``` first, so nothing inside them gets formatted
   const body=esc(t).replace(/```[a-z0-9]*\n?([\s\S]*?)(```|$)/gi,(m,c)=>{blocks.push(c.replace(/\n$/,''));return `\u0000${blocks.length-1}\u0000`});
-  return body.replace(/^#{1,4} (.+)$/gm,'<b class="h">$1</b>').replace(/^\s*[-*] /gm,'• ').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>')
-    .replace(/(<br>)?\u0000(\d+)\u0000(<br>)?/g,(m,a,i)=>`<pre class="ai-pre">${blocks[+i]}</pre>`)};
+  const links=[],L=h=>{links.push(h);return `\u0001${links.length-1}\u0001`};   // [text](url) and bare links become real links
+  const body2=body.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,(m,tx,u)=>L(`<a href="${u}" target="_blank" rel="noopener">${tx}</a>`))
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,!?;:])/g,(m,pre,u)=>pre+L(`<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/,'').slice(0,60)}</a>`));
+  return body2.replace(/^#{1,4} (.+)$/gm,'<b class="h">$1</b>').replace(/^\s*[-*] /gm,'• ').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\n/g,'<br>')
+    .replace(/(<br>)?\u0000(\d+)\u0000(<br>)?/g,(m,a,i)=>`<pre class="ai-pre">${blocks[+i]}</pre>`).replace(/\u0001(\d+)\u0001/g,(m,i)=>links[+i])};
 const THINK=['Thinking','Checking the database','Reading the columns','Checking with the Rosh Yeshiva','Running the numbers','Looking it up'];
 const MARK='<svg viewBox="0 0 200 110" aria-hidden="true"><path class="o" d="M6,78 C50,64 150,60 190,68 C197,71 194,80 185,82 C140,90 50,90 6,78 Z" fill="none" stroke="#C6F432" stroke-width="9" stroke-linecap="round"/><path class="m" d="M70,102 C69,72 70,42 74,20 C76,9 86,9 88,19 C91,33 94,46 98,52 C102,45 106,34 112,29 C120,24 125,31 125,44 L125,76" fill="none" stroke="#F5F7FA" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON={

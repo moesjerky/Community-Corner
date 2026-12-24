@@ -240,7 +240,7 @@ A.render.requests=async el=>{
   let d;try{d=await A.backend('code_requests')}catch(e){$('rq-l').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
   const setup=d.ready?'':`<div class="setup" style="margin-bottom:18px"><b>Set up with Moe</b> (5 minutes, one time) so Nota can send requests:<ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate</li><li>Only the Community-Corner repo. Permissions: Contents + Pull requests = Read and write</li><li>Add it in Supabase → Edge Functions → Secrets as <span class="mono">GITHUB_TOKEN</span></li></ol>Until then Nota can still read the code and show the change in chat.</div>`;
   const L=d.list||[];paintCount(L);
-  $('rq-l').innerHTML=setup+(L.map(r=>`<div class="row" data-id="${r.id}"><div class="main"><b>#${r.id} ${esc(r.title)}</b><span>${[r.who===A.me.email?'You':r.who.split('@')[0],A.when(r.created_at),r.files.map(f=>f.path).join(', ')].map(esc).join(' · ')}</span></div><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span><button type="button" class="x">Open</button></div>`).join('')||'<p class="empty">No requests yet.</p>');
+  $('rq-l').innerHTML=setup+(L.map(r=>`<div class="row rq" data-id="${r.id}"><span class="rq-num">#${r.id}</span><div class="main"><b>${esc(r.title)}</b><span>${[r.who===A.me.email?'You':r.who.split('@')[0],A.when(r.created_at),r.files.map(f=>f.path).join(', ')].map(esc).join(' · ')}</span></div><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span><button type="button" class="btn sm${r.status==='open'?'':' alt'}">${r.status==='open'?'Review →':'Open'}</button></div>`).join('')||'<p class="empty">No requests yet.</p>');
   $('rq-l').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openReq(+r.dataset.id,d.owner,el)};
 };
 function paintCount(L){const n=L.filter(r=>r.status==='open').length;const b=$('rq-n');if(b){b.hidden=!n;b.textContent=n}}
@@ -255,14 +255,48 @@ async function openReq(id,owner,el){
   s.querySelector('.ed-body').innerHTML=`<div style="font:400 30px/1.1 var(--display)">${esc(r.title)}</div>
     <div style="color:var(--mut);font-size:14px">${esc(r.why)}</div>
     <div class="mono" style="font-size:12px;color:var(--dim)">Asked by ${esc(r.who)} · ${esc(A.when(r.created_at))} · <a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--mut)">GitHub #${r.pr}</a></div>
+    ${r.status==='open'&&r.branch?`<div class="pv" id="pv"><div class="pv-bar"><b>Preview</b><span class="seg" data-pv="ab"><button type="button" data-v="after" class="on">After</button><button type="button" data-v="before">Before</button></span><span class="seg" data-pv="w"><button type="button" data-w="100%" class="on">Desktop</button><button type="button" data-w="390px">Phone</button></span><select id="pv-page" style="width:auto"></select><span class="sp"></span><span class="pv-note">Locked preview: it can't log in or save anything.</span></div><div class="pv-frame"><div class="ai-sh">Building the preview</div></div></div>`:''}
     ${r.diff.map(f=>`<div class="diff"><div class="fh">${esc(f.path)} <span style="color:var(--lime)">+${f.add}</span> <span style="color:var(--red)">−${f.del}</span></div>${lines(f.patch)}</div>`).join('')}
     <div class="rq-act">${act}</div>`;
+  if(s.querySelector('#pv'))preview(s,r);
   s.querySelector('.rq-act').onclick=async e=>{const b=e.target.closest('[data-do]');if(!b)return;const k=b.dataset.do;
     if(k!=='accept'&&!b.dataset.arm){b.dataset.arm=1;b.textContent='Sure? Click again';return}
     s.querySelectorAll('[data-do]').forEach(x=>x.disabled=true);b.textContent='Working…';
     try{await A.backend('code_'+k,{id});close();
       if(k==='accept'){A.toast('Accepted. Live on the site in about a minute.');NOTA.confetti&&NOTA.confetti(['#C6F432','#F5F7FA'])}else A.toast(k==='undo'?'Undone. Old version back in about a minute.':'Rejected.');
       A.render.requests(el)}catch(err){A.toast(err.message);s.querySelectorAll('[data-do]').forEach(x=>x.disabled=false);b.textContent='Try again'}};
+}
+/* Preview: the changed page from Nota's branch on GitHub, shown in a sandboxed frame (no login, no saving).
+   HTML changes show that page; CSS/JS changes show the folder's index page with the new file swapped in. */
+const RAW='https://raw.githubusercontent.com/moesjerky/Community-Corner/';
+const SITE='https://community-corner.org/';
+async function preview(s,r){
+  const box=s.querySelector('.pv-frame'),sel=s.querySelector('#pv-page');
+  const files=r.diff.filter(f=>f.status!=='removed');
+  const pages=[...new Set([...files.filter(f=>/\.html?$/.test(f.path)).map(f=>f.path),...files.filter(f=>/\.(css|js)$/.test(f.path)).map(f=>(f.path.includes('/')?f.path.replace(/\/[^/]+$/,'/'):'')+'index.html')])];
+  if(!pages.length){box.innerHTML='<p class="empty" style="padding:16px">This change has no page to preview (no HTML, CSS or JS). Check the lines below.</p>';return}
+  sel.innerHTML=pages.map(p=>`<option>${esc(p)}</option>`).join('');sel.hidden=pages.length<2;
+  const get=async u=>{const x=await fetch(u,{cache:'no-store'});if(!x.ok)throw new Error('Could not load '+u.split('/').pop());return x.text()};
+  let view='after',width='100%';
+  async function draw(){
+    const page=sel.value,dir=page.includes('/')?page.replace(/[^/]+$/,''):'';
+    box.innerHTML='<div class="ai-sh">Building the preview</div>';
+    try{
+      if(view==='before'){box.innerHTML=`<iframe sandbox="allow-scripts" style="width:${width}" src="${SITE}${esc(page.replace(/index\.html$/,''))}"></iframe>`;return}
+      let html=await get(RAW+r.branch+'/'+page);
+      for(const f of files.filter(f=>/\.(css|js)$/.test(f.path))){   // swap in the changed CSS/JS from the branch
+        const name=f.path.split('/').pop().replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+        const code=await get(RAW+r.branch+'/'+f.path);
+        if(f.path.endsWith('.css'))html=html.replace(new RegExp(`<link[^>]+href="[^"]*${name}(\\?[^"]*)?"[^>]*>`),()=>`<style>${code}</style>`);
+        else html=html.replace(new RegExp(`<script([^>]*)src="[^"]*${name}(\\?[^"]*)?"([^>]*)></script>`),()=>`<script>${code.replace(/<\/script/gi,'<\\/script')}</script>`);
+      }
+      html=html.replace(/<head([^>]*)>/i,`<head$1><base href="${SITE}${dir}">`);
+      const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.style.width=width;f.srcdoc=html;box.innerHTML='';box.append(f);
+    }catch(e){box.innerHTML=`<p class="empty" style="padding:16px">${esc(e.message)}</p>`}
+  }
+  s.querySelector('[data-pv="ab"]').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));draw()};
+  s.querySelector('[data-pv="w"]').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;width=b.dataset.w;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));const fr=box.querySelector('iframe');if(fr)fr.style.width=width};
+  sel.onchange=draw;draw();
 }
 addEventListener('nota-ready',async()=>{try{const d=await A.backend('code_requests');paintCount(d.list||[])}catch(e){}});
 })();
