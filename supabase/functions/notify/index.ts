@@ -50,7 +50,7 @@ async function send(key: string, subject: string, html: string, replyTo?: string
 async function allVisits(db: ReturnType<typeof createClient>, from: string, to: string) {
   const rows: { event: string; path: string; ref: string; vid: string; mobile: boolean }[] = [];
   for (let k = 0; k < 100; k++) {
-    const r = (await db.from("visits").select("event,path,ref,vid,mobile").gte("at", from).lt("at", to).order("at").range(k * 1000, k * 1000 + 999)).data ?? [];
+    const r = (await db.from("visits_real").select("event,path,ref,vid,mobile").gte("at", from).lt("at", to).order("at").range(k * 1000, k * 1000 + 999)).data ?? [];
     rows.push(...r);
     if (r.length < 1000) break;
   }
@@ -303,7 +303,7 @@ Deno.serve(async (req) => {
     }
     if (!NOTA_ON && ny.getHours() >= 8 && st.summary !== today) {
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-      const visits = (await db.from("visits").select("event,path,vid,mobile").gte("at", since).limit(20000)).data ?? [];
+      const visits = (await db.from("visits_real").select("event,path,vid,mobile").gte("at", since).limit(20000)).data ?? [];
       const people = new Set(visits.map((v) => v.vid).filter(Boolean)).size;
       const phones = visits.filter((v) => v.mobile).length;
       const reads = new Map<string, number>();

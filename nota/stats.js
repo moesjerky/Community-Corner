@@ -7,7 +7,7 @@ const PAGE={home:'Home',past:'Past issues',fun:'Fun Stuff',sponsors:'Sponsors',c
 const nice=p=>/^\d+$/.test(p)?'Issue #'+p:(PAGE[p]||String(p||'?').replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()));
 async function rows(fromMs){   // all visit rows since a time (1,000 at a time)
   const out=[],from=new Date(fromMs).toISOString();
-  for(let k=0;k<40;k++){const r=(await sb.from('visits').select('at,event,path,ref,vid,mobile').gte('at',from).order('at').range(k*1000,k*1000+999)).data||[];out.push(...r);if(r.length<1000)break}
+  for(let k=0;k<40;k++){const r=(await sb.from('visits_real').select('at,event,path,ref,vid,mobile').gte('at',from).order('at').range(k*1000,k*1000+999)).data||[];out.push(...r);if(r.length<1000)break}
   return out;
 }
 const uniq=a=>new Set(a.map(v=>v.vid).filter(Boolean)).size;
@@ -15,7 +15,7 @@ const pct=(a,b)=>b?Math.round(100*(a-b)/b):null;
 const delta=(a,b)=>{const p=pct(a,b);return p===null?'':`<em class="${p>=0?'up':'dn'}">${p>=0?'▲':'▼'} ${Math.abs(p)}%</em>`};
 let timer=null;
 A.render.stats=async el=>{
-  el.innerHTML=`<div class="ph"><div><h1>Stats</h1><p>community-corner.org, live. Updates every minute.</p></div></div><div id="st-b"><div class="ai-sh">Counting visitors</div></div>`;
+  el.innerHTML=`<div class="ph"><div><h1>Stats</h1><p>community-corner.org, live. Updates every minute. Robots that crawl the site don't count.</p></div></div><div id="st-b"><div class="ai-sh">Counting visitors</div></div>`;
   clearInterval(timer);timer=setInterval(()=>{if(A.tab==='stats'&&!document.hidden)paint(true)},60e3);
   paint(false);
 };

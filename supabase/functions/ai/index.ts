@@ -19,7 +19,7 @@ const DAILY_CAP_CENTS = 100;   // (old, unused: credits replaced it)
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-nota" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits", "submissions", "settings", "editors", "admins"];
+const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits_real", "submissions", "settings", "editors", "admins"];
 const SECRET_COLS = /^(pin|pin_hash|token)$/;
 const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may change
   issues: ["title", "date", "hebrew", "yomtov", "tzais", "published", "fun", "sponsors", "columns"],
@@ -69,7 +69,7 @@ The data:
 - writer_posts: id, writer_id, issue, body (what they sent), file, photo, final (the edited version that runs), title, byline, final_photo, done, due, created_at, seen_at. The newest post per writer per issue is the current one.
 - writer_skips: writer_id, issue (they're skipping that issue).
 - writer_msgs: room (a writer's id, or 'group'), who ('writer'|'editor'), author, body, created_at.
-- visits: at, event ('view','read','pdf','subscribe','contact','share'), path, ref, vid (visitor id), mobile.
+- visits_real (the site's visits with robots taken out): at, event ('view','read','pdf','subscribe','contact','share'), path, ref, vid (visitor id), mobile.
 - submissions: the site's contact/submit form: kind, name, contact, message, done, created_at.
 - settings: key, value (jsonb). Keys include: sponsors ({ads:[{img,name,info}], print, hide, issue}), writers_due ({issue, due, writers:{id: due}, words}), noface ({list:[exact column names, like "Mega Vort", that run with no caricature/face picture on the writer page, editors page and builder]}; Parsha Question never has one), site settings.
 - editors: id, name, active.

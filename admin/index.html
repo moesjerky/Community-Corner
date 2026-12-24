@@ -1734,7 +1734,7 @@ async function loadStatsInner(){
   // the database hands back at most 1,000 rows per ask, so keep asking for the next 1,000 until it runs out
   const allRows=async q=>{let rows=[];for(let i=0;i<50;i++){const {data,error}=await q().range(i*1000,i*1000+999);if(error)return{data:null,error};rows=rows.concat(data);if(data.length<1000)break}return{data:rows,error:null}};
   let {data,error}=await allRows(()=>sb.rpc('site_numbers',{since:since.toISOString()}));
-  if(error&&/site_numbers|schema cache|404/i.test(error.message||''))({data,error}=await allRows(()=>sb.from('visits').select('at,event,path,ref,vid,mobile').gte('at',since.toISOString()).order('at',{ascending:false})));
+  if(error&&/site_numbers|schema cache|404/i.test(error.message||''))({data,error}=await allRows(()=>sb.from('visits_real').select('at,event,path,ref,vid,mobile').gte('at',since.toISOString()).order('at',{ascending:false})));
   if(error&&/Failed to fetch/i.test(error.message||'')){
     // self-test: figure out what exactly is being stopped, and show it
     const t=[];
@@ -2064,6 +2064,6 @@ $('fix-meta').onclick=async()=>{
 
 start();
 </script>
-<script src="tools.js?v=2"></script><script src="bot.js?v=8"></script>
+<script src="tools.js?v=2"></script><script src="bot.js?v=9"></script>
 </body>
 </html>

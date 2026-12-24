@@ -197,10 +197,11 @@ async function drawDesk(force){
    <section id="w-wx"><h3>Monsey weather</h3><div class="ai-sh">Loading</div></section>
    <section id="w-z"><h3>Zmanim</h3><div class="ai-sh">Loading</div></section>
    <section id="w-inbox"><h3>Mail<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
-   <section id="w-news"><h3>Headlines</h3><div class="ai-sh">Loading</div></section>`;
+   <section id="w-hot"><h3>Most read this week<button type="button" data-go="stats">Stats →</button></h3><div class="ai-sh">Loading</div></section>
+   <section class="full" id="w-news" hidden><h3>Headlines</h3></section>`;
   $('dw').onclick=e=>{const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
   const on=k=>A.prefs.plugs?A.prefs.plugs[k]!==false:true;
-  const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),on('news')?wNews():hide('w-news')];
+  const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),wHot(),on('news')?wNews():hide('w-news')];
   if(fri)jobs.push(wRecap());
   await Promise.allSettled(jobs);
   $('dw').querySelectorAll('section>div.ai-sh').forEach(x=>{x.className='wb empty';x.textContent="Couldn't load this one. It tries again in 5 minutes."});
@@ -224,7 +225,7 @@ async function wSite(){
   const now=Date.now(),day=864e5,iso=t=>new Date(t).toISOString();
   const t0=new Date();t0.setHours(0,0,0,0);
   const [vis,subs,msgs,all]=await Promise.all([
-    sb.from('visits').select('vid').gte('at',t0.toISOString()).limit(5000),
+    sb.from('visits_real').select('vid').gte('at',t0.toISOString()).limit(5000),
     sb.from('subscribers').select('name,email,created_at,shul').gte('created_at',iso(now-3*day)).order('created_at',{ascending:false}).limit(6),
     sb.from('submissions').select('id,name,kind,message,created_at').eq('done',false).order('created_at',{ascending:false}).limit(6),
     sb.from('subscribers').select('email',{count:'exact',head:true}).eq('unsubscribed',false)]);
@@ -298,9 +299,19 @@ async function wNfl(){
   }));
   fill('w-nfl',cards.join(''));
 }
+async function wHot(){
+  const {data,error}=await sb.from('visits_real').select('path,vid').eq('event','read').gte('at',new Date(Date.now()-7*864e5).toISOString()).limit(5000);if(error)throw error;
+  const m=new Map();(data||[]).forEach(v=>{if(!/^\d+$/.test(v.path))return;(m.get(v.path)||m.set(v.path,new Set()).get(v.path)).add(v.vid)});
+  const top=[...m].map(([k,s])=>[k,s.size]).sort((a,b)=>b[1]-a[1]||b[0]-a[0]).slice(0,5);
+  if(!top.length){fill('w-hot','<p class="empty">No reads yet this week.</p>');return}
+  const t=(await sb.from('issues').select('num,title').in('num',top.map(x=>+x[0]))).data||[],ti=n=>(t.find(x=>x.num===+n)||{}).title||'';
+  const ppl=n=>n+(n===1?' reader':' readers');
+  fill('w-hot',`<a class="hot1" href="../i/${top[0][0]}/" target="_blank" rel="noopener"><div class="big">#${top[0][0]}</div><p class="nx">${esc(ti(top[0][0]))} · ${ppl(top[0][1])}</p></a>${top.slice(1).map(([k,n])=>`<div class="li"><span class="t">#${k}</span><span>${esc(ti(k))}</span><span class="s">${ppl(n)}</span></div>`).join('')}`);
+}
 async function wNews(){
   const r=A.backend?await A.backend('news').catch(()=>null):null;
-  if(!r||!r.items||!r.items.length){fill('w-news','<p class="empty">No headlines right now.</p>');return}
+  if(!r||!r.items||!r.items.length){const n=$('w-news');if(n)n.hidden=true;return}   // blocked by a web filter or down: just leave it out
+  if($('w-news'))$('w-news').hidden=false;
   fill('w-news',r.items.slice(0,6).map(x=>`<div class="li"><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none">${esc(x.title)}</a><span class="s">${esc(x.src||'')}</span></div>`).join('')+(r.stocks&&r.stocks.length?`<div class="sec">Markets</div>${r.stocks.map(s=>`<div class="li"><span class="t">${esc(s.sym)}</span><span>${esc(s.price)}</span><span class="s" style="color:${s.chg>=0?'var(--lime)':'var(--red)'}">${s.chg>=0?'+':''}${s.chg}%</span></div>`).join('')}`:''));
 }
 async function wRecap(){

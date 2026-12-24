@@ -79,8 +79,8 @@ async function brief(){
     sb().from('writer_posts').select('writer_id').eq('issue',next),
     sb().from('writer_skips').select('writer_id').eq('issue',next),
     sb().from('submissions').select('*',{count:'exact',head:true}).eq('done',false),
-    sb().from('visits').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-7*day)),
-    sb().from('visits').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-14*day)).lt('at',iso(now-7*day))]);
+    sb().from('visits_real').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-7*day)),
+    sb().from('visits_real').select('*',{count:'exact',head:true}).eq('event','view').gte('at',iso(now-14*day)).lt('at',iso(now-7*day))]);
   const writers=ws.data||[],sent=new Set((posts.data||[]).map(p=>p.writer_id)),skip=new Set((skips.data||[]).map(p=>p.writer_id));
   const due=writers.filter(w=>!skip.has(w.id)&&(w.col||'').trim());  // editors with no column aren't 'missing'
   BRIEF={at:Date.now(),next,newSubs:ns.count||0,inCount:due.filter(w=>sent.has(w.id)).length,total:due.length,late:due.filter(w=>!sent.has(w.id)),inbox:inbox.count||0,views:v1.count||0,lastViews:v2.count||0};
