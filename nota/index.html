@@ -49,7 +49,7 @@ main{min-width:0;position:relative}
 .pane{padding:34px clamp(18px,4vw,56px) 80px;animation:paneIn .28s ease-out}
 @keyframes paneIn{from{opacity:0;transform:translateY(10px)}}
 .ph{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:26px;border-bottom:1px solid var(--line);padding-bottom:16px}
-.ph h1{font:400 clamp(48px,6vw,84px)/.9 var(--display);margin:0;letter-spacing:.5px}
+.ph h1{font:400 clamp(48px,6vw,84px)/.9 var(--display);margin:0 0 .12em;letter-spacing:.5px}
 .ph h1 span{color:var(--lime)}
 .ph p{color:var(--mut);margin:0 0 8px;font-size:15px;max-width:52ch}
 .ph .tools{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -493,7 +493,7 @@ html #v-bot .ai-top{max-width:none}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=11"></script>
+<script src="talk.js?v=12"></script>
 <script src="app.js?v=16"></script>
 <script src="tabs.js?v=9"></script>
 <script src="days.js?v=3"></script>

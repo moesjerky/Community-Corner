@@ -150,7 +150,7 @@ async function typeOut(t,txt){
 function thinking(){
   const t=bubble('bot','');t.classList.add('think');t.parentNode.querySelector('.ai-av').classList.add('draw');
   const lab=()=>t.innerHTML=`<span class="ai-sh">${pick(THINK)}</span><span class="ai-dots"><i></i><i></i><i></i></span>`;lab();
-  const iv=setInterval(lab,1600);return {t,done:()=>{clearInterval(iv);t.classList.remove('think');t.parentNode.querySelector('.ai-av').classList.remove('draw')}};
+  let iv=setInterval(lab,1600);return {t,say:x=>{clearInterval(iv);t.innerHTML=`<span class="ai-sh">Still on it. ${esc(String(x).slice(0,90))}</span><span class="ai-dots"><i></i><i></i><i></i></span>`},done:()=>{clearInterval(iv);t.classList.remove('think');t.parentNode.querySelector('.ai-av').classList.remove('draw')}};
 }
 function lock(v){busy=v;$('ai-go').disabled=v||READONLY;if(!v&&!READONLY&&matchMedia('(pointer:fine)').matches)$('ai-q').focus()}
 
@@ -214,6 +214,10 @@ function cards(list,done){
   const all=box.querySelector('.ai-all');if(all){all.querySelector('.y').onclick=()=>{all.remove();list.forEach(p=>ans[p.id]===undefined&&set(p.id,true));go()};all.querySelector('.n').onclick=()=>{all.remove();list.forEach(p=>ans[p.id]===undefined&&set(p.id,false));go()}}
 }
 async function handle(data,th,n,q){
+  while(data.more){   // a long job: show what it's on, then let it keep going
+    HIST=data.messages;if(data.credits&&window.NA)NA.setCredits(data.credits);
+    const did=toolsSince(n);if(th.say)th.say(did.length?did[did.length-1]:'Still working');
+    const next=await real({messages:HIST,round:data.round});if(!next)break;data=next}
   HIST=data.messages||HIST;th.done();
   if(data.credits&&window.NA)NA.setCredits(data.credits);
   await botSay(data.reply||(data.pending&&data.pending.length?'Here\'s what I want to change:':'Done.'),{t:th.t,tools:toolsSince(n),q});

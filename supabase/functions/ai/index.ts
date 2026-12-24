@@ -183,13 +183,13 @@ tools.push(
   },
   {
     name: "code",
-    description: "Read the website's code (the GitHub repo behind community-corner.org; GitHub Pages serves main). action: code_files {prefix?} lists files, code_search {q, path?} finds text (case-insensitive) and gives file:line, code_read {path, from?, to?} shows numbered lines (max 250 at a time). Search first, then read just the part you need.",
-    input_schema: { type: "object", properties: { action: { type: "string", enum: ["code_files", "code_search", "code_read"] }, args: { type: "object" } }, required: ["action"] },
+    description: "Read the website's code (the GitHub repo behind community-corner.org; GitHub Pages serves main). action: code_files {prefix?} lists files, code_search {q, path?} finds text (case-insensitive) and gives file:line, code_read {path, from?, to?} shows numbered lines (max 250 at a time). Search first, then read just the part you need, and ask for several searches/reads in the SAME step (index.html is huge: never read it end to end). page_kit {} = everything for making a NEW page: building blocks + what the site already says; it's the only thing you need to read for one.",
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["page_kit", "code_files", "code_search", "code_read"] }, args: { type: "object" } }, required: ["action"] },
   },
   {
     name: "code_request",
-    description: "Propose a change to the site's code. It does NOT go live: it becomes a request (a GitHub pull request) that only Moe can Accept in Nota > Requests. edits: list of {path, find, replace} (find = an exact piece of the CURRENT file that appears exactly once; copy it from code_read without the line numbers), or {path, content} for a whole new file, or {path, delete: true}, or {path, image: N} to put the Nth picture they sent in this chat (1 = first) on the site as that file (e.g. img/sponsors/kosher-mart.jpg; use .jpg for photos, .png for logos), then add an edit that shows it on the right page. NEW PAGES: give the whole file as content, copy the head, header, fonts, colors and footer from a similar existing page (code_read it first) so it matches the site, and link it from the menu or the page they name. Keep changes small and exact; match the file's existing style.",
-    input_schema: { type: "object", properties: { title: { type: "string", description: "short, like 'Remove the caricature from the writers page'" }, why: { type: "string", description: "1-3 plain sentences: what changes and why" }, edits: { type: "array", items: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, content: { type: "string" }, delete: { type: "boolean" }, image: { type: "integer", description: "Nth picture from this chat (1 = first)" } }, required: ["path"] } } }, required: ["title", "why", "edits"] },
+    description: "Propose a change to the site's code. It does NOT go live: it becomes a request (a GitHub pull request) that only Moe can Accept in Nota > Requests. edits: list of {path, find, replace} (find = an exact piece of the CURRENT file that appears exactly once; copy it from code_read without the line numbers), or {path, content} for a whole new file, or {path, delete: true}, or {path, image: N} to put the Nth picture they sent in this chat (1 = first) on the site as that file (e.g. img/sponsors/kosher-mart.jpg; use .jpg for photos, .png for logos), then add an edit that shows it on the right page. NEW PAGES: call code page_kit once, then {path: 'short-name/index.html', page: {title, kicker, description, body}}; the robot adds the header, fonts, colors and footer. Keep changes small and exact; match the file's existing style.",
+    input_schema: { type: "object", properties: { title: { type: "string", description: "short, like 'Remove the caricature from the writers page'" }, why: { type: "string", description: "1-3 plain sentences: what changes and why" }, edits: { type: "array", items: { type: "object", properties: { path: { type: "string" }, find: { type: "string" }, replace: { type: "string" }, content: { type: "string" }, delete: { type: "boolean" }, page: { type: "object", description: "a new page (see page_kit)", properties: { title: { type: "string" }, kicker: { type: "string", description: "2-4 words above the title" }, description: { type: "string", description: "one sentence for Google" }, body: { type: "string", description: "HTML for the middle, made of page_kit blocks" } }, required: ["title", "body"] }, image: { type: "integer", description: "Nth picture from this chat (1 = first)" } }, required: ["path"] } } }, required: ["title", "why", "edits"] },
   },
   {
     name: "lookup",
@@ -243,9 +243,10 @@ Deno.serve(async (req) => {
     let brainName: "lite" | "max" = body.brain === "max" && row.max && !capped ? "max" : "lite";
     let brain = BRAINS[brainName];
     // code work always gets the smart brain (fewer mistakes), if this person may use Max and we're under the cap
+    const needsMax = (c: any) => c.type === "tool_use" && /^code/.test(c.name) && c.input?.action !== "page_kit" && !(c.name === "code_request" && Array.isArray(c.input?.edits) && c.input.edits.every((e: any) => e.page));
     const codeTurn = () => { if (brainName === "lite" && row.max && !capped) { brainName = "max"; brain = BRAINS.max; } };
-    if (messages.some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))
-      && messages.slice(-6).some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some((c: any) => c.type === "tool_use" && /^code/.test(c.name)))) codeTurn();
+    if (messages.some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some(needsMax))
+      && messages.slice(-6).some((m: any) => m.role === "assistant" && Array.isArray(m.content) && m.content.some(needsMax))) codeTurn();
     let cents = 0;
     // plugins switched off in Plugs
     const off = new Set<string>((Array.isArray(body.off) ? body.off : []).map(String));
@@ -448,14 +449,16 @@ Deno.serve(async (req) => {
       }
       return json({ ...b, brain: brainName, capped, cents: Math.round(cents * 100) / 100, credits: { left: Math.max(0, Math.round(Number(myCr.granted) - Number(myCr.used))), granted: Number(myCr.granted) } });
     };
-    for (let step = 0; step < 10; step++) {
+    const t0 = Date.now(), round = Math.max(0, Math.min(3, Number(body.round) || 0));   // long jobs come back in rounds (the page sends them again)
+    const hurry = round >= 2 ? "\nThis job is running long. Stop looking things up: finish it now with what you have, or say in one line what's missing." : "";
+    for (let step = 0; step < 12 && Date.now() - t0 < 80e3; step++) {
       const res: any = await client.beta.messages.create({
         model: brain.model,
         max_tokens: brain.max_tokens,
         ...(brainName === "max" ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),   // Haiku has no server-side fallback
         output_config: { effort: "medium" },
         cache_control: { type: "ephemeral" },
-        system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}${row.owner ? " (Moe, the owner)" : ""}.` + offNote + memText,
+        system: SYSTEM + "\n\n" + style + `\nToday is ${new Date().toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" })}. You're talking to ${me}${row.owner ? " (Moe, the owner)" : ""}.` + offNote + memText + hurry,
         tools: [...tools.filter((t) => !(off.has("google") && /^google/.test(t.name))), ...(off.has("web") ? [] : SERVER_TOOLS)],
         messages,
       } as any);
@@ -468,14 +471,15 @@ Deno.serve(async (req) => {
       if (res.stop_reason === "pause_turn") continue;
       const calls = res.content.filter((b: any) => b.type === "tool_use");
       if (res.stop_reason !== "tool_use" || !calls.length) return done({ messages, reply: text, pending: [] });
-      if (calls.some((c: any) => /^code/.test(c.name))) codeTurn();
+      if (calls.some(needsMax)) codeTurn();
       // a change? stop and ask the admin first
       if (calls.some((c: any) => WRITES.has(c.name))) return done({ messages, reply: text, pending: await Promise.all(calls.filter((c: any) => WRITES.has(c.name)).map(card)) });
       const results = [];
       for (const c of calls) results.push({ type: "tool_result", tool_use_id: c.id, content: await run(c.name, c.input) });
       messages.push({ role: "user", content: results });
     }
-    return done({ messages, reply: "I went in circles there. Try asking a simpler way?", pending: [] });
+    if (round < 3 && messages[messages.length - 1].role === "user") return done({ messages, reply: "", pending: [], more: true, round: round + 1 });
+    return done({ messages, reply: "That one got too big for me and I didn't finish. Nothing was changed. Try one smaller piece at a time.", pending: [] });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return json({ error: "The ANTHROPIC_API_KEY secret didn't work. Check it in Supabase." }, 503);
     if (e instanceof Anthropic.RateLimitError) return json({ error: "Too many questions at once. Wait a minute." }, 429);

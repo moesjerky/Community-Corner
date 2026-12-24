@@ -334,6 +334,33 @@ const jsOk = (path: string, src: string) => {   // quick syntax check for plain 
   if (!/\.js$/.test(path) || /^\s*(import|export)\s/m.test(src)) return "";
   try { new Function(src); return ""; } catch (e) { return `${path} has a JavaScript error after the change: ${(e as Error).message}`; }
 };
+/* Everything Nota needs to write a new page, in one small read: the building blocks and what the site already says. */
+async function pageKit() {
+  const { text } = await readFile("index.html");
+  const facts: string[] = [];
+  for (const v of ["about", "subscribe", "submit", "advertise", "contact"]) {
+    const a = text.indexOf(`id="v-${v}"`); if (a < 0) continue;
+    const t = text.slice(a, text.indexOf("</section>", a)).replace(/^[^>]*>/, "").replace(/<(script|style|select)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    facts.push(`#${v}: ${t.slice(0, 1500)}`);
+  }
+  const over = (await getSet("site")) as any;   // words the admin changed in Settings win over what's in the code
+  const said = over && typeof over === "object" ? Object.entries(over).filter(([, x]) => typeof x === "string" && x && (x as string).length < 900).map(([k, x]) => `${k}: ${x}`) : [];
+  const h = await head();
+  return {
+    how: 'Make it with ONE code_request: edits: [{path:"<short-name>/index.html", page:{title, kicker, description, body}}]. The robot adds the header, fonts, colors and footer. body is only the middle: no h1, no <style>, no inline colors.',
+    blocks: {
+      intro: '<p class="lead">One or two plain sentences.</p>', heading: "<h2>…</h2><h3>…</h3><p>…</p>",
+      question: '<details class="qa"><summary>Question?</summary><p>Answer.</p></details>  (add open to the first one)',
+      numbers: '<ul class="facts"><li><b>1,000+</b> readers every week</li></ul>', steps: '<ol class="steps"><li><span>Do this.</span></li></ol>',
+      buttons: '<a class="btn" href="../#subscribe">Subscribe</a> <a class="btn alt" href="../#contact">Contact us</a>', note: '<div class="box"><h3>…</h3><p>…</p></div>',
+      photo: '<img class="photo" src="../img/x.jpg" alt="what it shows">', two_columns: '<div class="split"><div>…</div><div>…</div></div>', hebrew: '<span class="he" lang="he">…</span>',
+    },
+    links: "Parts of the main site: ../#home ../#past ../#columns ../#fun ../#zmanim ../#sponsors ../#search ../#about ../#contact ../#subscribe ../#advertise ../#submit. One issue: ../i/260/",
+    writing: "Short, plain sentences. No hype words, no emojis. Only facts from here, from the database, or from what they told you. If a fact is missing, leave it out and say so.",
+    taken: [...new Set(h.tree.map((x: any) => x.path.split("/")[0]))].filter((x: any) => !x.includes(".")),
+    facts, changed_in_settings: said,
+  };
+}
 /* Self-check before a request is made. "stop" = Nota has to fix it first. "warn" = Moe sees it next to Accept.
    Only things this change caused are reported, not problems the page already had. */
 function selfCheck(byPath: Map<string, any>, tree: any[]) {
@@ -398,6 +425,16 @@ async function codeRequest(who: string, b: any) {
       if (!/\.(jpe?g|png|webp|gif|svg)$/i.test(path)) throw new Oops(`${path}: pictures need a .jpg, .png, .webp or .gif name.`);
       if (e.base64.length > 4_000_000) throw new Oops("That picture is too big (over about 3 MB).");
       (cur as any).bin = e.base64.replace(/^data:[^,]+,/, ""); cur.text = "\u0000picture"; continue;
+    }
+    if (e.page && typeof e.page === "object") {   // a new page: the robot fills pages/template.html, Nota only writes the middle
+      const slug = path.replace(/\/?(index\.html)?$/, "");
+      if (!/^[a-z0-9-]{2,24}$/.test(slug) || !/\/index\.html$/.test(path)) throw new Oops(`New pages go in their own folder with a short name, like "faq/index.html" (got "${path}").`);
+      if (cur.old !== null || h.tree.some((x: any) => x.path.startsWith(slug + "/"))) throw new Oops(`There's already something at /${slug}/. Pick another name, or edit that page.`);
+      const P = e.page, body = String(P.body ?? "").trim();
+      if (!P.title || !body) throw new Oops("A new page needs a title and a body.");
+      if (/<(html|head|body|main|h1)\b/i.test(body)) throw new Oops("page.body is only the middle of the page: no html, head, body, main or h1 tags (the template has those).");
+      const fill: Record<string, string> = { TITLE: esc(P.title), DESC: esc(P.description || P.title), KICKER: esc(P.kicker || "Community Corner"), SLUG: slug, BODY: body };
+      cur.text = (await readFile("pages/template.html")).text.replace(/\{\{([A-Z]+)\}\}/g, (m, k) => fill[k] ?? m); continue;
     }
     if (typeof e.content === "string") { cur.text = e.content; continue; }
     if (cur.text === null) throw new Oops(`${path} doesn't exist; give the whole file as content to make it.`);
@@ -606,6 +643,7 @@ export async function run(who: string, b: any) {
     case "code_files": return await codeFiles(String(b.prefix ?? ""));
     case "code_read": return await codeRead(String(b.path ?? ""), Number(b.from ?? 1), b.to ? Number(b.to) : undefined);
     case "code_search": return await codeSearch(String(b.q ?? ""), b.path ? String(b.path) : undefined);
+    case "page_kit": return await pageKit();
     case "code_request": return await codeRequest(who, b);
     case "code_requests": return { list: (await codeList()).slice().reverse(), owner: await isOwner(who), ready: !!GHT };
     case "code_diff": return await codeDiff(Number(b.id));
