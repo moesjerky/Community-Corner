@@ -84,8 +84,8 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||$('app').hidde
 let adminReady=false;
 function adminGo(sec){
   const box=$('p-admin');let f=box.querySelector('iframe');
-  if(!f){f=document.createElement('iframe');f.title='Community Corner admin';f.src='../admin/?embed=1#'+sec;box.append(f);f.onload=()=>{adminReady=true};return}
-  if(adminReady)f.contentWindow.postMessage({go:sec},location.origin);else f.src='../admin/?embed=1#'+sec;
+  if(!f){f=document.createElement('iframe');f.title='Community Corner admin';f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;box.append(f);f.onload=()=>{adminReady=true};return}
+  if(adminReady)f.contentWindow.postMessage({go:sec},location.origin);else f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;
 }
 A.adminGo=adminGo;
 /* ---------- login ---------- */
