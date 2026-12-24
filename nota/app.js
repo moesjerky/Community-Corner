@@ -303,10 +303,10 @@ async function wRecap(){
 /* redraw Desk widgets when you come back to Desk (talk.js draws the greeting + brief) */
 addEventListener('nota-ready',()=>{drawDesk();setInterval(()=>{if(A.tab==='desk'&&!document.hidden)drawDesk(true)},5*60e3)});
 addEventListener('load',()=>{$('smark').innerHTML=NOTA.mark;boot()});
-})();
 /* Inbox badge: website messages not marked done yet */
 addEventListener('nota-ready',async()=>{try{const {count}=await sb.from('submissions').select('id',{count:'exact',head:true}).eq('done',false);const b=$('ib-n');if(b){b.hidden=!count;b.textContent=count}}catch(e){}});
 /* phone: the sidebar gauge is hidden, so show credits as a chip in the top bar */
 addEventListener('nota-credits',e=>{const c=e.detail;let m=$('mcr');
   if(!m){m=document.createElement('button');m.type='button';m.id='mcr';m.className='mcr';m.onclick=()=>A.upgrade();document.querySelector('.brand')?.after(m)}
   const pct=c.granted?c.left/c.granted:0;m.classList.toggle('low',pct<=.25);m.innerHTML=`<b>${Math.max(0,Math.floor(c.left))}</b> credits`});
+})();
