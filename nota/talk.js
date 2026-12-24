@@ -248,7 +248,7 @@ async function openChat(id){
 function showHome(){$('v-bot').classList.add('home');$('ai-hi').hidden=false;$('ai-slot').append($('ai-f'));drawHome();dispatchEvent(new CustomEvent('nota-mode',{detail:'home'}))}
 function showChat(){$('v-bot').classList.remove('home');$('ai-hi').hidden=true;$('v-bot').append($('ai-f'));dispatchEvent(new CustomEvent('nota-mode',{detail:'chat'}))}
 async function drawHome(){
-  $('ai-greet').textContent=greeting();
+  $('ai-greet').innerHTML=esc(greeting()).replace(". What",'.<br>What');
   const b=BRIEF;$('ai-brief').innerHTML=b?briefLine(b):'<span class="ai-sh">Checking today\'s numbers</span>';
   const i=idea(b);$('ai-idea').innerHTML=i?`<button type="button">${i.t} <span>→</span></button>`:'';if(i)$('ai-idea').firstChild.onclick=()=>ask(i.q);
   drawRecent();

@@ -332,6 +332,8 @@ main{min-width:0;position:relative}
 .dw .score{padding:20px 22px}.dw .score .tm{font-size:19px}.dw .score .tm img{width:44px;height:44px}.dw .score .pt{font-size:clamp(48px,5vw,80px)}
 .li.past{opacity:.45}.nx{margin:8px 0 12px;font-weight:600;color:var(--mut)}
 #mmenu{display:none}
+html #v-bot .ai-top{max-width:none}
+.chk{border-left:4px solid var(--lime);padding:4px 0 4px 16px;margin:4px 0}.chk b{font:400 22px var(--display)}.chk p{margin:4px 0 0;font-size:15px}.chk .w{color:var(--red);font-weight:700}
 @media(prefers-reduced-motion:reduce){.b5 b,.pane{transition:none;animation:none}}
 /* the admin inside Nota */
 .admin-pane{padding:0!important;max-width:none!important}
@@ -379,7 +381,7 @@ main{min-width:0;position:relative}
   .side.open .side-foot{display:block;width:100%;order:11}
   .b5s{display:grid;grid-template-columns:1fr 1fr 1fr}.b5.lead{grid-column:1/-1;border-bottom:1px solid var(--line2)}.b5{padding:14px 12px}.b5:nth-child(2){border-left:0}
   .b5 b{font-size:60px}.b5.lead b{font-size:104px}.b5 span{font-size:13px;line-height:1.25;margin-top:8px}
-  .dw{gap:36px}.dw .score{padding:14px 10px}.dw .score .tm{font-size:14px;flex-direction:column}.dw .score .tm.r{flex-direction:column-reverse}.dw .score .pt{font-size:44px}
+  .dw{grid-template-columns:minmax(0,1fr);gap:36px}#ai-cost{display:none}.dw .score{padding:14px 10px}.dw .score .tm{font-size:14px;flex-direction:column}.dw .score .tm.r{flex-direction:column-reverse}.dw .score .pt{font-size:44px}
 }
 </style>
 <link rel="stylesheet" href="nota.css?v=5">
@@ -490,9 +492,9 @@ main{min-width:0;position:relative}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=9"></script>
-<script src="app.js?v=14"></script>
-<script src="tabs.js?v=8"></script>
+<script src="talk.js?v=10"></script>
+<script src="app.js?v=15"></script>
+<script src="tabs.js?v=9"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>
 <script src="search.js?v=2"></script>

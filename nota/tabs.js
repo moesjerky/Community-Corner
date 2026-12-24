@@ -257,6 +257,7 @@ async function openReq(id,owner,el){
     <div class="mono" style="font-size:12px;color:var(--dim)">Asked by ${esc(r.who)} · ${esc(A.when(r.created_at))} · <a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--mut)">GitHub #${r.pr}</a></div>
     ${r.status==='open'&&r.branch?`<div class="pv" id="pv"><div class="pv-bar"><b>Preview</b><span class="seg" data-pv="ab"><button type="button" data-v="after" class="on">After</button><button type="button" data-v="before">Before</button></span><span class="seg" data-pv="w"><button type="button" data-w="100%" class="on">Desktop</button><button type="button" data-w="390px">Phone</button></span><select id="pv-page" style="width:auto"></select><span class="sp"></span><span class="pv-note">Locked preview: it can't log in or save anything.</span></div><div class="pv-frame"><div class="ai-sh">Building the preview</div></div></div>`:''}
     ${r.diff.map(f=>`<div class="diff"><div class="fh">${esc(f.path)} <span style="color:var(--lime)">+${f.add}</span> <span style="color:var(--red)">−${f.del}</span></div>${lines(f.patch)}</div>`).join('')}
+    ${r.checks?`<div class="chk"><b>Self-check</b>${(r.checks.warn||[]).map(x=>`<p class="w">${esc(x)}</p>`).join('')}${(r.checks.good||[]).map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}
     <div class="rq-act">${act}</div>`;
   if(s.querySelector('#pv'))preview(s,r);
   s.querySelector('.rq-act').onclick=async e=>{const b=e.target.closest('[data-do]');if(!b)return;const k=b.dataset.do;
@@ -290,6 +291,8 @@ async function preview(s,r){
         if(f.path.endsWith('.css'))html=html.replace(new RegExp(`<link[^>]+href="[^"]*${name}(\\?[^"]*)?"[^>]*>`),()=>`<style>${code}</style>`);
         else html=html.replace(new RegExp(`<script([^>]*)src="[^"]*${name}(\\?[^"]*)?"([^>]*)></script>`),()=>`<script>${code.replace(/<\/script/gi,'<\\/script')}</script>`);
       }
+      for(const f of files.filter(f=>/\.(png|jpe?g|webp|gif|svg)$/i.test(f.path)))
+        html=html.replace(/(\ssrc=")([^"]+)(")/g,(m,a,u,z)=>{try{return new URL(u,SITE+page).pathname.slice(1)===f.path?a+RAW+r.branch+'/'+f.path+z:m}catch(e){return m}});
       html=html.replace(/<head([^>]*)>/i,`<head$1><base href="${SITE}${dir}">`);
       const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.style.width=width;f.srcdoc=html;box.innerHTML='';box.append(f);
     }catch(e){box.innerHTML=`<p class="empty" style="padding:16px">${esc(e.message)}</p>`}

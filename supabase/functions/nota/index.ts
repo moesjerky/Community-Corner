@@ -212,16 +212,23 @@ async function contactsSearch(who: string, q: string) {
 let NEWS: { at: number; v: any } | null = null;
 async function news() {
   if (NEWS && Date.now() - NEWS.at < 15 * 60e3) return NEWS.v;
-  const xml = await (await fetch("https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en")).text();
-  const items = [...xml.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].slice(0, 10)
-    .map((m) => ({ title: m[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'), link: m[2].trim() }));
+  const clean = (t: string) => t.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&#39;|&#x27;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
+  const feed = async (src: string, u: string) => {
+    const r = await fetch(u, { signal: AbortSignal.timeout(6000) }); if (!r.ok) return [];
+    return [...(await r.text()).matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 6).map((m) => ({
+      title: clean(m[1].match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ""), link: clean(m[1].match(/<link>([\s\S]*?)<\/link>/)?.[1] ?? ""), src })).filter((x) => x.title && /^https?:\/\//.test(x.link));
+  };
+  // Google News blocks robots, so: NPR and BBC's own feeds, taking turns
+  const [a, b] = await Promise.all([feed("NPR", "https://feeds.npr.org/1001/rss.xml").catch(() => []), feed("BBC", "https://feeds.bbci.co.uk/news/world/rss.xml").catch(() => [])]);
+  const items: any[] = [];
+  for (let i = 0; i < 6; i++) { if (a[i]) items.push(a[i]); if (b[i]) items.push(b[i]); }
   let stocks: any[] = [];
   try {
-    const csv = await (await fetch("https://stooq.com/q/l/?s=spy.us,qqq.us,dia.us&f=sohlc&h&e=csv")).text();
+    const csv = await (await fetch("https://stooq.com/q/l/?s=spy.us,qqq.us,dia.us&f=sohlc&h&e=csv", { signal: AbortSignal.timeout(5000) })).text();
     stocks = csv.trim().split("\n").slice(1).map((l) => { const [s, o, , , c] = l.split(","); const ch = (Number(c) - Number(o)) / Number(o) * 100; return { sym: s.replace(".US", ""), price: Number(c).toFixed(2), chg: Number.isFinite(ch) ? Math.round(ch * 100) / 100 : 0 }; }).filter((x) => x.price !== "NaN");
   } catch { /* markets are a bonus */ }
-  NEWS = { at: Date.now(), v: { items, stocks } };
-  return NEWS.v;
+  if (items.length) NEWS = { at: Date.now(), v: { items, stocks } };   // never remember an empty list
+  return { items, stocks };
 }
 
 /* ---------------- Google sign-in ---------------- */
@@ -283,6 +290,12 @@ async function rawAt(sha: string, path: string): Promise<string | null> {
   if (!r.ok) throw new Oops(`Couldn't read ${path} (${r.status}).`);
   return await r.text();
 }
+async function bytesAt(sha: string, path: string): Promise<Uint8Array | null> {
+  const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/${path.split("/").map(encodeURIComponent).join("/")}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Oops(`Couldn't read ${path} (${r.status}).`);
+  return new Uint8Array(await r.arrayBuffer());
+}
 async function readFile(path: string) {
   const h = await head();
   const f = h.tree.find((x: any) => x.path === path);
@@ -321,6 +334,46 @@ const jsOk = (path: string, src: string) => {   // quick syntax check for plain 
   if (!/\.js$/.test(path) || /^\s*(import|export)\s/m.test(src)) return "";
   try { new Function(src); return ""; } catch (e) { return `${path} has a JavaScript error after the change: ${(e as Error).message}`; }
 };
+/* Self-check before a request is made. "stop" = Nota has to fix it first. "warn" = Moe sees it next to Accept.
+   Only things this change caused are reported, not problems the page already had. */
+function selfCheck(byPath: Map<string, any>, tree: any[]) {
+  const stop: string[] = [], warn: string[] = [], good: string[] = [];
+  const have = new Set<string>(tree.map((x: any) => x.path));
+  for (const [p, f] of byPath) { if (f.text === null) have.delete(p); else have.add(p); }
+  const exists = (p: string) => have.has(p) || have.has((p ? p.replace(/\/$/, "") + "/" : "") + "index.html");
+  const refs = (page: string, t: string) => {
+    const out = new Set<string>();
+    for (const m of t.replace(/<script[\s\S]*?<\/script>/gi, (s) => s.slice(0, s.indexOf(">") + 1)).replace(/<!--[\s\S]*?-->/g, "").matchAll(/\s(?:src|href)="([^"]+)"/gi)) {
+      const u = m[1].split(/[?#]/)[0];
+      if (!u || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(u) || /[${}<>+]/.test(u)) continue;
+      try { out.add(decodeURIComponent(new URL(u, "https://x.test/" + page).pathname.slice(1))); } catch { /* odd link */ }
+    }
+    return out;
+  };
+  const scripts = (t: string) => [...t.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter((m) => !/\bsrc=|\btype="(?!text\/javascript)/i.test(m[1])).map((m) => m[2]);
+  const badJs = (t: string) => { for (const s of scripts(t)) { try { new Function(`return async()=>{${s}\n}`); } catch (e) { return (e as Error).message; } } return ""; };
+  const open = (t: string, tag: string) => (t.match(new RegExp(`<${tag}\\b`, "gi")) ?? []).length - (t.match(new RegExp(`</${tag}>`, "gi")) ?? []).length;
+  let pages = 0;
+  for (const [p, f] of byPath) {
+    if (f.bin) { good.push(`Picture ${p}: ${Math.round(f.bin.length * 0.75 / 1024)} KB`); continue; }
+    if (/^(CNAME|config\.js|admin\/|nota\/|supabase\/|\.github\/)/.test(p)) warn.push(`${p} runs the site or the admin, so look at this one closely.`);
+    if (f.text === null) { warn.push(`Deletes ${p}.`); continue; }
+    if (/service_role|\bsk-[A-Za-z0-9_-]{20,}|\bre_[A-Za-z0-9]{16,}|github_pat_/.test(f.text) && !/service_role|\bsk-[A-Za-z0-9_-]{20,}|\bre_[A-Za-z0-9]{16,}|github_pat_/.test(f.old ?? "")) stop.push(`${p} would put a secret key on the public site.`);
+    if (f.old && f.old.length > 2000 && f.text.length < f.old.length * 0.5) warn.push(`${p} loses more than half of what was in it.`);
+    if (!/\.html?$/i.test(p)) continue;
+    pages++;
+    const e = badJs(f.text); if (e && !(f.old && badJs(f.old))) stop.push(`${p} has a broken script after the change: ${e}`);
+    const was = f.old ? refs(p, f.old) : new Set<string>();
+    for (const r of refs(p, f.text)) if (!was.has(r) && !exists(r)) stop.push(`${p} points to "${r}", and that file doesn't exist.`);
+    for (const tag of ["div", "section", "table", "ul"]) if (open(f.text, tag) !== (f.old ? open(f.old, tag) : 0)) warn.push(`${p} might have an unclosed <${tag}>.`);
+    if (f.old === null) {
+      if (!/<title>[^<]+<\/title>/i.test(f.text)) stop.push(`${p} is a new page with no <title>.`);
+      if (!/name="viewport"/i.test(f.text)) stop.push(`${p} is a new page with no viewport tag, so it would look tiny on phones.`);
+    }
+  }
+  if (pages && !stop.length) good.push("Scripts, links and pictures all check out.");
+  return { stop, warn, good };
+}
 async function codeList() { return ((await db.from("settings").select("value").eq("key", "nota_code").maybeSingle()).data?.value?.list ?? []) as any[]; }
 async function codeSave(list: any[]) { await db.from("settings").upsert({ key: "nota_code", value: { list: list.slice(-200) } }); }
 async function isOwner(who: string) { return !!(await db.from("admins").select("owner").ilike("email", who).maybeSingle()).data?.owner; }
@@ -353,6 +406,8 @@ async function codeRequest(who: string, b: any) {
     cur.text = cur.text.replace(find, () => String(e.replace ?? ""));
   }
   for (const [p, f] of byPath) { const bad = f.text !== null && !(f as any).bin && jsOk(p, f.text); if (bad) throw new Oops(bad); }
+  const chk = selfCheck(byPath, h.tree);
+  if (chk.stop.length) throw new Oops(`Self-check stopped this, nothing was sent. Fix it and try again:\n- ${chk.stop.slice(0, 12).join("\n- ")}`);
   // 2) branch + commits + pull request
   const slug = String(b.title ?? "change").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
   const branch = `nota/${Date.now().toString(36)}-${slug || "change"}`;
@@ -370,9 +425,9 @@ async function codeRequest(who: string, b: any) {
     body: `${b.why ?? ""}\n\nAsked for by ${who} in Nota. It only goes live when Moe clicks Accept.` }) });
   const list = await codeList();
   const id = (list.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1;
-  const row = { id, who, title: String(b.title ?? "Change"), why: String(b.why ?? ""), branch, pr: pr.number, url: pr.html_url, status: "open", files, created_at: new Date().toISOString() };
+  const row = { id, who, title: String(b.title ?? "Change"), why: String(b.why ?? ""), branch, pr: pr.number, url: pr.html_url, status: "open", files, checks: { warn: chk.warn, good: chk.good }, created_at: new Date().toISOString() };
   list.push(row); await codeSave(list);
-  return { ok: true, request: id, pr: pr.html_url, files, note: "Waiting for Moe's Accept in Nota > Requests. Nothing is live yet." };
+  return { ok: true, request: id, pr: pr.html_url, files, checks: row.checks, note: "Waiting for Moe's Accept in Nota > Requests. Nothing is live yet." };
 }
 async function codeDiff(id: number) {
   const r = (await codeList()).find((x) => x.id === id); if (!r) throw new Oops("No request with that number.");
@@ -400,9 +455,9 @@ async function codeDecide(who: string, id: number, what: string) {
     const parent = c.parents?.[0]?.sha; if (!parent) throw new Oops("Couldn't find the old version.");
     const h = await head(true);
     for (const f of c.files ?? []) {
-      const p = f.filename, now = h.tree.find((x: any) => x.path === p), old = await rawAt(parent, p);
+      const p = f.filename, now = h.tree.find((x: any) => x.path === p), old = await bytesAt(parent, p);   // bytes, not text, so pictures survive
       if (old === null) { if (now) await gh(`/repos/${REPO}/contents/${p}`, { method: "DELETE", body: JSON.stringify({ message: `Undo Nota #${id}`, sha: now.sha, branch: "main" }) }); }
-      else { const u = new TextEncoder().encode(old); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+      else { const u = old; let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
         await gh(`/repos/${REPO}/contents/${p}`, { method: "PUT", body: JSON.stringify({ message: `Undo Nota #${id}: ${r.title}`, content: btoa(s), branch: "main", ...(now ? { sha: now.sha } : {}) }) }); }
     }
     r.status = "undone"; HEAD = null;

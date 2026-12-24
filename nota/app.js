@@ -300,8 +300,8 @@ async function wNfl(){
 }
 async function wNews(){
   const r=A.backend?await A.backend('news').catch(()=>null):null;
-  if(!r||!r.items){hide('w-news');return}
-  fill('w-news',r.items.slice(0,6).map(x=>`<div class="li"><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none">${esc(x.title)}</a></div>`).join('')+(r.stocks&&r.stocks.length?`<div class="sec">Markets</div>${r.stocks.map(s=>`<div class="li"><span class="t">${esc(s.sym)}</span><span>${esc(s.price)}</span><span class="s" style="color:${s.chg>=0?'var(--lime)':'var(--red)'}">${s.chg>=0?'+':''}${s.chg}%</span></div>`).join('')}`:''));
+  if(!r||!r.items||!r.items.length){fill('w-news','<p class="empty">No headlines right now.</p>');return}
+  fill('w-news',r.items.slice(0,6).map(x=>`<div class="li"><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none">${esc(x.title)}</a><span class="s">${esc(x.src||'')}</span></div>`).join('')+(r.stocks&&r.stocks.length?`<div class="sec">Markets</div>${r.stocks.map(s=>`<div class="li"><span class="t">${esc(s.sym)}</span><span>${esc(s.price)}</span><span class="s" style="color:${s.chg>=0?'var(--lime)':'var(--red)'}">${s.chg>=0?'+':''}${s.chg}%</span></div>`).join('')}`:''));
 }
 async function wRecap(){
   const wk=new Date(Date.now()-6*864e5).toISOString();
