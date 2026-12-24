@@ -173,6 +173,7 @@ addEventListener('nota-ready',async()=>{const p=new URLSearchParams(location.sea
 /* ================= Plugs ================= */
 const PLUGS=[
   {k:'google',n:'Google',d:'Gmail, Calendar, Drive and Contacts. Do-my-emails, events on Days, find docs. Nota always asks before sending.',google:true},
+  {k:'brief',n:'Morning email',d:'A scoreboard email at 7am: weather, zmanim, your to-dos, columns in, site visitors, new subscribers and messages. Sundays add the week.'},
   {k:'nfl',n:'NFL',d:'Live scores and schedules on Desk and Days. Pick your team.',team:true},
   {k:'weather',n:'Weather',d:'Monsey weather on Desk.'},
   {k:'zmanim',n:'Zmanim',d:'Daily zmanim, candle lighting and Yom Tov on Desk and Days (Hebcal).'},

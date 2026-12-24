@@ -97,6 +97,118 @@ async function weekly(db: ReturnType<typeof createClient>, key: string, ny: Date
   await send(key, `Your week: ${people} visitors, ${newSubs.length} new subscriber${newSubs.length === 1 ? "" : "s"}`, shell("Weekly report", body, { text: "Open Analytics", href: `${SITE}/admin/` }));
 }
 
+/* ================= NOTA 7am brief (replaces the old daily summary + Sunday report) =================
+   One scoreboard email per person: weather, zmanim, their to-dos + today, columns in, site numbers, new subs/messages.
+   Sundays add the week's numbers. Moe gets his to TO[0]; Doni's goes to the submissions inbox (TO[1]). */
+const NOTA_ON = true;          // the 7am Nota brief
+const ALERT_EMAILS = false;    // instant new-subscriber / new-message emails (moved into Nota's Desk)
+const G = "#C6F432", BG = "#0E1116", S1 = "#171C23", MUT = "#9AA4B1";
+const nb = (n: unknown, label: string, sub = "") => `<td width="25%" valign="top" style="padding:4px"><div style="background:${S1};border-top:3px solid ${G};padding:14px 10px 12px">
+  <div style="font:900 34px/1 Arial Black,Arial,sans-serif;color:${G}">${esc(n)}</div><div style="font:bold 11px Arial,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#F5F7FA;margin-top:6px">${esc(label)}</div>${sub ? `<div style="font:12px Arial,sans-serif;color:${MUT};margin-top:3px">${esc(sub)}</div>` : ""}</div></td>`;
+const sec = (title: string, inner: string) => inner ? `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:${G};margin:26px 0 8px">${esc(title)}</div>${inner}` : "";
+const li = (a: string, b = "") => `<tr><td style="padding:7px 0;border-top:1px solid #252C36;font:15px Arial,sans-serif;color:#F5F7FA">${a}</td><td align="right" style="padding:7px 0;border-top:1px solid #252C36;font:13px Arial,sans-serif;color:${MUT};white-space:nowrap">${b}</td></tr>`;
+const lis = (rows: string[]) => rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join("")}</table>` : "";
+const wcode = (c: number) => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Storms";
+const tm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).replace(" AM", "am").replace(" PM", "pm");
+
+async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: Date, onlyTo?: string) {
+  const ymd = ny.toLocaleDateString("en-CA");
+  const now = Date.now(), day = 864e5, iso = (t: number) => new Date(t).toISOString();
+  const get = async (u: string) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch { return null; } };
+  // shared numbers (same for everyone)
+  const [wx, zm, latestIs] = await Promise.all([
+    get("https://api.open-meteo.com/v1/forecast?latitude=41.111&longitude=-74.069&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=1"),
+    get(`https://www.hebcal.com/zmanim?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&date=${ymd}`),
+    db.from("issues").select("num").eq("published", true).order("num", { ascending: false }).limit(1),
+  ]);
+  const next = ((latestIs as any).data?.[0]?.num ?? 0) + 1;
+  const visits = await allVisits(db, iso(now - day), iso(now + 60e3));
+  const people = new Set(visits.map((v) => v.vid).filter(Boolean)).size;
+  const views = visits.filter((v) => v.event === "view").length || visits.length;
+  const reads = new Map<string, number>(); visits.filter((v) => v.event === "read").forEach((v) => reads.set(v.path, (reads.get(v.path) || 0) + 1));
+  const top = [...reads].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const [ns, allSubs, waiting, newMsgs, ws, posts, skips] = await Promise.all([
+    db.from("subscribers").select("name,email,created_at").gte("created_at", iso(now - day)).order("created_at", { ascending: false }).limit(10),
+    db.from("subscribers").select("email", { count: "exact", head: true }).eq("unsubscribed", false),
+    db.from("submissions").select("id", { count: "exact", head: true }).eq("done", false),
+    db.from("submissions").select("name,kind,created_at").gte("created_at", iso(now - day)).order("created_at", { ascending: false }).limit(8),
+    db.from("writers").select("id,name,col").eq("active", true),
+    db.from("writer_posts").select("writer_id").eq("issue", next),
+    db.from("writer_skips").select("writer_id").eq("issue", next),
+  ]);
+  const sent = new Set(((posts as any).data ?? []).map((p: any) => p.writer_id)), skip = new Set(((skips as any).data ?? []).map((p: any) => p.writer_id));
+  const due = ((ws as any).data ?? []).filter((w: any) => !skip.has(w.id) && String(w.col ?? "").trim());
+  const missing = due.filter((w: any) => !sent.has(w.id));
+  // the week (Sundays)
+  let week = "";
+  if (ny.getDay() === 0) {
+    const wk = await allVisits(db, iso(now - 7 * day), iso(now)), prev = await allVisits(db, iso(now - 14 * day), iso(now - 7 * day));
+    const wp = new Set(wk.map((v) => v.vid).filter(Boolean)).size, pp = new Set(prev.map((v) => v.vid).filter(Boolean)).size;
+    const wsub = (await db.from("subscribers").select("email", { count: "exact", head: true }).gte("created_at", iso(now - 7 * day))).count ?? 0;
+    const pdf = wk.filter((v) => v.event === "pdf").length, ph = wk.length ? Math.round(100 * wk.filter((v) => v.mobile).length / wk.length) : 0;
+    const chg = pp ? Math.round(100 * (wp - pp) / pp) : 0;
+    week = sec("This week", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${nb(wp, "Visitors", pp ? `${chg >= 0 ? "+" : ""}${chg}% vs last week` : "")}${nb(wk.length, "Page views")}${nb(wsub, "New subs")}${nb(pdf, "PDFs", `${ph}% on phones`)}</tr></table>`);
+  }
+  const zz = (zm as any)?.times ?? {};
+  const isFri = ny.getDay() === 5;
+  const candles = isFri && zz.sunset ? tm(new Date(new Date(zz.sunset).getTime() - 18 * 60e3).toISOString()) : "";
+  const zLine = [zz.sunrise && `Sunrise ${tm(zz.sunrise)}`, zz.sofZmanShma && `Shema by ${tm(zz.sofZmanShma)}`, zz.sunset && `Sunset ${tm(zz.sunset)}`, candles && `<b style="color:${G}">Candles ${candles}</b>`].filter(Boolean).join(" &nbsp;·&nbsp; ");
+  const w = wx as any;
+  const temp = w?.current ? `${Math.round(w.current.temperature_2m)}°` : "–";
+  const wsub2 = w?.daily ? `${wcode(w.current.weather_code)} · H ${Math.round(w.daily.temperature_2m_max[0])}° L ${Math.round(w.daily.temperature_2m_min[0])}°` : "";
+  const prefs = ((await db.from("nota_prefs").select("who,data")).data ?? []) as any[];
+  const RCPT = [{ to: TO[0], who: TO[0], name: "Moe" }, { to: TO[1], who: TO[1], name: "Doni" }].filter((r) => !onlyTo || r.to === onlyTo);
+  const dateTxt = ny.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  let sentN = 0;
+  for (const r of RCPT) {
+    const pr = prefs.find((p) => p.who === r.who)?.data ?? {};
+    if (pr.brief === false || pr.plugs?.brief === false) continue;   // turned off in Plugs
+    const team = pr.team || (r.who === TO[0] ? "nyj" : "");
+    const t0 = new Date(ny); t0.setHours(0, 0, 0, 0);
+    const startUtc = new Date(now - (ny.getTime() - t0.getTime())), endUtc = new Date(startUtc.getTime() + day);
+    const [tasks, evs] = await Promise.all([
+      db.from("nota_items").select("title,due,owner,shared,assignee").eq("kind", "task").eq("done", false).or(`owner.eq.${r.who},shared.eq.true`).order("due", { ascending: true, nullsFirst: false }).limit(40),
+      db.from("nota_items").select("title,due,data").eq("kind", "event").or(`owner.eq.${r.who},shared.eq.true`).gte("due", startUtc.toISOString()).lt("due", endUtc.toISOString()).order("due"),
+    ]);
+    const mine = ((tasks as any).data ?? []).filter((x: any) => x.owner === r.who || !x.assignee || x.assignee === r.who);
+    let game = "";
+    if (team) {
+      const sch = await get(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${team}/schedule`);
+      const evts = ((sch as any)?.events ?? []) as any[];
+      const nx = evts.find((e) => new Date(e.date).getTime() > now - 4 * 3600e3 && e.competitions?.[0]?.status?.type?.state !== "post");
+      const last = [...evts].reverse().find((e) => e.competitions?.[0]?.status?.type?.state === "post");
+      const line = (e: any) => e?.shortName ?? e?.name ?? "";
+      const score = (e: any) => (e?.competitions?.[0]?.competitors ?? []).map((c: any) => `${c.team?.abbreviation} ${c.score?.displayValue ?? c.score ?? ""}`).join(" – ");
+      game = lis([last ? li(`Last: ${esc(score(last))}`) : "", nx ? li(`Next: <b>${esc(line(nx))}</b>`, esc(new Date(nx.date).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }))) : ""].filter(Boolean));
+    }
+    const body = `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:${G}">${esc(dateTxt)}</div>
+      <div style="font:900 44px/1 Arial Black,Arial,sans-serif;color:#F5F7FA;margin:8px 0 18px">Morning, ${esc(r.name)}.</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${nb(temp, "Monsey", wsub2)}${nb(mine.length, "To-dos", mine.length ? "open" : "all clear")}${nb(`${due.length - missing.length}/${due.length}`, "Columns", `for #${next}`)}${nb(people, "Visitors", "yesterday")}</tr>
+      <tr>${nb(views, "Page views", "yesterday")}${nb(((ns as any).data ?? []).length, "New subs", `${(allSubs as any).count ?? 0} total`)}${nb((waiting as any).count ?? 0, "Messages", "waiting")}${nb(((evs as any).data ?? []).length, "Today", "on the calendar")}</tr></table>
+      ${zLine ? `<div style="margin:14px 0 0;padding:12px 14px;background:${S1};font:14px Arial,sans-serif;color:#F5F7FA">${zLine}</div>` : ""}
+      ${sec("Today", lis(((evs as any).data ?? []).map((e: any) => li(esc(e.title), e.data?.allDay ? "all day" : tm(e.due)))))}
+      ${sec("To-do", lis(mine.slice(0, 6).map((x: any) => li(esc(x.title), x.due ? esc(new Date(x.due).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })) : ""))))}
+      ${sec(`Missing for #${next}`, lis(missing.slice(0, 12).map((m: any) => li(esc(m.name), esc(m.col)))))}
+      ${sec("New on the site", lis([...((newMsgs as any).data ?? []).map((m: any) => li(`Message: <b>${esc(m.name)}</b>`, esc(m.kind))), ...((ns as any).data ?? []).map((s: any) => li(`Subscribed: <b>${esc(s.name || s.email)}</b>`))]))}
+      ${sec("Most read yesterday", lis(top.map(([p, n]) => li(`Issue #${esc(p)}`, `${n} read${n === 1 ? "" : "s"}`))))}
+      ${team ? sec(team === "nyj" ? "Jets" : team.toUpperCase(), game) : ""}
+      ${week}`;
+    const html = `<!doctype html><html><head><meta name="color-scheme" content="dark light"></head><body style="margin:0;padding:0;background:${BG}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG}"><tr><td align="center" style="padding:26px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:0 4px">
+<div style="font:900 22px Arial Black,Arial,sans-serif;color:${G};letter-spacing:1px;margin-bottom:16px">NOTA</div>${body}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:${G}"><a href="${SITE}/${r.who === TO[0] ? "nota" : "admin"}/" style="display:inline-block;padding:14px 24px;font:bold 15px Arial,sans-serif;color:${BG};text-decoration:none">${r.who === TO[0] ? "Open Nota" : "Open admin"} &rarr;</a></td></tr></table>
+<div style="margin-top:22px;font:12px Arial,sans-serif;color:#5D6773">Nota by MBWEBS · turn this off in Nota → Plugs</div></td></tr></table></td></tr></table></body></html>`;
+    const subj = `${temp} · ${mine.length} to-do${mine.length === 1 ? "" : "s"} · ${due.length - missing.length}/${due.length} columns · ${people} visitors`;
+    const rr = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: [r.to], subject: subj, html }) });
+    if (!rr.ok) throw new Error(`Resend: ${await rr.text()}`);
+    sentN++;
+    await new Promise((ok) => setTimeout(ok, 600));
+  }
+  return sentN;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type" } });
   try {
@@ -104,6 +216,12 @@ Deno.serve(async (req) => {
     const key = Deno.env.get("RESEND_API_KEY");
     if (!key) return json({ error: "RESEND_API_KEY missing" }, 500);
     const out = { subscribers: 0, welcomed: 0, checked: 0, messages: 0, summary: false };
+    if (new URL(req.url).searchParams.get("brief") === "now") {   // test: send Moe's Nota brief right now (max once per 10 minutes)
+      const st0 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
+      if (st0.briefTest && Date.now() - st0.briefTest < 10 * 60 * 1000) return json({ error: "wait 10 minutes between tests" }, 429);
+      await db.from("settings").upsert({ key: "notify_state", value: { ...st0, briefTest: Date.now() } });
+      return json({ brief: await notaBrief(db, key, new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" })), TO[0]) });
+    }
     if (new URL(req.url).searchParams.get("weekly") === "now") {
       const st0 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
       if (st0.weeklyTest && Date.now() - st0.weeklyTest < 10 * 60 * 1000) return json({ error: "wait 10 minutes between tests" }, 429);
@@ -150,6 +268,7 @@ Deno.serve(async (req) => {
     // 1) new subscribers
     const subs = (await db.from("subscribers").select("*").is("notified_at", null).order("created_at").limit(20)).data ?? [];
     for (const s of subs) {
+      if (!ALERT_EMAILS) { await db.from("subscribers").update({ notified_at: new Date().toISOString() }).eq("email", s.email); out.subscribers++; continue; }   // shown on Nota's Desk instead
       await send(key, `New subscriber: ${s.name || s.email}`, shell("New subscriber",
         head("New subscriber", `${esc(s.name || s.email)} just signed up`) +
         facts(`${row("Name", s.name)}${row("Email", s.email)}${row("Phone", s.phone)}${row("Address", s.address)}${row("Shul", s.shul)}${row("Heard from", s.heard)}`) +
@@ -162,6 +281,7 @@ Deno.serve(async (req) => {
     // 2) new messages from the website
     const msgs = (await db.from("submissions").select("*").is("notified_at", null).order("created_at").limit(20)).data ?? [];
     for (const m of msgs) {
+      if (!ALERT_EMAILS) { await db.from("submissions").update({ notified_at: new Date().toISOString() }).eq("id", m.id); out.messages++; continue; }   // shown on Nota's Desk instead
       let photo = "";
       if (m.photo) { const u = await db.storage.from("submissions").createSignedUrl(m.photo, 60 * 60 * 24 * 7); if (u.data) photo = `<p style="margin:16px 0 0"><a href="${u.data.signedUrl}"><img src="${u.data.signedUrl}" width="220" alt="Photo they sent" style="display:block;border:3px solid #0B1F3A;max-width:100%;height:auto"></a><span style="font:12px Arial,sans-serif;color:#667180">Photo link works for 7 days</span></p>`; }
       await send(key, `New message: ${m.kind} from ${m.name}`, shell("New message",
@@ -176,7 +296,12 @@ Deno.serve(async (req) => {
     const ny = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
     const today = ny.toISOString().slice(0, 10);
     const st = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
-    if (ny.getHours() >= 8 && st.summary !== today) {
+    // 3a) NOTA 7am brief (one per person), replaces 3) and 4)
+    if (NOTA_ON && ny.getHours() >= 7 && st.brief !== today) {
+      await db.from("settings").upsert({ key: "notify_state", value: { ...st, brief: today } });   // mark first so a slow send can't double up
+      (out as Record<string, unknown>).brief = await notaBrief(db, key, ny);
+    }
+    if (!NOTA_ON && ny.getHours() >= 8 && st.summary !== today) {
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       const visits = (await db.from("visits").select("event,path,vid,mobile").gte("at", since).limit(20000)).data ?? [];
       const people = new Set(visits.map((v) => v.vid).filter(Boolean)).size;
@@ -202,7 +327,7 @@ Deno.serve(async (req) => {
     }
     // 4) Sunday weekly report, once a week, at 9 AM New York time or later
     const st2 = (await db.from("settings").select("value").eq("key", "notify_state").maybeSingle()).data?.value ?? {};
-    if (ny.getDay() === 0 && ny.getHours() >= 9 && st2.weekly !== today) {
+    if (!NOTA_ON && ny.getDay() === 0 && ny.getHours() >= 9 && st2.weekly !== today) {
       await weekly(db, key, ny);
       await db.from("settings").upsert({ key: "notify_state", value: { ...st2, weekly: today } });
       (out as Record<string, unknown>).weekly = true;

@@ -4,8 +4,8 @@
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
-const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','requests'];
-const PANES=['days','mail','jot','do','plugs','people','money','later','requests'];
+const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests'];
+const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
 /* ---------- small helpers everyone uses ---------- */
@@ -180,6 +180,7 @@ async function drawDesk(force){
   const fri=new Date().getDay()===5;
   $('dw').innerHTML=`${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
    <section class="wide" id="w-today"><h3>Today<button type="button" data-go="days">Days →</button></h3><div class="ai-sh">Loading</div></section>
+   <section class="wide" id="w-site"><h3>On the site<button type="button" data-site-go>Stats →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-inbox"><h3>Inbox<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-do"><h3>To do<button type="button" data-go="do">Do →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-wx"><h3>Monsey weather</h3><div class="ai-sh">Loading</div></section>
@@ -188,7 +189,7 @@ async function drawDesk(force){
    <section id="w-news"><h3>Headlines</h3><div class="ai-sh">Loading</div></section>`;
   $('dw').onclick=e=>{const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
   const on=k=>A.prefs.plugs?A.prefs.plugs[k]!==false:true;
-  const jobs=[wToday(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),on('news')?wNews():hide('w-news')];
+  const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),on('news')?wNews():hide('w-news')];
   if(fri)jobs.push(wRecap());
   await Promise.allSettled(jobs);
 }
@@ -205,6 +206,23 @@ async function wToday(){
   const today=all.filter(x=>A.day(x.t)===A.day(t0)),tom=all.filter(x=>A.day(x.t)!==A.day(t0));
   const row=x=>`<div class="li${x.done?' done':''}"><span class="t">${!x.allDay&&(new Date(x.t).getHours()||new Date(x.t).getMinutes())?A.time(x.t):'all day'}</span><span>${esc(x.title)}</span><span class="s">${esc(x.s||'')}</span></div>`;
   fill('w-today',`<div class="big">${today.length}<small>${today.length===1?'thing':'things'} today</small></div>${today.map(row).join('')||'<p class="empty">Nothing on the calendar today.</p>'}${tom.length?`<div class="sec">Tomorrow</div>${tom.map(row).join('')}`:''}`);
+}
+/* new subscribers + website messages (these used to be one email each; now they live here) */
+async function wSite(){
+  const now=Date.now(),day=864e5,iso=t=>new Date(t).toISOString();
+  const t0=new Date();t0.setHours(0,0,0,0);
+  const [vis,subs,msgs,all]=await Promise.all([
+    sb.from('visits').select('vid').gte('at',t0.toISOString()).limit(5000),
+    sb.from('subscribers').select('name,email,created_at,shul').gte('created_at',iso(now-3*day)).order('created_at',{ascending:false}).limit(6),
+    sb.from('submissions').select('id,name,kind,message,created_at').eq('done',false).order('created_at',{ascending:false}).limit(6),
+    sb.from('subscribers').select('email',{count:'exact',head:true}).eq('unsubscribed',false)]);
+  const people=new Set((vis.data||[]).map(v=>v.vid).filter(Boolean)).size;
+  const S=subs.data||[],M=msgs.data||[];
+  const nums=`<div class="scores"><div><b>${people}</b><span>visitors today</span></div><div><b>${S.length}</b><span>new subs (3 days)</span></div><div><b>${M.length}</b><span>messages waiting</span></div><div><b>${all.count||0}</b><span>subscribers</span></div></div>`;
+  const rows=[...M.map(m=>`<div class="li"><span class="t">${esc(A.when(m.created_at))}</span><span><b>${esc(m.name||'Someone')}</b> · ${esc(String(m.message||'').slice(0,70))}</span><span class="s">${esc(m.kind||'Message')}</span></div>`),
+    ...S.map(x=>`<div class="li"><span class="t">${esc(A.when(x.created_at))}</span><span>Subscribed: <b>${esc(x.name||x.email)}</b></span><span class="s">${esc(x.shul||'')}</span></div>`)].join('');
+  fill('w-site',nums+(rows||'<p class="empty">Nothing new in the last 3 days.</p>'));
+  $('w-site').querySelector('[data-site-go]').onclick=()=>{A.click();if(TABS.includes('stats'))go('stats');else location.href='../admin/'};
 }
 async function wInbox(){
   const s=A.googleStatus?await A.googleStatus().catch(()=>null):null;

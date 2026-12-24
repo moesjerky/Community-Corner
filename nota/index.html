@@ -269,6 +269,35 @@ main{min-width:0;position:relative}
   .ph{flex-wrap:wrap;gap:10px}
   .addbar{gap:8px}
 }
+/* scoreboard row inside a Desk box */
+.scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.scores>div{background:var(--s2);border-top:3px solid var(--lime);padding:12px 12px 10px}
+.scores b{display:block;font:400 44px/1 var(--display);color:var(--lime)}
+.scores span{display:block;font:700 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-top:4px}
+@media(max-width:860px){.scores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Stats tab: scoreboard */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 28px}
+.sb{background:var(--s1);border-top:4px solid var(--lime);padding:18px 18px 16px;animation:sbIn .5s both}
+.sb:nth-child(2){animation-delay:.05s}.sb:nth-child(3){animation-delay:.1s}.sb:nth-child(4){animation-delay:.15s}.sb:nth-child(5){animation-delay:.2s}.sb:nth-child(6){animation-delay:.25s}.sb:nth-child(7){animation-delay:.3s}.sb:nth-child(8){animation-delay:.35s}
+@keyframes sbIn{from{opacity:0;transform:translateY(14px)}}
+.sb b{display:block;font:400 clamp(54px,6vw,84px)/.9 var(--display);color:var(--lime);letter-spacing:-1px}
+.sb span{display:block;font:700 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--text);margin-top:8px}
+.sb small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.sb em{font-style:normal;margin-left:6px}.sb em.up{color:var(--lime)}.sb em.dn{color:var(--red)}
+.sb.live{background:var(--lime)}.sb.live b{color:var(--bg)}.sb.live span{color:var(--bg)}
+.sb .dot{display:inline-block;width:9px;height:9px;background:var(--bg);margin-right:7px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.2}}
+.st-sec{margin:0 0 28px}.st-sec h3{font:400 30px var(--display);margin:0 0 12px}.st-sec h3 small{font:600 13px var(--body);color:var(--mut);margin-left:8px}
+.st-two{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:200px;border-bottom:2px solid var(--line);padding-top:6px}
+.cb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.cb i{display:block;width:100%;background:var(--s2);border-top:3px solid var(--mut);transition:height .5s}
+.cb.fri i{background:rgba(198,244,50,.25);border-top-color:var(--lime)}
+.cb:hover i{background:var(--lime)}
+.cb span{font:600 10px var(--mono);color:var(--dim)}
+.hb{display:grid;grid-template-columns:140px 1fr 50px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.hb span{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb i{display:block;height:14px;background:var(--lime)}.hb b{font:400 22px var(--display);text-align:right}
+@media(max-width:860px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.st-two{grid-template-columns:1fr}.hb{grid-template-columns:100px 1fr 40px}.cb span{display:none}}
 /* credits gauge (sidebar) + Upgrade sheet */
 .gauge{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 8px;width:100%;background:var(--s1);border:2px solid var(--line);padding:10px 12px;cursor:pointer;text-align:left;color:var(--text);transition:border-color .12s,transform .12s,box-shadow .12s}
 .gauge:hover{border-color:var(--lime);transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--lime)}
@@ -342,6 +371,7 @@ main{min-width:0;position:relative}
       <button type="button" data-t="people">People</button>
       <button type="button" data-t="money">Money</button>
       <button type="button" data-t="later">Later</button>
+      <button type="button" data-t="stats">Stats</button>
       <button type="button" data-t="requests">Requests<i id="rq-n" hidden></i></button>
       <span class="sep">Tools</span>
       <button type="button" id="k-open">Search<kbd>⌘K</kbd></button>
@@ -383,6 +413,7 @@ main{min-width:0;position:relative}
     <section class="pane" id="p-people" hidden></section>
     <section class="pane" id="p-money" hidden></section>
     <section class="pane" id="p-later" hidden></section>
+    <section class="pane" id="p-stats" hidden></section>
     <section class="pane" id="p-requests" hidden></section>
   </main>
 </div>
@@ -395,9 +426,10 @@ window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
 <script src="talk.js?v=6"></script>
-<script src="app.js?v=9"></script>
-<script src="tabs.js?v=6"></script>
+<script src="app.js?v=10"></script>
+<script src="tabs.js?v=7"></script>
 <script src="days.js?v=3"></script>
 <script src="mail.js?v=1"></script>
 <script src="search.js?v=2"></script>
+<script src="stats.js?v=1"></script>
 </body></html>
