@@ -471,7 +471,7 @@ html #v-bot .ai-top{max-width:none}
       <div id="ai-log"></div>
       <form id="ai-f"><div class="box"><div class="ai-att" id="ai-att"></div><textarea id="ai-q" rows="1" placeholder="Ask Nota anything…" aria-label="Ask Nota"></textarea>
         <div class="ai-row"><button type="button" id="ai-plus" class="ib" title="Add a picture or PDF" aria-label="Add a picture or PDF"></button><input type="file" id="ai-file" accept="image/*,application/pdf" multiple hidden><span class="sp"></span><button type="button" id="ai-mic" class="ib" title="Talk" aria-label="Talk"></button><button type="submit" id="ai-go">Send</button></div></div>
-        <div class="ai-under"><span class="mono">Nota can make mistakes. Double-check anything important.<b id="ai-seen" hidden> Moe can read your chats.</b></span><div class="ai-brain" id="ai-brain"><button type="button" data-b="lite">Nota Lite</button><button type="button" data-b="max">Nota Max</button></div></div></form>
+        <div class="ai-under"><span class="mono">Nota can make mistakes. Double-check anything important.<b id="ai-seen" hidden> Moe can read your chats and memory.</b></span><div class="ai-brain" id="ai-brain"><button type="button" data-b="lite">Nota Lite</button><button type="button" data-b="max">Nota Max</button></div></div></form>
     </section>
 
     <section class="pane" id="p-days" hidden></section>
@@ -495,10 +495,10 @@ html #v-bot .ai-top{max-width:none}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=14"></script>
+<script src="talk.js?v=15"></script>
 <script src="app.js?v=19"></script>
 <script src="tabs.js?v=12"></script>
-<script src="days.js?v=4"></script>
+<script src="days.js?v=5"></script>
 <script src="mail.js?v=2"></script>
 <script src="search.js?v=2"></script>
 <script src="stats.js?v=2"></script>

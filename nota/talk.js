@@ -135,7 +135,7 @@ async function real(body){
   if(!error)return data;
   let j={};try{j=await error.context.json()}catch(e){}
   const st=error.context&&error.context.status;
-  if(st===503||st===404||!st){REAL=false;return null}
+  if(st===503||st===404||!st)throw new Error("I couldn't reach my brain. Check your internet and try again.");   // a wifi blip: stay ready for the next try
   if(st===402&&window.NA){if(j.credits)NA.setCredits(j.credits);setTimeout(()=>NA.upgrade("You're out of credits."),300)}
   throw new Error(j.error||'Something broke. Try again.');
 }
@@ -203,13 +203,13 @@ function cards(list,done){
     +(!done&&list.length>1?'<div class="ai-all"><button type="button" class="y">Yes to all</button><button type="button" class="n">No to all</button></div>':'');
   $('ai-log').append(box);scrollDown();
   const stamp=(c,v,quiet)=>{c.classList.add(v?'yes':'no');c.querySelector('.ai-yn').innerHTML='';const s=document.createElement('span');s.className='ai-stamp'+(v?'':' no')+(quiet?' still':'');s.textContent=v?'DONE':'NOPE';c.append(s);if(!quiet)SND.stamp()};
-  if(done){list.forEach(p=>{const c=box.querySelector(`.ai-card[data-id="${CSS.escape(p.id)}"]`);if(p.ans!==undefined)stamp(c,p.ans,true)});return}
+  if(done){list.forEach(p=>{const c=box.querySelector(`.ai-card[data-id="${CSS.escape(p.id)}"]`);if(p.ans!==undefined)stamp(c,p.ans,true);else c.querySelector('.ai-yn').innerHTML='<span class="mono">Never answered, so nothing changed.</span>'});return}
   const item={r:'cards',list:list.map(p=>({...p}))};VIEW.push(item);
   const ans={};
   const go=async()=>{if(Object.keys(ans).length<list.length)return;item.list.forEach(p=>p.ans=ans[p.id]);
     const n=HIST.length,th=thinking();
     try{const data=await real({messages:HIST,approve:ans});if(!data){th.done();th.t.textContent='My brain went offline. Try again in a bit.';lock(false);return}await handle(data,th,n,'')}
-    catch(e){th.done();th.t.innerHTML=md('Oy. '+e.message);lock(false)}};
+    catch(e){th.done();th.t.innerHTML=md('Oy. '+e.message+' I\'m **not sure** that went through, so check before you ask again.');lock(false)}};
   const set=(id,v)=>{ans[id]=v;stamp(box.querySelector(`.ai-card[data-id="${CSS.escape(id)}"]`),v)};
   box.querySelectorAll('.ai-card').forEach(c=>{c.querySelector('.y').onclick=()=>{set(c.dataset.id,true);go()};c.querySelector('.n').onclick=()=>{set(c.dataset.id,false);go()}});
   const all=box.querySelector('.ai-all');if(all){all.querySelector('.y').onclick=()=>{all.remove();list.forEach(p=>ans[p.id]===undefined&&set(p.id,true));go()};all.querySelector('.n').onclick=()=>{all.remove();list.forEach(p=>ans[p.id]===undefined&&set(p.id,false));go()}}
@@ -271,7 +271,7 @@ async function drawRecent(){
 }
 async function allChats(){
   const r=(await sb().from('nota_chats').select('id,title,owner,updated_at').order('updated_at',{ascending:false}).limit(200)).data||[];
-  sheet('All chats',(ME.owner?'':'<p class="hint">Moe can read your chats with Nota. The other admins can\'t.</p>')+(r.length?r.map(c=>`<button type="button" class="ai-li" data-chat="${c.id}"><b>${esc(c.title)}</b><span class="mono">${c.owner!==ME.email?esc(c.owner.split('@')[0])+' · ':''}${new Date(c.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></button>`).join(''):'<p class="hint">No chats yet.</p>'),s=>s.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>{s.remove();openChat(b.dataset.chat)}));
+  sheet('All chats',(ME.owner?'':'<p class="hint">Moe can read your chats with Nota and what it remembers about you. The other admins can\'t.</p>')+(r.length?r.map(c=>`<button type="button" class="ai-li" data-chat="${c.id}"><b>${esc(c.title)}</b><span class="mono">${c.owner!==ME.email?esc(c.owner.split('@')[0])+' · ':''}${new Date(c.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></button>`).join(''):'<p class="hint">No chats yet.</p>'),s=>s.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>{s.remove();openChat(b.dataset.chat)}));
 }
 function sheet(title,html,wire){
   document.querySelectorAll('.ai-sheet').forEach(x=>x.remove());
@@ -451,10 +451,13 @@ async function ask(q){
       if(files.length){const urls=await Promise.all(files.map(uploadAtt));
         content=[...files.map(f=>({type:f.kind,source:{type:'base64',media_type:f.type,data:f.data}})),
           {type:'text',text:(q||'What do you see?')+'\n\n'+files.map((f,k)=>`(Attached ${f.kind==='image'?'picture':'PDF'}: ${f.name}${urls[k]?`, saved at ${urls[k]}`:''})`).join('\n')}]}
+      // left a Yes/No card unanswered (closed the page, or the wifi died)? That counts as No, and the chat can go on
+      const lm=HIST[HIST.length-1],left=lm&&lm.role==='assistant'&&Array.isArray(lm.content)?lm.content.filter(b=>b.type==='tool_use'):[];
+      if(left.length)content=[...left.map(b=>({type:'tool_result',tool_use_id:b.id,content:'They never answered this card. Treat it as No unless they ask for it again.',is_error:true})),...(typeof content==='string'?[{type:'text',text:content}]:content)];
       const n=HIST.length+1;
       const data=await real({messages:[...HIST,{role:'user',content}]});
       if(data){await handle(data,th,n,q);return}
-    }catch(err){th.done();th.t.innerHTML=md('Oy. '+err.message);lock(false);return}
+    }catch(err){th.done();th.t.innerHTML=md('Oy. '+err.message);lock(false);if(!$('ai-q').value)$('ai-q').value=q;return}   // give them their words back
   }
   const [txt]=await Promise.all([files.length?'I see you sent something! Reading pictures needs my real brain, which turns on once Moe adds the key. 🔑':jokeAnswer(q),new Promise(r=>setTimeout(r,700+Math.random()*1000))]);
   th.done();await botSay(txt,{t:th.t,q});lock(false);save();

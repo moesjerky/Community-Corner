@@ -44,10 +44,23 @@ create policy "public reads published" on issues for select using (published or 
 drop policy if exists "admins write issues" on issues;
 create policy "admins write issues" on issues for all using (is_admin()) with check (is_admin());
 
+-- Settings: the public sees ONLY the 4 the website needs. Nota's private ones (nota_*) are owner-only to change, and nota_pin* never leave the server.
+-- (Never go back to "using (true)": that let anyone online read credits, code requests and admin emails.)
+alter table admins add column if not exists owner boolean not null default false;
+create or replace function is_owner() returns boolean language sql stable security definer set search_path = public as
+  $$ select exists (select 1 from admins where lower(email) = lower(auth.jwt() ->> 'email') and owner) $$;
 drop policy if exists "public reads settings" on settings;
-create policy "public reads settings" on settings for select using (true);
 drop policy if exists "admins write settings" on settings;
-create policy "admins write settings" on settings for all using (is_admin()) with check (is_admin());
+drop policy if exists "public reads site settings" on settings;
+create policy "public reads site settings" on settings for select using (key in ('site','zchus','sponsors','noface'));
+drop policy if exists "admins read settings" on settings;
+create policy "admins read settings" on settings for select using (is_admin() and key !~ '^nota_pin');
+drop policy if exists "admins add settings" on settings;
+create policy "admins add settings" on settings for insert with check (is_admin() and (key !~ '^nota_' or (is_owner() and key !~ '^nota_pin')));
+drop policy if exists "admins edit settings" on settings;
+create policy "admins edit settings" on settings for update using (is_admin() and (key !~ '^nota_' or (is_owner() and key !~ '^nota_pin'))) with check (is_admin() and (key !~ '^nota_' or (is_owner() and key !~ '^nota_pin')));
+drop policy if exists "admins delete settings" on settings;
+create policy "admins delete settings" on settings for delete using (is_admin() and (key !~ '^nota_' or (is_owner() and key !~ '^nota_pin')));
 
 -- File storage for pages, covers, PDFs and ads (anyone can view, only admins upload)
 insert into storage.buckets (id, name, public) values ('issues', 'issues', true)

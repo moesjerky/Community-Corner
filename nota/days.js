@@ -31,10 +31,11 @@ async function holy(t0,t1){
   return HC.filter(i=>['candles','havdalah','holiday','parashat','roshchodesh'].includes(i.category)).map(i=>({start:i.date.length>10?i.date:i.date+'T12:00:00',title:i.category==='candles'?'Candles '+A.time(i.date):i.category==='havdalah'?'Havdalah '+A.time(i.date):i.title,tag:'shabbos',cls:'shabbos',allDay:i.date.length<=10,yt:i.yomtov}));
 }
 /* is this moment Shabbos or Yom Tov? (between candles and havdalah, or a yom tov day) */
-function isHoly(d){
-  const t=new Date(d).getTime();const c=HC.filter(i=>i.category==='candles').map(i=>new Date(i.date).getTime()),h=HC.filter(i=>i.category==='havdalah').map(i=>new Date(i.date).getTime());
-  for(const s of c){const e=h.find(x=>x>s);if(e&&t>=s&&t<=e)return true}
-  return HC.some(i=>i.yomtov&&i.date.slice(0,10)===A.day(d));
+async function isHoly(d){
+  let L;try{L=await A.hebcal(A.day(addD(new Date(d),-3)),A.day(addD(new Date(d),3)))}catch(e){return new Date(d).getDay()===6}   // looks up the days around d, not just what's on screen
+  const t=new Date(d).getTime(),at=k=>L.filter(i=>i.category===k).map(i=>new Date(i.date).getTime()),h=at('havdalah');
+  for(const s of at('candles')){const e=h.find(x=>x>s);if(e&&t>=s&&t<=e)return true}
+  return L.some(i=>i.yomtov&&i.date.slice(0,10)===A.day(d));
 }
 
 async function load(t0,t1){
@@ -58,7 +59,7 @@ A.render.days=async el=>{
     if(!n)CUR=new Date();else if(VIEW==='month')CUR=new Date(CUR.getFullYear(),CUR.getMonth()+n,1);else CUR=addD(CUR,7*n);draw()};
   $('dy-add').onsubmit=async e=>{e.preventDefault();const v=$('dy-q').value.trim();if(!v)return;const p=A.parseWhen(v);
     if(!p.due){A.toast('Add a day, like "friday" or "12/28". Or ask Nota in Talk.');return}
-    if(isHoly(p.due)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Add it anyway?','Add it')))return;
+    if(await isHoly(p.due)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Add it anyway?','Add it')))return;
     await A.add({kind:'event',title:p.title,due:p.due.toISOString(),ends:new Date(p.due.getTime()+3600e3).toISOString(),data:{allDay:!p.timed}});$('dy-q').value='';A.click();CUR=p.due;draw()};
   draw();
 };
@@ -109,7 +110,7 @@ function wire(c,where){
     const w=where(cell,e),old=new Date(drag.start),dur=drag.end?new Date(drag.end)-old:3600e3;
     const [y,mo,d]=w.day.split('-').map(Number);const ns=new Date(y,mo-1,d,old.getHours(),old.getMinutes());
     if(w.mins!=null)ns.setHours(Math.floor(w.mins/60),w.mins%60,0,0);
-    if(isHoly(ns)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Move it anyway?','Move it'))){drag=null;return}
+    if(await isHoly(ns)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Move it anyway?','Move it'))){drag=null;return}
     const ne=new Date(ns.getTime()+dur);
     try{if(drag.item)await A.upd(drag.item.id,{due:ns.toISOString(),ends:drag.item.ends?ne.toISOString():null,data:{...drag.item.data,allDay:w.allDay?true:drag.item.data.allDay&&w.mins==null}});
       else if(drag.g)await A.backend('cal_move',{id:drag.g.id,calendar:drag.g.calendar,account:drag.g.account,start:ns.toISOString(),end:ne.toISOString()});
@@ -124,7 +125,7 @@ async function openEv(x,start){
   const v=await A.editor({title:isTask?'Task':x?'Event':'New event',del:!!x,fields:[{k:'title',type:'title',label:'What'},{k:'due',type:'datetime-local',label:'Starts'},...(isTask?[]:[{k:'ends',type:'datetime-local',label:'Ends'}]),{k:'allDay',type:'check',label:'All day'},{k:'shared',type:'check',label:'Paper event (other admins see it)'},{k:'body',type:'area',label:'Notes'}],
     values:x?{...x,due:A.dt(x.due),ends:A.dt(x.ends),allDay:x.data.allDay}:{due:A.dt(start),ends:A.dt(new Date(start.getTime()+3600e3))}});
   if(!v)return;if(v.__delete){await A.del(x.id);draw();return}
-  const due=v.due?new Date(v.due):null;if(due&&isHoly(due)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Save it anyway?','Save it')))return;
+  const due=v.due?new Date(v.due):null;if(due&&await isHoly(due)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Save it anyway?','Save it')))return;
   const row={title:v.title||'Event',due:due?due.toISOString():null,ends:v.ends?new Date(v.ends).toISOString():null,shared:v.shared,body:v.body,data:{...(x?x.data:{}),allDay:v.allDay}};
   x?await A.upd(x.id,row):await A.add({kind:'event',...row});draw();
 }
