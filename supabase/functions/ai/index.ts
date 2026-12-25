@@ -510,13 +510,15 @@ Deno.serve(async (req) => {
         const mine = posts.filter((p) => p.writer_id === w.id), first = new Map<number, any>(); mine.forEach((p) => { if (!first.has(p.issue)) first.set(p.issue, p); });   // the first hand-in is the one that counts
         const due = dueV.writers?.[w.id] || dueV.due || "", inNow = first.get(n), skip = skips.some((s) => s.writer_id === w.id && s.issue === n);
         const judged = [...first.values()].filter((p) => p.due), late = judged.filter((p) => p.created_at > p.due);
+        const gone = [...new Set(posts.map((p) => p.issue))].filter((x) => x < n && !first.has(x));   // issues we tracked where this column never came in
         const ran = (is.data ?? []).filter((x: any) => Array.isArray(x.columns) && x.columns.some((c: any) => norm(c.name) === norm(w.col))).map((x: any) => x.num);
         return { writer: w.name, column: w.col, writer_id: w.id, status: inNow ? `in (${show(inNow.created_at)})` : skip ? "skipping this issue" : due && Date.now() > Date.parse(due) ? "LATE" : "not in yet", deadline: due ? show(due) : "Monday 11:59pm (the usual)",
-          on_time: judged.length ? `${judged.length - late.length} of ${judged.length} issues` : "no record yet", late_for: late.length ? late.map((p) => `#${p.issue} by ${Math.max(1, Math.round((Date.parse(p.created_at) - Date.parse(p.due)) / 36e5))}h`) : undefined,
+          on_time: judged.length ? `${judged.length - late.length} of ${judged.length} issues` : "no record yet", late_for: late.length ? late.map((p) => { const m = Math.max(1, Math.round((Date.parse(p.created_at) - Date.parse(p.due)) / 6e4)); return `#${p.issue} by ${m < 60 ? m + " min" : Math.round(m / 60) + "h"}`; }) : undefined,
+          sent_nothing_for: gone.length ? gone.map((x: number) => `#${x}${skips.some((s) => s.writer_id === w.id && s.issue === x) ? " (said they were skipping)" : ""}`) : undefined,
           last_ran_in: ran.slice(0, want ? 12 : 4), times_ran: ran.length || undefined,
           wrote: want ? [...new Map(mine.map((p) => [p.issue, p])).values()].slice(-3).reverse().map((p) => ({ issue: p.issue, title: p.title || undefined, text: String(p.final || p.body || "").slice(0, 2500) || "(sent as a file or picture)" })) : undefined };
       });
-      return JSON.stringify({ next_issue: n, in: out.filter((x) => x.status.startsWith("in ")).length, out_of: out.filter((x) => !x.status.startsWith("skip")).length, note: "on_time is tracked since #261. last_ran_in comes from the column names saved with each issue, which older issues may be missing.", columns: out });
+      return JSON.stringify({ next_issue: n, in: out.filter((x) => x.status.startsWith("in ")).length, out_of: out.filter((x) => !x.status.startsWith("skip")).length, note: "on_time is tracked since #261 and only counts columns that came in; check sent_nothing_for before saying everyone else was on time. last_ran_in comes from the column names saved with each issue, which older issues may be missing.", columns: out });
     }
     async function lookup(src: string, a: any): Promise<string> {
       try {

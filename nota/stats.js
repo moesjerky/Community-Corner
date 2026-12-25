@@ -24,7 +24,7 @@ A.render.stats=async el=>{
 };
 async function paint(){
   const me=++run,N=RANGE,now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);const T0=t0.getTime();
-  let R;try{R=await rows(now-(Math.max(2*N,30)+1)*DAY);if(!FIRST){const f=(await sb.from('visits_real').select('at').order('at').limit(1)).data;FIRST=f&&f[0]?new Date(f[0].at).getTime():now}}catch(e){if($('st-b')&&me===run){$('st-b').style.opacity='';$('st-b').innerHTML=`<p class="empty">Couldn't load the numbers. ${esc(e.message)}</p>`}return}
+  let R;try{R=await rows(now-(Math.max(2*N,30)+1)*DAY);if(!FIRST){const f=(await sb.from('visits_real').select('at').order('at').limit(1)).data;FIRST=f&&f[0]?new Date(f[0].at).getTime():now}}catch(e){if($('st-b')&&me===run){$('st-b').style.opacity='';$('st-b').innerHTML=/failed to fetch|load failed|networkerror/i.test(e.message)?`<p class="empty">The numbers didn't make it here. Either the wifi blinked, or a web filter on this computer or network is blocking them. It tries again every minute. You can also ask Nota in Talk, like "how many visitors this week?"</p>`:`<p class="empty">Couldn't load the numbers. ${esc(e.message)}</p>`}return}
   const between=(a,b)=>R.filter(v=>v.t>=a&&v.t<b),cnt=(k)=>sb.from('subscribers').select('email',{count:'exact',head:true}).gte('created_at',new Date(now-k*N*DAY).toISOString()).lt('created_at',new Date(now-(k-1)*N*DAY).toISOString());
   const [subsAll,subsNow,subsOld]=await Promise.all([sb.from('subscribers').select('email',{count:'exact',head:true}).eq('unsubscribed',false),cnt(1),cnt(2)]);
   const box=$('st-b');if(!box||me!==run)return;box.style.opacity='';
