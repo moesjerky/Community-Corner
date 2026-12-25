@@ -192,10 +192,12 @@ addEventListener('nota-ready',async()=>{const p=new URLSearchParams(location.sea
 const PLUGS=[
   {k:'google',n:'Google',d:'Gmail, Calendar, Drive and Contacts. Do-my-emails, events on Days, find docs. Nota always asks before sending.',google:true},
   {k:'brief',n:'Morning email',d:'A scoreboard email at 7am: weather, zmanim, your to-dos, columns in, site visitors, new subscribers and messages. Sundays add the week.'},
-  {k:'nfl',n:'NFL',d:'Live scores and schedules on Desk and Days. Pick your team.',team:true},
-  {k:'weather',n:'Weather',d:'Monsey weather on Desk.'},
+  {k:'nfl',n:'Sports',d:'Scores and next games on Desk, and every game on Days. NFL, NBA, MLB and NHL.'},
+  {k:'stocks',n:'Stocks',d:'Prices on Desk. Just for looking, Nota doesn\'t buy, sell or give advice.'},
+  {k:'tfs',n:'24Six',d:'Jewish music in a small window next to Nota, with your favorites one click away. You need your own 24Six account.'},
+  {k:'weather',n:'Your town',d:'Weather on Desk. Zmanim, candle lighting and the Shabbos warnings use this town too.'},
   {k:'zmanim',n:'Zmanim',d:'Daily zmanim, candle lighting and Yom Tov on Desk and Days (Hebcal).'},
-  {k:'news',n:'News + stocks',d:'Top headlines and a few markets on Desk.'},
+  {k:'news',n:'News',d:'Top headlines on Desk.'},
   {k:'sefaria',n:'Sefaria',d:'Nota can look up any pasuk, Rashi, Mishna or Gemara. Great for a dvar torah.'},
   {k:'web',n:'Web search',d:'Nota can search the web and read pages when it needs to.'},
   {k:'code',n:'Code changes',d:'Ask Nota to change the website ("take away the picture on the writers page"). It writes the change as a request. Look at the preview, then Accept puts it live.',setup:['GitHub → Settings → Developer settings → Fine-grained tokens','Only the Community-Corner repo; Contents + Pull requests: Read and write','Add it in Supabase as GITHUB_TOKEN (with Moe)']},
@@ -205,7 +207,7 @@ const PLUGS=[
 ];
 A.plugOn=k=>!A.prefs.plugs||A.prefs.plugs[k]!==false;
 A.render.plugs=async el=>{
-  el.innerHTML=ph('Plugs',A.me.owner?'Turn Nota\'s add-ons on and off. Some need a one-time setup.':'Turn Nota\'s add-ons on and off.','<button type="button" class="btn alt" id="in-again">Watch the intro</button>')+`<div class="plugs" id="pl"></div>`;$('in-again').onclick=()=>INTRO.run('again');
+  el.innerHTML=ph('Plugs',A.me.owner?'Turn Nota\'s add-ons on and off. Some need a one-time setup.':'Turn Nota\'s add-ons on and off.','<button type="button" class="btn alt" id="in-again">Watch the intro</button>')+`<div class="plugs" id="pl"></div>`;$('in-again').onclick=()=>INTRO.run('again');A.pickWire($('pl'),()=>A.render.plugs(el));   // teams, stocks, town, 24Six (picks.js)
   let gs=[],gerr=null;try{gs=await A.googleStatus()}catch(e){gerr=e.message}
   let cfg={};try{cfg=await A.backend('config')}catch(e){}
   $('pl').innerHTML=PLUGS.filter(p=>A.me.owner||!p.setup||cfg[p.k]).map(p=>{   // setup steps are the owner's job: nobody else sees them
@@ -215,7 +217,7 @@ A.render.plugs=async el=>{
       if(!cfg.google){st=A.me.owner?'Needs setup':'Coming soon';body=!A.me.owner?'':`<div class="setup"><b>Set up with Moe</b> (about 15 minutes, one time):<ol><li>Google Cloud project "Nota"</li><li>Turn on Gmail, Calendar, Drive, People APIs</li><li>OAuth screen "Nota by MBWEBS", add testers</li><li>Web client, redirect: <span class="mono" style="font-size:11px">${esc(cfg.redirect||'')}</span></li><li>Client ID + secret into Supabase</li></ol></div>`}
       else body=(gs.map(g=>`<div class="li"><span>${esc(g.email)}</span><span class="s">${g.ok?'connected':'reconnect'}</span><button type="button" class="x" data-gx="${esc(g.email)}">Remove</button></div>`).join('')||'<p style="margin:0;color:var(--mut);font-size:13px">Not connected yet.</p>')+`<div class="bt"><button type="button" class="btn sm" data-gc>${gs.length?'Connect another account':'Connect Google'}</button></div>`;
     }else if(needs){st='Needs setup';body=`<div class="setup"><b>Set up with Moe:</b><ol>${p.setup.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`}
-    else if(p.team)body=`<div class="bt"><select id="pl-team" style="width:auto">${A.me.team?'':'<option value="" selected>Pick a team</option>'}${[['nyj','Jets'],['kc','Chiefs'],['nyg','Giants'],['buf','Bills'],['phi','Eagles'],['dal','Cowboys'],['ne','Patriots']].map(t=>`<option value="${t[0]}" ${A.me.team===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>`;
+    else if(A.pick[p.k]&&on)body=A.pick[p.k]();
     const sw=p.google||needs?'':`<label class="sw"><input type="checkbox" data-k="${p.k}" ${A.plugOn(p.k)?'checked':''}><span></span></label>`;
     return `<div class="plug${on?' on':''}"><h3>${esc(p.n)}${sw}</h3><span class="st${needs||st==='Needs setup'?' need':''}">${st}</span><p>${esc(p.d)}</p>${body}</div>`}).join('');
   // PIN login card (first): set your own PIN; Moe can set anyone's
@@ -248,8 +250,7 @@ A.render.plugs=async el=>{
       try{await A.backend('pin_set',{email,pin});A.toast('PIN saved');A.render.plugs(el)}catch(err){A.toast(err.message)}}
     if(e.target.closest('[data-pin-clear]')){if(!await A.confirm(`Remove the PIN for ${email===A.me.email?'you':email}?`))return;
       try{await A.backend('pin_set',{email,clear:true});A.toast('PIN removed');A.render.plugs(el)}catch(err){A.toast(err.message)}}});
-  $('pl').onchange=async e=>{if(e.target.dataset.k){A.prefs.plugs={...(A.prefs.plugs||{}),[e.target.dataset.k]:e.target.checked};await A.savePrefs();A.click();A.render.plugs(el)}
-    if(e.target.id==='pl-team'){A.prefs.team=A.me.team=e.target.value;await A.savePrefs();A.toast('Team saved')}};
+  $('pl').onchange=async e=>{if(e.target.dataset.k){A.prefs.plugs={...(A.prefs.plugs||{}),[e.target.dataset.k]:e.target.checked};await A.savePrefs();A.click();A.render.plugs(el)}};
   $('pl').onclick=async e=>{if(e.target.closest('[data-gc]'))A.googleConnect();const x=e.target.closest('[data-gx]');if(x){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Sure?';return}await A.backend('google_disconnect',{email:x.dataset.gx});A.render.plugs(el)}};
 };
 })();

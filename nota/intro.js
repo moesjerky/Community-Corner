@@ -9,7 +9,7 @@ const LS={get:()=>{try{return +localStorage.getItem('nota-intro')||0}catch(e){re
 
 const ASK=[['How many people read the paper this week?','<b>42 people</b> this week, up from 19 the week before.'],['Who still has to send in a column?','<b>Two writers.</b> Want me to remind them?'],['Which issue had the column about snakes?','It came up in <b>five issues</b>. The newest one is #233.']];
 const COST=[['4 quick questions on Lite',1,'<b>Lite is cheap.</b> That\'s 4 questions for about 1 credit.'],['1 hard question on Max',10,'<b>Max costs way more.</b> One big question can be about 10 credits.'],['1 new web page',18,'<b>Building things costs the most.</b> A page was about 18, and it can be more if it takes a few tries.']];
-const MINE=[['Desk','Your home page: today\'s readers, weather, zmanim and what\'s coming up.'],['Days','Your calendar. It warns you if something lands on Shabbos or Yom Tov.'],['Jot and Do','Notes and to-dos. Mark one as shared and the other admins see it too.'],['People, Money and Later','Who you know, the paper\'s money, and links to read later.'],['Stats and Activity','Who reads the paper, and who changed what.']];
+const MINE=[['Desk','Your home page: today\'s readers, weather, zmanim and what\'s coming up.'],['Days','Your calendar. It warns you if something lands on Shabbos or Yom Tov.'],['Jot and Do','Notes and to-dos. Mark one as shared and the other admins see it too.'],['People, Money and Later','Who you know, the paper\'s money, and links to read later.'],['Plugs and 24Six','Pick your sports teams, stocks and town, and play music.'],['Stats and Activity','Who reads the paper, and who changed what.']];
 const LIVE=[['Sponsors','Hit Save and the ad is on the website right away. Moe doesn\'t have to OK it.'],
   ['Issues','Publish puts the paper on the website. A brand new issue <b>also sets up the email to every subscriber</b>, Friday at 8am.'],
   ['Writers and Inbox','Read columns, message writers, and answer people who wrote in.'],
@@ -49,7 +49,7 @@ const S=[
       if(ok){ok.disabled=true;snd('stamp');el.querySelector('.in-a').innerHTML='<b>Live.</b> Always check the preview first, on Desktop and Phone.';done()}}}},
 {h:'Save means live.',p:'The paper itself is in the side menu. There\'s no practice mode in there. When you hit Save, readers see it.',do:'Open all four to go on.',
   paint(el,done){tapAll(el,LIVE,'',done)}},
-{h:'The rest is for you.',p:'These tabs help you run your week. They don\'t change the website, so play around.',do:'Open all five to go on.',
+{h:'The rest is for you.',p:'These tabs help you run your week. They don\'t change the website, so play around.',do:'Open all six to go on.',
   paint(el,done){tapAll(el,MINE,'',done)}},
 {h:'Some things are permanent.',p:'<b>There is no Undo for these.</b> Not for you, and not for Moe. Stop and think before you do any of them.',do:'Tap all six so we know you read them.',red:true,
   paint(el,done){tapAll(el,PERM,'READ',done)}},

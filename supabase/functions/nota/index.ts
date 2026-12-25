@@ -4,7 +4,7 @@
 //
 // POST { action, ... } with the admin's login (Authorization header). Actions:
 //   config, google_start, google_disconnect, gmail_list, gmail_read, gmail_draft, gmail_send, gmail_modify,
-//   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news,
+//   cal_events, cal_add, cal_move, drive_search, drive_read, drive_save, contacts_search, news, stocks,
 //   code_files, code_read, code_search, code_request, code_requests, code_diff, code_accept, code_reject, code_undo,
 //   pin_set, pin_status, credits, credits_add, upgrade, and pin_login (no login needed: { pin } -> one-time code)
 // GET ?code=&state=  <- Google sends the browser back here after "Allow".
@@ -209,6 +209,23 @@ async function contactsSearch(who: string, q: string) {
 }
 
 /* ---------------- free stuff for Desk ---------------- */
+// stock prices (CNBC's public quote feed, no key). Only looks things up; nothing here can trade. Kept 3 minutes so Desk refreshes stay light.
+const QUOTE = new Map<string, { at: number; v: any }>();
+async function quotes(syms: unknown): Promise<any[]> {
+  const want = [...new Set((Array.isArray(syms) ? syms : []).map((s) => String(s).toUpperCase()).filter((s) => /^[A-Z][A-Z.]{0,6}$/.test(s)))].slice(0, 10);
+  const need = want.filter((s) => { const q = QUOTE.get(s); return !q || Date.now() - q.at > 180e3; });
+  if (need.length) {
+    const r = await fetch(`https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=${encodeURIComponent(need.join("|"))}&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json`, { headers: { "User-Agent": "nota-desk/1.0" }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Oops("Stock prices aren't loading right now.");
+    const got = (await r.json())?.FormattedQuoteResult?.FormattedQuote ?? [];
+    if (QUOTE.size > 500) QUOTE.clear();
+    for (const q of Array.isArray(got) ? got : [got]) {
+      const chg = /^UNCH$/i.test(q?.change_pct ?? "") ? 0 : parseFloat(String(q?.change_pct ?? "").replace(/[+%,]/g, ""));
+      if (q?.code === 0 && q.last && q.symbol) QUOTE.set(q.symbol, { at: Date.now(), v: { sym: q.symbol, name: String(q.name ?? ""), price: String(q.last), chg: Number.isFinite(chg) ? chg : 0 } });
+    }
+  }
+  return want.map((s) => QUOTE.get(s)?.v).filter(Boolean);
+}
 let NEWS: { at: number; v: any } | null = null;
 async function news() {
   if (NEWS && Date.now() - NEWS.at < 15 * 60e3) return NEWS.v;
@@ -222,11 +239,7 @@ async function news() {
   const [a, b] = await Promise.all([feed("NPR", "https://feeds.npr.org/1001/rss.xml").catch(() => []), feed("BBC", "https://feeds.bbci.co.uk/news/world/rss.xml").catch(() => [])]);
   const items: any[] = [];
   for (let i = 0; i < 6; i++) { if (a[i]) items.push(a[i]); if (b[i]) items.push(b[i]); }
-  let stocks: any[] = [];
-  try {
-    const csv = await (await fetch("https://stooq.com/q/l/?s=spy.us,qqq.us,dia.us&f=sohlc&h&e=csv", { signal: AbortSignal.timeout(5000) })).text();
-    stocks = csv.trim().split("\n").slice(1).map((l) => { const [s, o, , , c] = l.split(","); const ch = (Number(c) - Number(o)) / Number(o) * 100; return { sym: s.replace(".US", ""), price: Number(c).toFixed(2), chg: Number.isFinite(ch) ? Math.round(ch * 100) / 100 : 0 }; }).filter((x) => x.price !== "NaN");
-  } catch { /* markets are a bonus */ }
+  const stocks = await quotes(["SPY", "QQQ", "DIA"]).catch(() => []);   // markets are a bonus
   if (items.length) NEWS = { at: Date.now(), v: { items, stocks } };   // never remember an empty list
   return { items, stocks };
 }
@@ -658,6 +671,7 @@ export async function run(who: string, b: any) {
     case "drive_save": return await driveSave(who, b);
     case "contacts_search": return { people: await contactsSearch(who, String(b.q ?? "")) };
     case "news": return await news();
+    case "stocks": return { stocks: await quotes(b.syms) };
     case "code_files": return await codeFiles(String(b.prefix ?? ""));
     case "code_read": return await codeRead(String(b.path ?? ""), Number(b.from ?? 1), b.to ? Number(b.to) : undefined);
     case "code_search": return await codeSearch(String(b.q ?? ""), b.path ? String(b.path) : undefined);

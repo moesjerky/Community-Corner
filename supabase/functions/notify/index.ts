@@ -109,16 +109,15 @@ const sec = (title: string, inner: string) => inner ? `<div style="font:bold 12p
 const li = (a: string, b = "") => `<tr><td style="padding:7px 0;border-top:1px solid #252C36;font:15px Arial,sans-serif;color:#F5F7FA">${a}</td><td align="right" style="padding:7px 0;border-top:1px solid #252C36;font:13px Arial,sans-serif;color:${MUT};white-space:nowrap">${b}</td></tr>`;
 const lis = (rows: string[]) => rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows.join("")}</table>` : "";
 const wcode = (c: number) => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Storms";
-const tm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).replace(" AM", "am").replace(" PM", "pm");
+const tm = (iso: string, tz = "America/New_York") => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).replace(" AM", "am").replace(" PM", "pm");
 
+const SPORT: Record<string, string> = { nfl: "football", nba: "basketball", mlb: "baseball", nhl: "hockey" };
 async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: Date, onlyTo?: string) {
   const ymd = ny.toLocaleDateString("en-CA");
   const now = Date.now(), day = 864e5, iso = (t: number) => new Date(t).toISOString();
   const get = async (u: string) => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch { return null; } };
   // shared numbers (same for everyone)
-  const [wx, zm, latestIs] = await Promise.all([
-    get("https://api.open-meteo.com/v1/forecast?latitude=41.111&longitude=-74.069&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=1"),
-    get(`https://www.hebcal.com/zmanim?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&date=${ymd}`),
+  const [latestIs] = await Promise.all([
     db.from("issues").select("num").eq("published", true).order("num", { ascending: false }).limit(1),
   ]);
   const next = ((latestIs as any).data?.[0]?.num ?? 0) + 1;
@@ -149,13 +148,29 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
     const chg = pp ? Math.round(100 * (wp - pp) / pp) : 0;
     week = sec("This week", `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${nb(wp, "Visitors", pp ? `${chg >= 0 ? "+" : ""}${chg}% vs last week` : "")}${nb(wk.length, "Page views")}${nb(wsub, "New subs")}${nb(pdf, "PDFs", `${ph}% on phones`)}</tr></table>`);
   }
-  const zz = (zm as any)?.times ?? {};
+  // weather + zmanim for one town (picked in Nota > Plugs > Your town; Monsey if they didn't pick)
   const isFri = ny.getDay() === 5;
-  const candles = isFri && zz.sunset ? tm(new Date(new Date(zz.sunset).getTime() - 18 * 60e3).toISOString()) : "";
-  const zLine = [zz.sunrise && `Sunrise ${tm(zz.sunrise)}`, zz.sofZmanShma && `Shema by ${tm(zz.sofZmanShma)}`, zz.sunset && `Sunset ${tm(zz.sunset)}`, candles && `<b style="color:${G}">Candles ${candles}</b>`].filter(Boolean).join(" &nbsp;·&nbsp; ");
-  const w = wx as any;
-  const temp = w?.current ? `${Math.round(w.current.temperature_2m)}°` : "–";
-  const wsub2 = w?.daily ? `${wcode(w.current.weather_code)} · H ${Math.round(w.daily.temperature_2m_max[0])}° L ${Math.round(w.daily.temperature_2m_min[0])}°` : "";
+  const HOME = { n: "Monsey", lat: 41.111, lon: -74.069, tz: "America/New_York" };
+  const towns = new Map<string, Promise<any>>();
+  const townInfo = (t: any) => {
+    const T = t && Number.isFinite(t.lat) && Number.isFinite(t.lon) && typeof t.tz === "string" ? t : HOME, k = `${T.lat},${T.lon}`;
+    if (!towns.has(k)) towns.set(k, (async () => {
+      const tz = encodeURIComponent(T.tz);
+      const [w, z] = await Promise.all([
+        get(`https://api.open-meteo.com/v1/forecast?latitude=${T.lat}&longitude=${T.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&temperature_unit=fahrenheit&timezone=${tz}&forecast_days=1`),
+        get(`https://www.hebcal.com/zmanim?cfg=json&latitude=${T.lat}&longitude=${T.lon}&tzid=${tz}&date=${ymd}`),
+      ]) as any[];
+      const zz = z?.times ?? {}, at = (x: string) => tm(x, T.tz);
+      const candles = isFri && zz.sunset ? at(new Date(new Date(zz.sunset).getTime() - 18 * 60e3).toISOString()) : "";
+      return {
+        name: String(T.n || "Monsey").slice(0, 40),
+        temp: w?.current ? `${Math.round(w.current.temperature_2m)}°` : "–",
+        sub: w?.daily ? `${wcode(w.current.weather_code)} · H ${Math.round(w.daily.temperature_2m_max[0])}° L ${Math.round(w.daily.temperature_2m_min[0])}°` : "",
+        zLine: [zz.sunrise && `Sunrise ${at(zz.sunrise)}`, zz.sofZmanShma && `Shema by ${at(zz.sofZmanShma)}`, zz.sunset && `Sunset ${at(zz.sunset)}`, candles && `<b style="color:${G}">Candles ${candles}</b>`].filter(Boolean).join(" &nbsp;·&nbsp; "),
+      };
+    })());
+    return towns.get(k)!;
+  };
   const prefs = ((await db.from("nota_prefs").select("who,data")).data ?? []) as any[];
   // Nota may still be locked for everyone but the owner (Nota > Plugs > Doni's access): then their button goes to the admin
   const notaOpen = (await db.from("settings").select("value").eq("key", "nota_open").maybeSingle()).data?.value?.on === true;
@@ -166,7 +181,10 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
   for (const r of RCPT) {
     const pr = prefs.find((p) => p.who === r.who)?.data ?? {};
     if (pr.brief === false || pr.plugs?.brief === false) continue;   // turned off in Plugs
-    const team = pr.team || (r.who === TO[0] ? "nyj" : "");
+    // their teams from Plugs; before they pick any, the old single NFL pick (Moe: Jets)
+    const old = pr.team || (r.who === TO[0] ? "nyj" : "");
+    const teams = ((Array.isArray(pr.teams) ? pr.teams : old ? [["nfl", old]] : []) as any[]).filter((t) => SPORT[t?.[0]] && /^[a-z0-9]{1,4}$/.test(String(t[1]))).slice(0, 6);
+    const town = await townInfo(pr.town);
     const t0 = new Date(ny); t0.setHours(0, 0, 0, 0);
     const startUtc = new Date(now - (ny.getTime() - t0.getTime())), endUtc = new Date(startUtc.getTime() + day);
     const [tasks, evs] = await Promise.all([
@@ -174,27 +192,25 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
       db.from("nota_items").select("title,due,data").eq("kind", "event").or(`owner.eq.${r.who},shared.eq.true`).gte("due", startUtc.toISOString()).lt("due", endUtc.toISOString()).order("due"),
     ]);
     const mine = ((tasks as any).data ?? []).filter((x: any) => x.owner === r.who || !x.assignee || x.assignee === r.who);
-    let game = "";
-    if (team) {
-      const sch = await get(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${team}/schedule`);
-      const evts = ((sch as any)?.events ?? []) as any[];
+    const games = (await Promise.all(teams.map(async ([lg, id]) => {
+      const sch = await get(`https://site.api.espn.com/apis/site/v2/sports/${SPORT[lg]}/${lg}/teams/${id}/schedule`) as any;
+      const evts = (sch?.events ?? []) as any[];
       const nx = evts.find((e) => new Date(e.date).getTime() > now - 4 * 3600e3 && e.competitions?.[0]?.status?.type?.state !== "post");
       const last = [...evts].reverse().find((e) => e.competitions?.[0]?.status?.type?.state === "post");
-      const line = (e: any) => e?.shortName ?? e?.name ?? "";
       const score = (e: any) => (e?.competitions?.[0]?.competitors ?? []).map((c: any) => `${c.team?.abbreviation} ${c.score?.displayValue ?? c.score ?? ""}`).join(" – ");
-      game = lis([last ? li(`Last: ${esc(score(last))}`) : "", nx ? li(`Next: <b>${esc(line(nx))}</b>`, esc(new Date(nx.date).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }))) : ""].filter(Boolean));
-    }
+      return [last ? li(`Last: ${esc(score(last))}`) : "", nx ? li(`Next: <b>${esc(nx.shortName ?? nx.name ?? "")}</b>`, esc(new Date(nx.date).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }))) : ""];
+    }))).flat().filter(Boolean);
     const body = `<div style="font:bold 12px Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:${G}">${esc(dateTxt)}</div>
       <div style="font:900 44px/1 Arial Black,Arial,sans-serif;color:#F5F7FA;margin:8px 0 18px">Morning, ${esc(r.name)}.</div>
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${nb(temp, "Monsey", wsub2)}${nb(mine.length, "To-dos", mine.length ? "open" : "all clear")}${nb(`${due.length - missing.length}/${due.length}`, "Columns", `for #${next}`)}${nb(people, "Visitors", "yesterday")}</tr>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${nb(town.temp, town.name, town.sub)}${nb(mine.length, "To-dos", mine.length ? "open" : "all clear")}${nb(`${due.length - missing.length}/${due.length}`, "Columns", `for #${next}`)}${nb(people, "Visitors", "yesterday")}</tr>
       <tr>${nb(views, "Page views", "yesterday")}${nb(((ns as any).data ?? []).length, "New subs", `${(allSubs as any).count ?? 0} total`)}${nb((waiting as any).count ?? 0, "Messages", "waiting")}${nb(((evs as any).data ?? []).length, "Today", "on the calendar")}</tr></table>
-      ${zLine ? `<div style="margin:14px 0 0;padding:12px 14px;background:${S1};font:14px Arial,sans-serif;color:#F5F7FA">${zLine}</div>` : ""}
+      ${town.zLine ? `<div style="margin:14px 0 0;padding:12px 14px;background:${S1};font:14px Arial,sans-serif;color:#F5F7FA">${town.zLine}</div>` : ""}
       ${sec("Today", lis(((evs as any).data ?? []).map((e: any) => li(esc(e.title), e.data?.allDay ? "all day" : tm(e.due)))))}
       ${sec("To-do", lis(mine.slice(0, 6).map((x: any) => li(esc(x.title), x.due ? esc(new Date(x.due).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/New_York" })) : ""))))}
       ${sec(`Missing for #${next}`, lis(missing.slice(0, 12).map((m: any) => li(esc(m.name), esc(m.col)))))}
       ${sec("New on the site", lis([...((newMsgs as any).data ?? []).map((m: any) => li(`Message: <b>${esc(m.name)}</b>`, esc(m.kind))), ...((ns as any).data ?? []).map((s: any) => li(`Subscribed: <b>${esc(s.name || s.email)}</b>`))]))}
       ${sec("Most read yesterday", lis(top.map(([p, n]) => li(`Issue #${esc(p)}`, `${n} read${n === 1 ? "" : "s"}`))))}
-      ${team ? sec(team === "nyj" ? "Jets" : team.toUpperCase(), game) : ""}
+      ${sec("Your teams", lis(games))}
       ${week}`;
     const html = `<!doctype html><html><head><meta name="color-scheme" content="dark light"></head><body style="margin:0;padding:0;background:${BG}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG}"><tr><td align="center" style="padding:26px 12px">
@@ -202,7 +218,7 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
 <div style="font:900 22px Arial Black,Arial,sans-serif;color:${G};letter-spacing:1px;margin-bottom:16px">NOTA</div>${body}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:${G}"><a href="${SITE}/${canNota(r.who) ? "nota" : "admin"}/" style="display:inline-block;padding:14px 24px;font:bold 15px Arial,sans-serif;color:${BG};text-decoration:none">${canNota(r.who) ? "Open Nota" : "Open admin"} &rarr;</a></td></tr></table>
 <div style="margin-top:22px;font:12px Arial,sans-serif;color:#5D6773">Nota by MBWEBS · ${canNota(r.who) ? "turn this off in Nota &rarr; Plugs" : "ask Moe to turn this off"}</div></td></tr></table></td></tr></table></body></html>`;
-    const subj = `${temp} · ${mine.length} to-do${mine.length === 1 ? "" : "s"} · ${due.length - missing.length}/${due.length} columns · ${people} visitors`;
+    const subj = `${town.temp} · ${mine.length} to-do${mine.length === 1 ? "" : "s"} · ${due.length - missing.length}/${due.length} columns · ${people} visitors`;
     const rr = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: [r.to], subject: subj, html }) });
     if (!rr.ok) throw new Error(`Resend: ${await rr.text()}`);

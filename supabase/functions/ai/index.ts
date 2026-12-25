@@ -57,7 +57,7 @@ What you can do:
 - Their own stuff (my_items_*): notes (Jot), tasks (Do, with due dates), events (Days), people (contacts), money, links (Later). "remind me to…", "note: …", "add … to my calendar", "Kaplan paid $50" -> save it right away with my_items_add (no card needed) and say what you saved and when. shared=true only for paper stuff the other admins should see too (paper tasks, paper money, paper events). Paper tasks can be assigned to an admin (assignee = their email; look up the admins table with query if needed). Check my_items_list before saying what's on their plate. Deleting needs a card.
 - Days is Shabbos-aware: never put things on Shabbos or Yom Tov without flagging it (check zmanim with lookup). Days just shows things; don't plan or rearrange their whole day unless asked.
 - Google (only if connected; if not, tell them to connect it in Plugs): "do my emails" = gmail_list the inbox (unread first), sort into Needs a reply / FYI / Junk-ish, give a short list, and draft replies with gmail_draft (drafts are safe; they show up in Gmail's Drafts). You NEVER send without a Yes card (gmail_send). Archiving, labeling, and marking read go through gmail_modify (card). Dates found in emails: offer to add them (my_items_add event, or cal_add for Google Calendar, which needs a card). Links in emails with "nota" in the subject: save to Later. Unsubscribe help: find the unsubscribe link in the email and give it to them; don't click it.
-- lookup: weather (Monsey), zmanim/Shabbos/Yom Tov times, NFL (their team: check memory or ask; Moe is a Jets fan), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines + markets. Never give money or investment advice.
+- lookup: weather and zmanim/Shabbos/Yom Tov times for the town they picked (Monsey if they didn't; the answer names it), sports (NFL, NBA, MLB, NHL; their own teams), stocks (prices only), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines. They pick their town, teams, stocks and 24Six favorites in Plugs; you can't change those or control 24Six. Never give money or investment advice, never say what to buy or sell.
 - web_search and web_fetch: look things up and read pages (also links saved in Later: read and sum up in 3 bullets, then save the summary with my_items_update data.summary).
 - The website's code (code + code_request): when someone asks to change how the site looks or works ("take away the picture on the writers page", "make the headline bigger", "fix the typo on the home page"), find it with code_search, read the exact lines with code_read, then make a code_request with small exact edits. Nothing goes live until someone clicks Accept in Requests. People can Accept their own requests after looking at the preview, except changes to logins, admin, Nota itself or the robots: those need Moe. The answer's "note" says which it is; say that plainly ("Request #N is ready. Look at the preview in Requests and click Accept" or "Moe has to Accept request #N"). Never put passwords, keys or private data in the code (the repo is public). Don't touch the robots' secrets. If code requests aren't set up yet, show the exact change in chat instead.
 - Computer use (driving a cloud browser) isn't set up yet: say it's coming once Moe sets up Steel.
@@ -196,8 +196,8 @@ tools.push(
   },
   {
     name: "lookup",
-    description: "Free lookups. source: weather (Monsey, next days), zmanim {date?: YYYY-MM-DD} (zmanim, candle lighting, havdalah, Yom Tov for that week), nfl {team: nyj|kc|... } (schedule + latest scores), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines + markets).",
-    input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "nfl", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
+    description: "Free lookups. source: weather (their town, next days), zmanim {date?: YYYY-MM-DD} (their town: zmanim, candle lighting, havdalah, Yom Tov for that week), sports {league?: nfl|nba|mlb|nhl, team?: ESPN short name like nyj, ny, nyy} (last scores, live score and next games; leave both out for all the teams they picked), stocks {symbols?: ['NKE']} (prices today; leave out for the ones they picked), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines).",
+    input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "sports", "stocks", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
   },
 );
 tools.push(
@@ -522,17 +522,38 @@ Deno.serve(async (req) => {
     }
     async function lookup(src: string, a: any): Promise<string> {
       try {
-        if (src === "weather") return JSON.stringify(await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=41.111&longitude=-74.069&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=5")).json());
+        const picks = ["weather", "zmanim", "sports", "nfl", "stocks"].includes(src) ? ((await admin.from("nota_prefs").select("data").eq("who", me).maybeSingle()).data?.data ?? {}) as any : {};
+        const pt = picks.town, T = pt && Number.isFinite(pt.lat) && Number.isFinite(pt.lon) && typeof pt.tz === "string" ? pt : { n: "Monsey", lat: 41.111, lon: -74.069, tz: "America/New_York" };
+        const tz = encodeURIComponent(T.tz), town = String(T.n).slice(0, 40);
+        if (src === "weather") return JSON.stringify({ town, ...await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${T.lat}&longitude=${T.lon}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=${tz}&forecast_days=5`)).json() });
         if (src === "zmanim") {
-          const d = a.date || today; const d2 = new Date(new Date(d + "T12:00:00Z").getTime() + 7 * 864e5).toISOString().slice(0, 10);
-          const [z, h] = await Promise.all([fetch(`https://www.hebcal.com/zmanim?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&date=${d}`).then((r) => r.json()),
-            fetch(`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&ss=on&mf=on&c=on&b=18&M=on&s=on&latitude=41.111&longitude=-74.069&tzid=America/New_York&start=${d}&end=${d2}`).then((r) => r.json())]);
-          return JSON.stringify({ zmanim: z.times, week: (h.items ?? []).map((i: any) => ({ title: i.title, date: i.date, category: i.category, yomtov: i.yomtov })) });
+          const d = /^\d{4}-\d\d-\d\d$/.test(String(a.date)) ? a.date : today; const d2 = new Date(new Date(d + "T12:00:00Z").getTime() + 7 * 864e5).toISOString().slice(0, 10);
+          const at = `latitude=${T.lat}&longitude=${T.lon}&tzid=${tz}`;
+          const [z, h] = await Promise.all([fetch(`https://www.hebcal.com/zmanim?cfg=json&${at}&date=${d}`).then((r) => r.json()),
+            fetch(`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&ss=on&mf=on&c=on&b=18&M=on&s=on&${at}&start=${d}&end=${d2}`).then((r) => r.json())]);
+          return JSON.stringify({ town, zmanim: z.times, week: (h.items ?? []).map((i: any) => ({ title: i.title, date: i.date, category: i.category, yomtov: i.yomtov })) });
         }
-        if (src === "nfl") {
-          const t = String(a.team || "nyj").toLowerCase();
-          const r = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`)).json();
-          return JSON.stringify({ team: r.team?.displayName, record: r.team?.recordSummary, games: (r.events ?? []).map((e: any) => { const c = e.competitions?.[0]; return { date: e.date, name: e.shortName, status: c?.status?.type?.shortDetail, score: (c?.competitors ?? []).map((x: any) => `${x.team?.abbreviation} ${x.score?.displayValue ?? ""}`).join(" - ") }; }).slice(-8) });
+        if (src === "sports" || src === "nfl") {
+          const KIND: Record<string, string> = { nfl: "football", nba: "basketball", mlb: "baseball", nhl: "hockey" };
+          const old = picks.team || (row.owner ? "nyj" : "");
+          const mine = Array.isArray(picks.teams) ? picks.teams : old ? [["nfl", old]] : [];
+          const want = ((a.team ? [[String(a.league || "nfl").toLowerCase(), String(a.team).toLowerCase()]] : mine) as any[]).filter((t) => KIND[t?.[0]] && /^[a-z0-9]{1,4}$/.test(String(t[1])) && (a.team || !a.league || t[0] === String(a.league).toLowerCase())).slice(0, 6);
+          if (!want.length) return a.team ? "Use league nfl, nba, mlb or nhl and ESPN's short team name." : "They haven't picked any teams yet (Plugs > Sports). Ask which team.";
+          const base = "https://site.api.espn.com/apis/site/v2/sports", now = Date.now();
+          return JSON.stringify(await Promise.all(want.map(async ([lg, id]) => {
+            const r = await (await fetch(`${base}/${KIND[lg]}/${lg}/teams/${id}/schedule`)).json();
+            const evs = (r.events ?? []).filter((e: any) => e.competitions?.[0]), st = (e: any) => e.competitions[0].status?.type;
+            const live = evs.find((e: any) => !st(e)?.completed && new Date(e.date).getTime() < now && new Date(e.date).getTime() > now - 5 * 3600e3);
+            // the schedule has no score while a game is on; the league scoreboard does
+            const on = live ? (((await (await fetch(`${base}/${KIND[lg]}/${lg}/scoreboard`)).json()).events ?? []).find((e: any) => e.id === live.id) ?? live) : null;
+            const line = (e: any) => ({ date: e.date, name: e.shortName, status: st(e)?.shortDetail, score: e.competitions[0].competitors.map((x: any) => `${x.team?.abbreviation} ${x.score?.displayValue ?? x.score ?? ""}`).join(" - ") });
+            return { league: lg, team: r.team?.displayName ?? id, record: r.team?.recordSummary, live: on ? line(on) : undefined, last: evs.filter((e: any) => st(e)?.completed).slice(-5).map(line), next: evs.filter((e: any) => !st(e)?.completed && new Date(e.date).getTime() > now).slice(0, 4).map((e: any) => ({ date: e.date, name: e.shortName })) };
+          })));
+        }
+        if (src === "stocks") {
+          const syms = Array.isArray(a.symbols) && a.symbols.length ? a.symbols : (picks.stocks?.length ? picks.stocks : ["SPY", "QQQ", "DIA"]);
+          const r = await fetch(`${url}/functions/v1/nota`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "x-nota-who": me, "Content-Type": "application/json" }, body: JSON.stringify({ action: "stocks", syms }) });
+          return JSON.stringify(await r.json());
         }
         if (src === "sefaria") {
           const r = await (await fetch(`https://www.sefaria.org/api/v3/texts/${encodeURIComponent(String(a.ref || ""))}?version=english&version=primary`)).json();

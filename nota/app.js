@@ -5,8 +5,8 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
 const ADMIN={issues:'list',inbox:'inbox',writers:'writers',sponsors:'spons',fun:'funs',subscribers:'subs',settings:'settings'};   // admin sections inside Nota
-const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests','activity',...Object.keys(ADMIN)];
-const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests','activity'];
+const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests','activity','music',...Object.keys(ADMIN)];
+const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests','activity','music'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
 /* ---------- small helpers everyone uses ---------- */
@@ -27,7 +27,7 @@ A.items=async(kind,opts={})=>{let q=sb.from('nota_items').select('*').eq('kind',
 A.add=async row=>{const {data,error}=await sb.from('nota_items').insert(row).select().single();if(error){A.toast('Could not save: '+error.message);throw error}if(row.kind==='task')A.did('todo');return data};
 A.upd=async(id,patch)=>{const {data,error}=await sb.from('nota_items').update(patch).eq('id',id).select().single();if(error){A.toast('Could not save: '+error.message);throw error}return data};
 A.del=async id=>{const {error}=await sb.from('nota_items').delete().eq('id',id);if(error){A.toast('Could not delete: '+error.message);throw error}};
-A.savePrefs=async()=>{await sb.from('nota_prefs').upsert({who:A.me.email,data:A.prefs})};
+A.savePrefs=async()=>{A.deskStale();const {error}=await sb.from('nota_prefs').upsert({who:A.me.email,data:A.prefs});if(error)A.toast('Could not save: '+error.message)};
 
 /* editor sheet: fields = [{k,label,type,options}] ; returns a promise with the values (or null) */
 A.editor=({title,fields,values={},del,big})=>new Promise(res=>{
@@ -70,6 +70,7 @@ function go(t,quiet){
   if(!quiet){if(t==='desk')NOTA.home();if(t==='talk')NOTA.chat()}
   if(!chatSide&&A.render[t])A.render[t]($('p-'+t));
   if(t==='stats'||t==='requests')A.did(t);
+  if(t==='desk'&&stale)drawDesk(true);
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
   scrollTo(0,0);
 }
@@ -198,10 +199,10 @@ async function drawQB(){const mail=await A.hasMail();
 let CFG_=null;A.cfg=async()=>{if(!CFG_)try{CFG_=await A.backend('config')}catch(e){return {}}return CFG_};
 A.hasMail=async()=>A.me.owner||!!(await A.cfg()).google;
 const W={};   // cached widget data
-let lastDesk=0;
+let lastDesk=0,stale=false;   // stale = you changed your picks, so Desk redraws the next time you open it
 async function drawDesk(force){
   if(!A.me.email)return;
-  if(!force&&Date.now()-lastDesk<4000)return;lastDesk=Date.now();
+  if(!force&&Date.now()-lastDesk<4000)return;lastDesk=Date.now();stale=false;
   if(!$('qb').children.length)drawQB();
   const fri=new Date().getDay()===5;
   const soft=force==='soft'&&$('w-today');   // the 5-minute refresh swaps numbers in place, no "Loading" flash
@@ -209,23 +210,24 @@ async function drawDesk(force){
    ${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
    <section class="wide" id="w-today"><h3>Today<button type="button" data-go="days">Days →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-do"><h3>To do<button type="button" data-go="do">Do →</button></h3><div class="ai-sh">Loading</div></section>
-   <section class="wide" id="w-nfl"><h3>Football<button type="button" data-go="plugs">Plugs →</button></h3><div class="ai-sh">Loading</div></section>
-   <section id="w-wx"><h3>Monsey weather</h3><div class="ai-sh">Loading</div></section>
+   <section class="wide" id="w-nfl"><h3>Sports<button type="button" data-go="plugs">My teams →</button></h3><div class="ai-sh">Loading</div></section>
+   <section id="w-wx"><h3>${esc(A.town().n)} weather</h3><div class="ai-sh">Loading</div></section>
    <section id="w-z"><h3>Zmanim</h3><div class="ai-sh">Loading</div></section>
    <section id="w-inbox"><h3>Mail<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-hot"><h3>Most read this week<button type="button" data-go="stats">Stats →</button></h3><div class="ai-sh">Loading</div></section>
+   <section class="wide" id="w-stk"><h3>Stocks<button type="button" data-go="plugs">My stocks →</button></h3><div class="ai-sh">Loading</div></section>
    <section class="full" id="w-news" hidden><h3>Headlines</h3></section>`;
   drawFirst();
   $('dw').onclick=e=>{const s=e.target.closest('[data-first]');if(s){A.click();return firstGo(s.dataset.first)}const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
   const on=k=>A.prefs.plugs?A.prefs.plugs[k]!==false:true;
-  const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),wHot(),on('news')?wNews():hide('w-news')];
+  const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),wHot(),on('stocks')?wStk():hide('w-stk'),on('news')?wNews():hide('w-news')];
   if(fri)jobs.push(wRecap());
   await Promise.allSettled(jobs);
   $('dw').querySelectorAll('section>div.ai-sh').forEach(x=>{x.className='wb empty';x.textContent="Couldn't load this one. It tries again in 5 minutes."});
 }
-/* ---------- the first-day list: 5 things to try, for everyone but the owner. Each gets a DONE stamp, then the list goes away ---------- */
+/* ---------- the first-day list: 6 things to try, for everyone but the owner. Each gets a DONE stamp, then the list goes away ---------- */
 const FIRST=[['know','Let Nota get to know you','A few quick questions. Skip any you want.'],['ask','Ask Nota something','Like "how many people read #261?" or "who\'s late this week?"'],
-  ['todo','Add a to-do','Type it with a day, like "call the printer Monday 3pm".'],['stats','Look at the scoreboard','Who reads the paper, live.'],['requests','See Requests','Ask Nota to change the website and it shows up here. Look at the preview, then you put it live.']];
+  ['picks','Pick your stuff','Your teams, stocks and town. They show up right here on Desk.'],['todo','Add a to-do','Type it with a day, like "call the printer Monday 3pm".'],['stats','Look at the scoreboard','Who reads the paper, live.'],['requests','See Requests','Ask Nota to change the website and it shows up here. Look at the preview, then you put it live.']];
 let tryout={},freshly=new Set();   // tryout = Moe looking as Doni: nothing gets saved
 const firsts=()=>A.preview?tryout:(A.prefs.first||{});
 const firstOn=()=>!A.me.owner&&!!A.me.email&&!firsts().over;
@@ -243,12 +245,12 @@ function firstGo(k){
   if(k==='over'){firstSave({...firsts(),over:Date.now()});const el=$('w-first');if(el)el.remove();return}
   if(k==='know')return NOTA.onboard();
   if(k==='ask'){const q=$('ai-q');q.scrollIntoView({block:'center',behavior:'smooth'});q.focus({preventScroll:true});return}
-  go(k==='todo'?'do':k);if(k==='todo')setTimeout(()=>{const q=$('d-q');if(q)q.focus()},120);
+  go(k==='todo'?'do':k==='picks'?'plugs':k);if(k==='todo')setTimeout(()=>{const q=$('d-q');if(q)q.focus()},120);
 }
 addEventListener('nota-knew',()=>{if(!A.preview){A.prefs.knew=Date.now();A.savePrefs()}A.did('know');drawQB()});
 const hide=id=>{const el=$(id);if(el)el.remove()};
 const fill=(id,html)=>{const el=$(id);if(el){el.querySelector('div.ai-sh,div.wb')?.remove();el.insertAdjacentHTML('beforeend',`<div class="wb">${html}</div>`)}};
-A.drawDesk=drawDesk;
+A.drawDesk=drawDesk;A.deskStale=()=>{lastDesk=0;stale=true};
 
 async function wToday(){
   const t0=new Date();t0.setHours(0,0,0,0);const t1=new Date(t0.getTime()+2*864e5);
@@ -303,18 +305,18 @@ async function wDo(){
   fill('w-do',`<div class="big">${mine.length}<small>open</small></div>${mine.slice(0,5).map(x=>`<div class="li"><span>${esc(x.title)}</span><span class="s">${x.due?esc(A.when(x.due)):''}</span></div>`).join('')||'<p class="empty">All clear.</p>'}`);
 }
 async function wWx(){
-  const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=41.111&longitude=-74.069&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=4').then(r=>r.json());
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${A.town().lat}&longitude=${A.town().lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,weather_code&temperature_unit=fahrenheit&timezone=${encodeURIComponent(A.town().tz)}&forecast_days=4`).then(r=>r.json());
   const wc=c=>c===0?'Clear':c<=2?'Partly cloudy':c===3?'Cloudy':c<=48?'Fog':c<=57?'Drizzle':c<=67?'Rain':c<=77?'Snow':c<=82?'Showers':c<=86?'Snow showers':'Storms';
   W.wx=r;
   fill('w-wx',`<div class="wx"><div class="big">${Math.round(r.current.temperature_2m)}°</div><div style="padding-bottom:8px">${wc(r.current.weather_code)}<br><span style="color:var(--mut);font-size:13px">H ${Math.round(r.daily.temperature_2m_max[0])}° · L ${Math.round(r.daily.temperature_2m_min[0])}°</span></div></div>
    <div class="wx"><div class="days">${r.daily.time.slice(1).map((d,i)=>`<div>${new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short'})}<b>${Math.round(r.daily.temperature_2m_max[i+1])}°</b>${wc(r.daily.weather_code[i+1])}</div>`).join('')}</div></div>`);
 }
-A.hebcal=async(start,end)=>{const k=start+end;W.hc=W.hc||{};if(W.hc[k])return W.hc[k];
-  const u=`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&mf=on&ss=on&c=on&b=18&M=on&s=on&latitude=41.111&longitude=-74.069&tzid=America/New_York&start=${start}&end=${end}`;
+A.hebcal=async(start,end)=>{const k=start+end+A.townQ();W.hc=W.hc||{};if(W.hc[k])return W.hc[k];
+  const u=`https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=on&mod=on&nx=on&mf=on&ss=on&c=on&b=18&M=on&s=on&${A.townQ()}&start=${start}&end=${end}`;
   return W.hc[k]=(await fetch(u).then(r=>r.json())).items||[]};
 async function wZ(){
-  const [z,s]=await Promise.all([fetch(`https://www.hebcal.com/zmanim?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&date=${A.day(new Date())}`).then(r=>r.json()),
-    fetch('https://www.hebcal.com/shabbat?cfg=json&latitude=41.111&longitude=-74.069&tzid=America/New_York&M=on&b=18').then(r=>r.json())]);
+  const [z,s]=await Promise.all([fetch(`https://www.hebcal.com/zmanim?cfg=json&${A.townQ()}&date=${A.day(new Date())}`).then(r=>r.json()),
+    fetch(`https://www.hebcal.com/shabbat?cfg=json&${A.townQ()}&M=on&b=18`).then(r=>r.json())]);
   const t=z.times||{},row=(l,v)=>v?`<div class="li"><span class="t">${A.time(v)}</span><span>${l}</span></div>`:'';
   const cl=(s.items||[]).find(i=>i.category==='candles'),hv=(s.items||[]).find(i=>i.category==='havdalah'),pa=(s.items||[]).find(i=>i.category==='parashat');
   const list=[['Sof zman Shema (GRA)',t.sofZmanShma],['Chatzos',t.chatzot],['Shkia',t.sunset],['Tzais',t.tzeit7083deg]].filter(x=>x[1]);
@@ -323,23 +325,7 @@ async function wZ(){
     ${list.filter(x=>x!==up).map(x=>`<div class="li${new Date(x[1])<new Date()?' past':''}"><span class="t">${A.time(x[1])}</span><span>${x[0]}</span></div>`).join('')}
     ${pa||cl||hv?`<div class="sec">${esc(pa?pa.title:'Shabbos')}</div>`:''}${cl?row('Candle lighting '+new Date(cl.date).toLocaleDateString('en-US',{weekday:'short'}),cl.date):''}${hv?row('Havdalah',hv.date):''}`);
 }
-async function wNfl(){
-  if(!A.me.team){fill('w-nfl','<p style="margin:0;color:var(--mut);font-size:13.5px">Pick your team in <b>Plugs</b> → NFL.</p>');return}
-  const teams=[A.me.team];
-  const cards=await Promise.all(teams.map(async t=>{
-    const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`).then(r=>r.json());
-    const evs=(r.events||[]),now=Date.now();
-    const last=[...evs].reverse().find(e=>new Date(e.date)<now&&e.competitions[0].status.type.completed),next=evs.find(e=>!e.competitions[0].status.type.completed);
-    const g=next&&new Date(next.date)-now<5*3600e3?next:(last||next);if(!g)return '';
-    const c=g.competitions[0],h=c.competitors.find(x=>x.homeAway==='home'),a=c.competitors.find(x=>x.homeAway==='away');
-    const sc=x=>x.score?(x.score.displayValue??x.score):'';const st=c.status.type;
-    const mid=st.completed?'FINAL':st.state==='in'?esc(st.shortDetail):new Date(g.date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'<br>'+A.time(g.date);
-    const tm=(x,r)=>`<div class="tm${r?' r':''}">${r?'':`<img src="${esc(x.team.logos?.[0]?.href||x.team.logo||'')}" alt="">`}${esc(x.team.shortDisplayName||x.team.abbreviation)}${r?`<img src="${esc(x.team.logos?.[0]?.href||x.team.logo||'')}" alt="">`:''}</div>`;
-    return `<div class="score">${tm(a)}<div style="display:flex;gap:10px;align-items:center"><span class="pt">${sc(a)}</span><span class="mid">${mid}</span><span class="pt">${sc(h)}</span></div>${tm(h,1)}</div>
-      ${next&&next!==g?`<div class="li"><span class="t">NEXT</span><span>${esc(next.shortName)}</span><span class="s">${esc(A.when(next.date))}</span></div>`:''}`;
-  }));
-  fill('w-nfl',cards.join(''));
-}
+const wNfl=()=>A.wSports(fill),wStk=()=>A.wStocks(fill);   // picks.js
 async function wHot(){
   const {data,error}=await sb.from('visits_real').select('path,vid').eq('event','read').gte('at',new Date(Date.now()-7*864e5).toISOString()).limit(5000);if(error)throw error;
   const m=new Map();(data||[]).forEach(v=>{if(!/^\d+$/.test(v.path))return;(m.get(v.path)||m.set(v.path,new Set()).get(v.path)).add(v.vid)});
@@ -353,7 +339,7 @@ async function wNews(){
   const r=A.backend?await A.backend('news').catch(()=>null):null;
   if(!r||!r.items||!r.items.length){const n=$('w-news');if(n)n.hidden=true;return}   // blocked by a web filter or down: just leave it out
   if($('w-news'))$('w-news').hidden=false;
-  fill('w-news',r.items.slice(0,6).map(x=>`<div class="li"><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none">${esc(x.title)}</a><span class="s">${esc(x.src||'')}</span></div>`).join('')+(r.stocks&&r.stocks.length?`<div class="sec">Markets</div>${r.stocks.map(s=>`<div class="li"><span class="t">${esc(s.sym)}</span><span>${esc(s.price)}</span><span class="s" style="color:${s.chg>=0?'var(--lime)':'var(--red)'}">${s.chg>=0?'+':''}${s.chg}%</span></div>`).join('')}`:''));
+  fill('w-news',r.items.slice(0,6).map(x=>`<div class="li"><a href="${esc(x.link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none">${esc(x.title)}</a><span class="s">${esc(x.src||'')}</span></div>`).join(''));
 }
 async function wRecap(){
   const wk=new Date(Date.now()-6*864e5).toISOString();

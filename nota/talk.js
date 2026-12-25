@@ -93,8 +93,8 @@ async function brief(){
   BRIEF={at:Date.now(),next,newSubs:ns.count||0,inCount:due.filter(w=>sent.has(w.id)).length,total:due.length,late:due.filter(w=>!sent.has(w.id)),inbox:inbox.count||0,views:v1.count||0,lastViews:v2.count||0};
   return BRIEF;
 }
-/* candle lighting in Monsey (sunset - 18 min), for the Friday countdown */
-function sunset(d){const lat=41.111,lng=-74.069,rad=Math.PI/180;
+/* candle lighting in your town (sunset - 18 min), for the Friday countdown */
+function sunset(d){const {lat,lon:lng}=NA.town(),rad=Math.PI/180;
   const n=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2000,0,1,12))/864e5)+1;
   const J=n-lng/360,M=(357.5291+.98560028*J)%360,C=1.9148*Math.sin(M*rad)+.02*Math.sin(2*M*rad)+.0003*Math.sin(3*M*rad);
   const L=(M+C+180+102.9372)%360,Jt=2451545+J+.0053*Math.sin(M*rad)-.0069*Math.sin(2*L*rad),dec=Math.asin(Math.sin(L*rad)*Math.sin(23.44*rad));

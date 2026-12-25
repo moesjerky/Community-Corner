@@ -20,8 +20,8 @@ A.paperDates=async(t0,t1)=>{
 };
 async function games(t0,t1){
   if(!A.plugOn('nfl'))return [];
-  const teams=A.me.team?[A.me.team]:[];
-  const all=[];await Promise.all(teams.map(async t=>{try{const r=await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/${t}/schedule`).then(r=>r.json());
+  const teams=A.teams();   // everyone's own picks (picks.js)
+  const all=[];await Promise.all(teams.map(async t=>{try{const r=await A.sched(t);
     (r.events||[]).forEach(e=>{const d=new Date(e.date);if(d>=t0&&d<t1)all.push({start:e.date,end:new Date(d.getTime()+3.25*3600e3).toISOString(),title:e.shortName,tag:'game',cls:'game'})})}catch(e){}}));
   const seen=new Set();return all.filter(e=>!seen.has(e.title+e.start)&&seen.add(e.title+e.start));
 }
