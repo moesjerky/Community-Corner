@@ -106,7 +106,8 @@ async function boot(){
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
   $('who').textContent=A.preview?'Doni (preview)':A.me.email;
-  $('login').hidden=true;$('app').hidden=false;
+  $('login').hidden=true;if(INTRO.need())await INTRO.run();   // new admins have to finish the intro first
+  $('app').hidden=false;
   const t=location.hash.slice(1);   // read the tab BEFORE the chat brain starts (it resets the address to #desk)
   window.openBot();   // start the chat brain (loads ME, brief, recent chats)
   const p=new URLSearchParams(location.search);go(TABS.includes(t)?t:'desk',t==='desk'||!t);
@@ -221,7 +222,7 @@ async function drawDesk(force){
 }
 /* ---------- the first-day list: 5 things to try, for everyone but the owner. Each gets a DONE stamp, then the list goes away ---------- */
 const FIRST=[['know','Let Nota get to know you','A few quick questions. Skip any you want.'],['ask','Ask Nota something','Like "how many people read #261?" or "who\'s late this week?"'],
-  ['todo','Add a to-do','Type it with a day, like "call the printer Monday 3pm".'],['stats','Look at the scoreboard','Who reads the paper, live.'],['requests','See Requests','Ask Nota to change the website and it shows up here. It goes live when Moe says OK.']];
+  ['todo','Add a to-do','Type it with a day, like "call the printer Monday 3pm".'],['stats','Look at the scoreboard','Who reads the paper, live.'],['requests','See Requests','Ask Nota to change the website and it shows up here. Look at the preview, then you put it live.']];
 let tryout={},freshly=new Set();   // tryout = Moe looking as Doni: nothing gets saved
 const firsts=()=>A.preview?tryout:(A.prefs.first||{});
 const firstOn=()=>!A.me.owner&&!!A.me.email&&!firsts().over;

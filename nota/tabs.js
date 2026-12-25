@@ -205,7 +205,7 @@ const PLUGS=[
 ];
 A.plugOn=k=>!A.prefs.plugs||A.prefs.plugs[k]!==false;
 A.render.plugs=async el=>{
-  el.innerHTML=ph('Plugs',A.me.owner?'Turn Nota\'s add-ons on and off. Some need a one-time setup.':'Turn Nota\'s add-ons on and off.')+`<div class="plugs" id="pl"></div>`;
+  el.innerHTML=ph('Plugs',A.me.owner?'Turn Nota\'s add-ons on and off. Some need a one-time setup.':'Turn Nota\'s add-ons on and off.','<button type="button" class="btn alt" id="in-again">Watch the intro</button>')+`<div class="plugs" id="pl"></div>`;$('in-again').onclick=()=>INTRO.run('again');
   let gs=[],gerr=null;try{gs=await A.googleStatus()}catch(e){gerr=e.message}
   let cfg={};try{cfg=await A.backend('config')}catch(e){}
   $('pl').innerHTML=PLUGS.filter(p=>A.me.owner||!p.setup||cfg[p.k]).map(p=>{   // setup steps are the owner's job: nobody else sees them
