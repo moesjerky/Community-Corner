@@ -59,7 +59,7 @@ A.render.days=async el=>{
   $('dy-add').onsubmit=async e=>{e.preventDefault();const v=$('dy-q').value.trim();if(!v)return;const p=A.parseWhen(v);
     if(!p.due){A.toast('Add a day, like "friday" or "12/28". Or ask Nota in Talk.');return}
     if(isHoly(p.due)&&!(await A.confirm('That lands on Shabbos or Yom Tov. Add it anyway?','Add it')))return;
-    await A.add({kind:'event',title:p.title,due:p.due.toISOString(),ends:new Date(p.due.getTime()+3600e3).toISOString(),data:{allDay:!/\d(am|pm)|:\d\d/i.test(v)}});$('dy-q').value='';A.click();CUR=p.due;draw()};
+    await A.add({kind:'event',title:p.title,due:p.due.toISOString(),ends:new Date(p.due.getTime()+3600e3).toISOString(),data:{allDay:!p.timed}});$('dy-q').value='';A.click();CUR=p.due;draw()};
   draw();
 };
 

@@ -9,22 +9,35 @@ A.backend=async(action,body={})=>{const {data,error}=await sb.functions.invoke('
     if(action==='code_requests')return {...data,owner:false}}
   return data};
 
-/* plain-words dates: "tomorrow 3pm", "friday", "next week", "12/25", "in 2 days" (Nota does the hard ones in Talk) */
+/* plain-words dates: "tomorrow 3pm", "friday", "jan 5 at noon", "12/25", "in 2 weeks", "3pm" (Nota does the hard ones in Talk).
+   Gives back {due, title, timed}; timed = they said a time, not just a day. No time said = 9am. */
 A.parseWhen=txt=>{
-  const s=' '+txt.toLowerCase()+' ',now=new Date();let d=null,used=[];
-  const set=(x,w)=>{d=x;used.push(w)};
+  const now=new Date(),used=[];let d=null,m,s=' '+txt.toLowerCase().replace(/[,;]/g,' ')+' ';
+  const take=re=>{const x=s.match(re);if(!x)return null;used.push(x[0].trim());s=s.replace(x[0],' ');return x};
   const dayAt=n=>{const x=new Date(now);x.setDate(x.getDate()+n);x.setHours(9,0,0,0);return x};
-  let m;
-  if(/ (today|tonight) /.test(s))set(dayAt(0),RegExp.$1);
-  else if(/ tomorrow /.test(s))set(dayAt(1),'tomorrow');
-  else if((m=s.match(/ in (\d+) days? /)))set(dayAt(+m[1]),m[0].trim());
-  else if(/ next week /.test(s))set(dayAt(7),'next week');
-  else if((m=s.match(/ (?:on |by |next )?(sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)? /))){const k=['sun','mon','tue','wed','thu','fri','sat'].findIndex(x=>m[1].startsWith(x));let n=(k-now.getDay()+7)%7;if(n===0)n=7;set(dayAt(n),m[0].trim())}
-  else if((m=s.match(/ (?:on |by )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /))){const x=new Date(m[3]?(+m[3]<100?2000+ +m[3]:+m[3]):now.getFullYear(),+m[1]-1,+m[2],9);if(x<now&&!m[3])x.setFullYear(x.getFullYear()+1);set(x,m[0].trim())}
-  if(d&&(m=s.match(/ (?:at )?(\d{1,2})(?::(\d\d))? ?(am|pm) /))){let h=+m[1]%12;if(m[3]==='pm')h+=12;d.setHours(h,+(m[2]||0),0,0);used.push(m[0].trim())}
-  if(d&&/ tonight /.test(s)&&d.getHours()===9)d.setHours(20,0,0,0);
-  let title=txt;used.forEach(w=>{title=title.replace(new RegExp('\\s*\\b'+w.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'\\b','i'),'')});
-  return {due:d,title:title.replace(/\s+/g,' ').trim()||txt};
+  const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'],MRE='(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+  const date=(mo,da,y)=>{const x=new Date(y||now.getFullYear(),mo,da,9);if(x.getMonth()!==mo)return null;   // 2/31 isn't a day
+    if(!y&&new Date(x).setHours(23,59,59)<now)x.setFullYear(x.getFullYear()+1);return x};   // today still counts as today
+  const yr=y=>y?(+y<100?2000+ +y:+y):0;
+  // the time first, so "3pm" alone works too
+  let h=null,mi=0;
+  if((m=take(/ (?:at |by )?(\d{1,2})(?::([0-5]\d))? ?(am|pm|a\.m\.|p\.m\.) /))&&+m[1]>=1&&+m[1]<=12){h=+m[1]%12+(m[3][0]==='p'?12:0);mi=+(m[2]||0)}
+  else if((m=take(/ (?:at |by )?(noon|midnight) /))){h=m[1]==='noon'?12:0}
+  else if((m=take(/ (?:at |by )([01]?\d|2[0-3]):([0-5]\d) /))){h=+m[1];mi=+m[2];if(h>=1&&h<=6)h+=12}   // "at 5:30" = afternoon
+  // the day
+  if((m=take(/ (today|tonight) /))){d=dayAt(0);if(m[1]==='tonight'){if(h===null)h=20;else if(h>0&&h<12&&!/am|a\.m/.test(used[0]))h+=12}}
+  else if(take(/ (?:tomorrow|tmrw|tommorow|tomorow) /))d=dayAt(1);
+  else if((m=take(/ in (\d+|a) (day|week)s? /)))d=dayAt((m[1]==='a'?1:+m[1])*(m[2]==='week'?7:1));
+  else if(take(/ next week /))d=dayAt(7);
+  else if((m=s.match(new RegExp(' (?:on |by )?'+MRE+' (\\d{1,2})(?:st|nd|rd|th)?(?: (20\\d\\d))? ')))&&(d=date(MON.indexOf(m[1].slice(0,3)),+m[2],yr(m[3]))))used.push(m[0].trim());
+  else if((m=s.match(/ (?:on |by )?(\d{1,2})\/(\d{1,2})(?:\/(\d{4}|\d{2}))? /))&&+m[1]>=1&&+m[1]<=12&&(d=date(+m[1]-1,+m[2],yr(m[3]))))used.push(m[0].trim());
+  else if((m=take(/ (?:on |by |next |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|shabbos|motzei shabbos|mon|tues?|wed|thurs?|fri) /))){
+    const mz=m[1]==='motzei shabbos',k=mz||m[1]==='shabbos'?6:['sun','mon','tue','wed','thu','fri','sat'].indexOf(m[1].slice(0,3));let n=(k-now.getDay()+7)%7;if(n===0)n=7;d=dayAt(n);if(mz&&h===null)h=20}
+  if(!d&&h!==null){d=dayAt(0);d.setHours(h,mi,0,0);if(d<now)d.setDate(d.getDate()+1)}   // just a time: the next time it's that time
+  if(d&&h!==null)d.setHours(h,mi,0,0);
+  if(!d)return {due:null,title:txt,timed:false};
+  let title=' '+txt.replace(/[,;]/g,' ')+' ';used.forEach(w=>{title=title.replace(new RegExp('\\s'+w.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&').replace(/ /g,'\\s+')+'(?=\\s)','i'),' ')});
+  return {due:d,title:title.replace(/\s+/g,' ').trim()||txt,timed:h!==null};
 };
 let ADMINS=null;
 A.admins=async()=>ADMINS||(ADMINS=((await sb.from('admins').select('email')).data||[]).map(x=>x.email.toLowerCase()));

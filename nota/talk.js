@@ -70,6 +70,7 @@ async function loadMe(){
   const r=(await sb().from('admins').select('owner,max').ilike('email',ME.email).maybeSingle()).data||{};ME.owner=!!r.owner&&!NA.preview;ME.max=!!r.max;
   ME.profile=((await sb().from('nota_memory').select('id,text').eq('owner',ME.email).eq('kind','profile').order('id')).data)||[];
   const nick=ME.profile.find(p=>/^What should I call you\?/i.test(p.text));
+  {const seen=$('ai-seen');if(seen)seen.hidden=ME.owner}   // be upfront: the owner can read everyone's chats
   ME.name=NA.preview?'Doni':nick?nick.text.replace(/^.*?\?\s*/,'').trim():(ME.owner?'Moe':'');
 }
 const profileVal=q=>{const p=ME.profile.find(x=>x.text.toLowerCase().startsWith(q.toLowerCase()));return p?p.text.slice(q.length).trim():''};
@@ -270,7 +271,7 @@ async function drawRecent(){
 }
 async function allChats(){
   const r=(await sb().from('nota_chats').select('id,title,owner,updated_at').order('updated_at',{ascending:false}).limit(200)).data||[];
-  sheet('All chats',r.length?r.map(c=>`<button type="button" class="ai-li" data-chat="${c.id}"><b>${esc(c.title)}</b><span class="mono">${c.owner!==ME.email?esc(c.owner.split('@')[0])+' · ':''}${new Date(c.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></button>`).join(''):'<p class="hint">No chats yet.</p>',s=>s.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>{s.remove();openChat(b.dataset.chat)}));
+  sheet('All chats',(ME.owner?'':'<p class="hint">Moe can read your chats with Nota. The other admins can\'t.</p>')+(r.length?r.map(c=>`<button type="button" class="ai-li" data-chat="${c.id}"><b>${esc(c.title)}</b><span class="mono">${c.owner!==ME.email?esc(c.owner.split('@')[0])+' · ':''}${new Date(c.updated_at).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></button>`).join(''):'<p class="hint">No chats yet.</p>'),s=>s.querySelectorAll('[data-chat]').forEach(b=>b.onclick=()=>{s.remove();openChat(b.dataset.chat)}));
 }
 function sheet(title,html,wire){
   document.querySelectorAll('.ai-sheet').forEach(x=>x.remove());
