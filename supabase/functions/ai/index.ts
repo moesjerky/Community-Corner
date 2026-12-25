@@ -233,7 +233,8 @@ Deno.serve(async (req) => {
     if (!messages.length || messages[0].role !== "user") return json({ error: "Say something first." }, 400);
     const me = ((await user.auth.getUser()).data.user?.email ?? "an admin").toLowerCase();
     const row = (await admin.from("admins").select("owner,max").ilike("email", me).maybeSingle()).data ?? { owner: false, max: false };
-    if (!row.owner) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);   // LOCKED: owner only for now
+    // LOCKED for everyone but the owner until the owner opens it (Nota > Plugs > Doni's access; settings key nota_open)
+    if (!row.owner && (await admin.from("settings").select("value").eq("key", "nota_open").maybeSingle()).data?.value?.on !== true) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
     // credits (settings key nota_credits = {people: {email: {granted, used}}}); 1 credit = 1 cent of AI. At 0, Talk stops.
     const CR = await creditsGet();
@@ -276,7 +277,7 @@ Deno.serve(async (req) => {
       if (name === "set_setting") {
         if (NO_TOUCH_SETTINGS.test(input.key)) return "That setting is off limits.";
         if (input.key === "nota_code") return "Code requests are changed in Requests, not here.";
-        if (/^nota_(credits|pins|pin_tries)$/.test(input.key)) return "That's changed in Nota itself (Upgrade / Plugs), not here.";
+        if (/^nota_(credits|pins|pin_tries|open)$/.test(input.key)) return "That's changed in Nota itself (Upgrade / Plugs), not here.";
         if (/^nota_(limits|credit)$/.test(input.key) && !row.owner) return "Only Moe can change that.";
         const r = await nuser.from("settings").upsert({ key: input.key, value: input.key === "sponsors" ? enz(input.value) : input.value });
         return r.error ? "Error: " + r.error.message : "Done. Saved.";

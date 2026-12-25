@@ -452,6 +452,7 @@ html #v-bot .ai-top{max-width:none}
     </div>
   </aside>
   <main id="main">
+    <div class="banner" id="as-banner" hidden><span>This is what Doni sees. It still uses your login, credits and notes.</span><a class="btn sm" href="./#plugs" onclick="location.href='./?back='+Date.now()+'#plugs';return false">Back to me</a></div>
     <div class="banner" id="g-banner" hidden><span id="g-banner-t">Google disconnected. Reconnect to keep Mail and Days in sync.</span><button type="button" id="g-banner-b">Reconnect</button></div>
 
     <!-- Desk + Talk share the Nota chat (talk.js): home mode = Desk, chat mode = Talk -->
@@ -494,11 +495,11 @@ html #v-bot .ai-top{max-width:none}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=12"></script>
-<script src="app.js?v=18"></script>
-<script src="tabs.js?v=9"></script>
+<script src="talk.js?v=13"></script>
+<script src="app.js?v=19"></script>
+<script src="tabs.js?v=10"></script>
 <script src="days.js?v=3"></script>
-<script src="mail.js?v=1"></script>
+<script src="mail.js?v=2"></script>
 <script src="search.js?v=2"></script>
 <script src="stats.js?v=2"></script>
 </body></html>

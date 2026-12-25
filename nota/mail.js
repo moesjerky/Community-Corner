@@ -19,6 +19,7 @@ A.render.mail=async el=>{
   el.innerHTML=`<div class="ph"><div><h1>Mail</h1><p>Your Gmail. Say <b>"do my emails"</b> and Nota sorts it and drafts replies. It never sends without your Yes.</p></div><div class="tools"><button type="button" class="btn" id="m-do">Do my emails</button></div></div><div id="m-b"><div class="ai-sh">Loading</div></div>`;
   $('m-do').onclick=()=>{A.go('talk',true);NOTA.newChat();NOTA.ask('Do my emails: go through my inbox, sort what matters, and draft replies for the ones that need one.')};
   let s=[];try{s=await A.googleStatus(true)}catch(e){}
+  if(!s.length&&!await A.hasMail()){$('m-do').hidden=true;$('m-b').innerHTML='<p class="empty">Mail isn\'t on yet. Moe has to connect Nota to Google first, then you can link your Gmail here.</p>';return}
   if(!s.length){$('m-b').innerHTML=`<p class="empty">Gmail isn't connected yet. Go to <b>Plugs</b> → Google → Connect.</p><button type="button" class="btn" id="m-plug">Open Plugs</button>`;$('m-plug').onclick=()=>A.go('plugs');return}
   $('m-b').innerHTML=`<div class="chips" id="m-ch">${[['in:inbox','Inbox'],['is:unread in:inbox','Unread'],['is:starred','Starred'],['in:sent','Sent'],['in:drafts','Drafts']].map(c=>`<button type="button" data-q="${c[0]}" class="${MQ===c[0]?'on':''}">${c[1]}</button>`).join('')}</div>
     <form class="addbar" id="m-sf"><input id="m-s" placeholder="Search Gmail (same as Gmail's search box)" autocomplete="off"><button class="btn alt">Search</button></form><div id="m-l"><div class="ai-sh">Loading</div></div>`;

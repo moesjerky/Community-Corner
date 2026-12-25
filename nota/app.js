@@ -96,15 +96,19 @@ async function boot(){
   if(!ok){showLogin("This account isn't a Community Corner admin. Log in with an admin account.");return}
   A.me.email=session.user.email.toLowerCase();
   const r=(await sb.from('admins').select('owner').ilike('email',A.me.email).maybeSingle()).data||{};A.me.owner=!!r.owner;
-  if(!A.me.owner){showLogin('Nota is still being built. Moe will open it up soon.');$('ppad').hidden=$('pdots').hidden=true;$('pf').querySelector('p').hidden=true;return}   // LOCKED: owner only until it's done (don't sign them out of the admin)
+  if(!A.me.owner){   // LOCKED for everyone but the owner until the owner flips "Open to Doni" in Plugs (settings key nota_open; only the owner can write it)
+    const open=((await sb.from('settings').select('value').eq('key','nota_open').maybeSingle()).data||{}).value;
+    if(!(open&&open.on===true)){showLogin('Nota is still being built. Moe will open it up soon.');$('ppad').hidden=$('pdots').hidden=true;$('pf').querySelector('p').hidden=true;return}}   // (don't sign them out of the admin)
+  // owner only: ?as=doni shows Nota the way Doni sees it (still the owner's own login and data)
+  if(A.me.owner&&new URLSearchParams(location.search).get('as')==='doni'){A.preview=true;A.me.owner=false;$('as-banner').hidden=false}
   A.prefs=((await sb.from('nota_prefs').select('data').eq('who',A.me.email).maybeSingle()).data||{}).data||{};
   A.me.team=A.prefs.team||(A.me.owner?'nyj':'');   // nobody else gets a team picked for them (Plugs > NFL)
-  $('who').textContent=A.me.email;
+  $('who').textContent=A.preview?'Doni (preview)':A.me.email;
   $('login').hidden=true;$('app').hidden=false;
   const t=location.hash.slice(1);   // read the tab BEFORE the chat brain starts (it resets the address to #desk)
   window.openBot();   // start the chat brain (loads ME, brief, recent chats)
   const p=new URLSearchParams(location.search);go(TABS.includes(t)?t:'desk',t==='desk'||!t);
-  if(p.get('ask')){history.replaceState(null,'',location.pathname+'#talk');setTimeout(()=>{go('talk',true);NOTA.newChat();NOTA.ask(p.get('ask'))},400)}
+  if(p.get('ask')){history.replaceState(null,'',location.pathname+(A.preview?'?as=doni':'')+'#talk');setTimeout(()=>{go('talk',true);NOTA.newChat();NOTA.ask(p.get('ask'))},400)}
   dispatchEvent(new Event('nota-ready'));
 }
 /* "Continue with Google": shows up by itself once Google login is turned on in Supabase (Auth > Providers > Google) */
@@ -175,12 +179,15 @@ addEventListener('nota-ready',()=>A.loadCredits());
 const QB=[['Do my emails','Do my emails: go through my inbox, sort what matters, and draft replies for the ones that need one.'],
   ["What's on today?","What's on my calendar and to-do list today and tomorrow? Keep it short."],
   ['Remind me…',null],['New note',null],['Check the issue',"Check that this week's issue is ready: columns, ads, date and Fun Stuff."]];
-function drawQB(){$('qb').innerHTML=QB.map((q,i)=>`<button type="button" data-q="${i}">${esc(q[0])}</button>`).join('');
+async function drawQB(){const mail=await A.hasMail();$('qb').innerHTML=QB.map((q,i)=>i===0&&!mail?'':`<button type="button" data-q="${i}">${esc(q[0])}</button>`).join('');
   $('qb').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;A.click();const q=QB[+b.dataset.q];
     if(q[0]==='Remind me…'){const box=$('ai-q');box.value='Remind me to ';box.focus();box.setSelectionRange(box.value.length,box.value.length);return}
     if(q[0]==='New note'){go('jot');setTimeout(()=>A.newNote&&A.newNote(),50);return}
     go('talk',true);NOTA.newChat();NOTA.ask(q[1])}}
 
+// Mail only works once Google is set up; until then nobody but the owner sees buttons that lead nowhere
+let CFG_=null;A.cfg=async()=>{if(!CFG_)try{CFG_=await A.backend('config')}catch(e){return {}}return CFG_};
+A.hasMail=async()=>A.me.owner||!!(await A.cfg()).google;
 const W={};   // cached widget data
 let lastDesk=0;
 async function drawDesk(force){
@@ -248,6 +255,7 @@ function countUp(el){
 }
 async function wInbox(){
   const s=A.googleStatus?await A.googleStatus().catch(()=>null):null;
+  if((!s||!s.length)&&!await A.hasMail()){$('w-inbox').hidden=true;return}
   if(!s||!s.length){fill('w-inbox',`<p class="empty" style="padding:6px 0">Connect Gmail in <b>Plugs</b> and this shows what needs you.</p><button type="button" class="btn sm" data-go="plugs">Set up Google</button>`);return}
   const m=A.mailSummary?await A.mailSummary().catch(()=>null):null;
   if(!m){fill('w-inbox','<p class="empty">Could not reach Gmail right now.</p>');return}

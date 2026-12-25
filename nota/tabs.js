@@ -2,7 +2,12 @@
 (()=>{
 const A=window.NA,{$,esc,sb}=A;
 const ph=(h,p,tools='')=>`<div class="ph"><div><h1>${h}</h1>${p?`<p>${p}</p>`:''}</div><div class="tools">${tools}</div></div>`;
-A.backend=async(action,body={})=>{const {data,error}=await sb.functions.invoke('nota',{body:{action,...body}});if(error){let j={};try{j=await error.context.json()}catch(e){}throw new Error(j.error||error.message)}return data};
+A.backend=async(action,body={})=>{const {data,error}=await sb.functions.invoke('nota',{body:{action,...body}});if(error){let j={};try{j=await error.context.json()}catch(e){}throw new Error(j.error||error.message)}
+  if(A.preview&&data){   // "see it as Doni": drop the owner-only parts of the answer
+    if(action==='credits'){const d=(data.people||[]).find(p=>p.email!==A.me.email)||data;return {left:d.left,granted:d.granted,used:d.granted-d.left,packs:data.packs,owner:false}}
+    if(action==='pin_status')return {owner:false,people:data.people.filter(p=>p.email===A.me.email)};
+    if(action==='code_requests')return {...data,owner:false}}
+  return data};
 
 /* plain-words dates: "tomorrow 3pm", "friday", "next week", "12/25", "in 2 days" (Nota does the hard ones in Talk) */
 A.parseWhen=txt=>{
@@ -187,14 +192,14 @@ const PLUGS=[
 ];
 A.plugOn=k=>!A.prefs.plugs||A.prefs.plugs[k]!==false;
 A.render.plugs=async el=>{
-  el.innerHTML=ph('Plugs','Turn Nota\'s add-ons on and off. Some need a one-time setup with Moe.')+`<div class="plugs" id="pl"></div>`;
+  el.innerHTML=ph('Plugs',A.me.owner?'Turn Nota\'s add-ons on and off. Some need a one-time setup.':'Turn Nota\'s add-ons on and off.')+`<div class="plugs" id="pl"></div>`;
   let gs=[],gerr=null;try{gs=await A.googleStatus()}catch(e){gerr=e.message}
   let cfg={};try{cfg=await A.backend('config')}catch(e){}
-  $('pl').innerHTML=PLUGS.map(p=>{
+  $('pl').innerHTML=PLUGS.filter(p=>A.me.owner||!p.setup||cfg[p.k]).map(p=>{   // setup steps are the owner's job: nobody else sees them
     const needs=p.setup&&!(cfg[p.k]),on=!needs&&A.plugOn(p.k)&&(!p.google||gs.length);
     let body='',st=on?'On':'Off';
     if(p.google){
-      if(!cfg.google){st='Needs setup';body=`<div class="setup"><b>Set up with Moe</b> (about 15 minutes, one time):<ol><li>Google Cloud project "Nota"</li><li>Turn on Gmail, Calendar, Drive, People APIs</li><li>OAuth screen "Nota by MBWEBS", add testers</li><li>Web client, redirect: <span class="mono" style="font-size:11px">${esc(cfg.redirect||'')}</span></li><li>Client ID + secret into Supabase</li></ol></div>`}
+      if(!cfg.google){st=A.me.owner?'Needs setup':'Coming soon';body=!A.me.owner?'':`<div class="setup"><b>Set up with Moe</b> (about 15 minutes, one time):<ol><li>Google Cloud project "Nota"</li><li>Turn on Gmail, Calendar, Drive, People APIs</li><li>OAuth screen "Nota by MBWEBS", add testers</li><li>Web client, redirect: <span class="mono" style="font-size:11px">${esc(cfg.redirect||'')}</span></li><li>Client ID + secret into Supabase</li></ol></div>`}
       else body=(gs.map(g=>`<div class="li"><span>${esc(g.email)}</span><span class="s">${g.ok?'connected':'reconnect'}</span><button type="button" class="x" data-gx="${esc(g.email)}">Remove</button></div>`).join('')||'<p style="margin:0;color:var(--mut);font-size:13px">Not connected yet.</p>')+`<div class="bt"><button type="button" class="btn sm" data-gc>${gs.length?'Connect another account':'Connect Google'}</button></div>`;
     }else if(needs){st='Needs setup';body=`<div class="setup"><b>Set up with Moe:</b><ol>${p.setup.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`}
     else if(p.team)body=`<div class="bt"><select id="pl-team" style="width:auto">${[['nyj','Jets'],['kc','Chiefs'],['nyg','Giants'],['buf','Bills'],['phi','Eagles'],['dal','Cowboys'],['ne','Patriots']].map(t=>`<option value="${t[0]}" ${A.me.team===t[0]?'selected':''}>${t[1]}</option>`).join('')}</select></div>`;
@@ -204,6 +209,9 @@ A.render.plugs=async el=>{
   try{const ps=await A.backend('pin_status');
     const rows=ps.people.map(p=>`<div class="li" data-pe="${esc(p.email)}"><span>${esc(p.email===A.me.email?'You':p.email)}</span><span class="s">${p.has?'PIN set':'no PIN'}</span><input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="new-password" placeholder="4 numbers" style="width:110px;padding:6px 8px"><button type="button" class="btn sm" data-pin-save>${p.has?'Change':'Set'}</button>${p.has?'<button type="button" class="x" data-pin-clear>Remove</button>':''}</div>`).join('');
     $('pl').insertAdjacentHTML('afterbegin',`<div class="plug on"><h3>PIN login</h3><span class="st">${ps.people.filter(p=>p.has).length} set</span><p>Log into Nota with 4 numbers instead of email + password. 5 wrong tries locks it for 15 minutes.${ps.owner?' You can set everyone\'s.':''}</p>${rows}</div>`)}catch(e){}
+  // Owner only: open or lock Nota for Doni, and see it the way Doni does
+  if(A.me.owner)try{const on=(((await sb.from('settings').select('value').eq('key','nota_open').maybeSingle()).data||{}).value||{}).on===true;
+    $('pl').insertAdjacentHTML('afterbegin',`<div class="plug${on?' on':''}"><h3>Doni's access</h3><span class="st">${on?'Open':'Locked'}</span><p>${on?'Doni can log in and use Nota.':'Only you can get into Nota. Doni sees "still being built."'}</p><div class="bt"><a class="btn sm" href="?as=doni#desk">See it as Doni</a><button type="button" class="btn alt sm" data-open="${on?0:1}">${on?'Lock it':'Open it to Doni'}</button></div></div>`)}catch(e){}
   // Credits card: everyone sees their own; Moe sees everyone + Upgrade requests and can add credits
   try{const c=await A.backend('credits');A.setCredits&&A.setCredits(c);
     const me=`<div class="li"><span>You</span><span class="s">${c.left.toLocaleString()} of ${Number(c.granted).toLocaleString()} left</span><button type="button" class="btn sm" data-up>Upgrade</button></div>`;
@@ -212,6 +220,9 @@ A.render.plugs=async el=>{
     $('pl').insertAdjacentHTML('afterbegin',`<div class="plug on"><h3>Credits</h3><span class="st">${c.left.toLocaleString()} left</span><p>1 credit = 1 cent of AI. At 0, Talk stops (everything else keeps working). Top-ups: $5 = 500, $10 = 1,000, $20 = 2,000.</p>${c.owner?(asks?`<p style="margin:10px 0 4px;font-weight:700;color:var(--lime)">Upgrade requests</p>${asks}`:'')+`<p style="margin:10px 0 4px;font-weight:700">Everyone</p>${ppl}`:me}</div>`)}catch(e){}
   $('pl').addEventListener('click',async e=>{
     if(e.target.closest('[data-up]')){A.upgrade();return}
+    const op=e.target.closest('[data-open]');
+    if(op){const on=op.dataset.open==='1';if(!await A.confirm(on?'Open Nota to Doni? He can log in right away.':'Lock Nota? Doni can\'t get in until you open it again.',on?'Open it':'Lock it'))return;
+      const {error}=await sb.from('settings').upsert({key:'nota_open',value:{on}});A.toast(error?error.message:on?'Nota is open to Doni':'Nota is locked');A.render.plugs(el);return}
     const ar=e.target.closest('[data-ask-add]')&&e.target.closest('[data-ask]');
     if(ar){if(!await A.confirm(`Add ${(+ar.dataset.ac).toLocaleString()} credits for ${ar.dataset.ae}? (Only after the Square invoice is paid.)`,'Add them'))return;
       try{await A.backend('credits_add',{email:ar.dataset.ae,credits:+ar.dataset.ac,ask:ar.dataset.ask,note:'Upgrade paid'});A.toast('Credits added');A.render.plugs(el)}catch(err){A.toast(err.message)}return}
@@ -238,8 +249,8 @@ A.render.requests=async el=>{
   el.innerHTML=`<div class="ph"><div><h1>Requests</h1><p>Ask Nota to change the site, like <b>"take away the picture on the writers page."</b> It writes the change here. Nothing goes live until Moe clicks <b>Accept</b>.</p></div><div class="tools"><button type="button" class="btn" id="rq-ask">Ask for a change</button></div></div><div id="rq-l"><div class="ai-sh">Loading</div></div>`;
   $('rq-ask').onclick=()=>{A.go('talk',true);NOTA.newChat();$('ai-q').value='Change the site: ';$('ai-q').focus()};
   let d;try{d=await A.backend('code_requests')}catch(e){$('rq-l').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
-  const setup=d.ready?'':`<div class="setup" style="margin-bottom:18px"><b>Set up with Moe</b> (5 minutes, one time) so Nota can send requests:<ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate</li><li>Only the Community-Corner repo. Permissions: Contents + Pull requests = Read and write</li><li>Add it in Supabase → Edge Functions → Secrets as <span class="mono">GITHUB_TOKEN</span></li></ol>Until then Nota can still read the code and show the change in chat.</div>`;
-  const L=d.list||[];paintCount(L);
+  const setup=d.ready||!A.me.owner?'':`<div class="setup" style="margin-bottom:18px"><b>Set up with Moe</b> (5 minutes, one time) so Nota can send requests:<ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate</li><li>Only the Community-Corner repo. Permissions: Contents + Pull requests = Read and write</li><li>Add it in Supabase → Edge Functions → Secrets as <span class="mono">GITHUB_TOKEN</span></li></ol>Until then Nota can still read the code and show the change in chat.</div>`;
+  const L=(d.list||[]).filter(r=>A.me.owner||r.status!=='closed'||r.who===A.me.email&&!A.preview);paintCount(L);
   $('rq-l').innerHTML=setup+(L.map(r=>`<div class="row rq" data-id="${r.id}"><span class="rq-num">#${r.id}</span><div class="main"><b>${esc(r.title)}</b><span>${[r.who===A.me.email?'You':r.who.split('@')[0],A.when(r.created_at),r.files.map(f=>f.path).join(', ')].map(esc).join(' · ')}</span></div><span class="tag ${ST[r.status][1]}">${ST[r.status][0]}</span><button type="button" class="btn sm${r.status==='open'?'':' alt'}">${r.status==='open'?'Review →':'Open'}</button></div>`).join('')||'<p class="empty">No requests yet.</p>');
   $('rq-l').onclick=e=>{const r=e.target.closest('[data-id]');if(r)openReq(+r.dataset.id,d.owner,el)};
 };

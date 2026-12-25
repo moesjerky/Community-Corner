@@ -67,10 +67,10 @@ const SND={click:()=>tone(1800,.04,.03,'square'),ding:()=>{tone(1320,.5,.05);set
 const ME={email:'',owner:false,max:false,name:'',profile:[]};
 async function loadMe(){
   const u=(await sb().auth.getUser()).data.user;ME.email=(u&&u.email||'').toLowerCase();
-  const r=(await sb().from('admins').select('owner,max').ilike('email',ME.email).maybeSingle()).data||{};ME.owner=!!r.owner;ME.max=!!r.max;
+  const r=(await sb().from('admins').select('owner,max').ilike('email',ME.email).maybeSingle()).data||{};ME.owner=!!r.owner&&!NA.preview;ME.max=!!r.max;
   ME.profile=((await sb().from('nota_memory').select('id,text').eq('owner',ME.email).eq('kind','profile').order('id')).data)||[];
   const nick=ME.profile.find(p=>/^What should I call you\?/i.test(p.text));
-  ME.name=nick?nick.text.replace(/^.*?\?\s*/,'').trim():(ME.owner?'Moe':'');
+  ME.name=NA.preview?'Doni':nick?nick.text.replace(/^.*?\?\s*/,'').trim():(ME.owner?'Moe':'');
 }
 const profileVal=q=>{const p=ME.profile.find(x=>x.text.toLowerCase().startsWith(q.toLowerCase()));return p?p.text.slice(q.length).trim():''};
 
@@ -126,7 +126,7 @@ function idea(b){
 /* ================= state ================= */
 let HIST=[],VIEW=[],CHAT=null,READONLY=false,REAL=true,busy=false,ATT=[];
 const styOf=()=>'normal';
-const brainOf=()=>LS.get('nota-brain','max')==='max'&&ME.max?'max':'lite';
+const brainOf=()=>LS.get('nota-brain',ME.owner?'max':'lite')==='max'&&ME.max?'max':'lite';
 
 async function real(body){
   const pl=(window.NA&&NA.prefs&&NA.prefs.plugs)||{};   // plugins switched off in Plugs: the brain skips those tools
