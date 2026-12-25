@@ -157,6 +157,9 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
   const temp = w?.current ? `${Math.round(w.current.temperature_2m)}°` : "–";
   const wsub2 = w?.daily ? `${wcode(w.current.weather_code)} · H ${Math.round(w.daily.temperature_2m_max[0])}° L ${Math.round(w.daily.temperature_2m_min[0])}°` : "";
   const prefs = ((await db.from("nota_prefs").select("who,data")).data ?? []) as any[];
+  // Nota may still be locked for everyone but the owner (Nota > Plugs > Doni's access): then their button goes to the admin
+  const notaOpen = (await db.from("settings").select("value").eq("key", "nota_open").maybeSingle()).data?.value?.on === true;
+  const canNota = (who: string) => who === TO[0] || notaOpen;
   const RCPT = [{ to: TO[0], who: TO[0], name: "Moe" }, { to: TO[1], who: TO[1], name: "Doni" }].filter((r) => !onlyTo || r.to === onlyTo);
   const dateTxt = ny.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   let sentN = 0;
@@ -197,8 +200,8 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BG}"><tr><td align="center" style="padding:26px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px"><tr><td style="padding:0 4px">
 <div style="font:900 22px Arial Black,Arial,sans-serif;color:${G};letter-spacing:1px;margin-bottom:16px">NOTA</div>${body}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:${G}"><a href="${SITE}/${r.who === TO[0] ? "nota" : "admin"}/" style="display:inline-block;padding:14px 24px;font:bold 15px Arial,sans-serif;color:${BG};text-decoration:none">${r.who === TO[0] ? "Open Nota" : "Open admin"} &rarr;</a></td></tr></table>
-<div style="margin-top:22px;font:12px Arial,sans-serif;color:#5D6773">Nota by MBWEBS · turn this off in Nota → Plugs</div></td></tr></table></td></tr></table></body></html>`;
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:28px"><tr><td style="background:${G}"><a href="${SITE}/${canNota(r.who) ? "nota" : "admin"}/" style="display:inline-block;padding:14px 24px;font:bold 15px Arial,sans-serif;color:${BG};text-decoration:none">${canNota(r.who) ? "Open Nota" : "Open admin"} &rarr;</a></td></tr></table>
+<div style="margin-top:22px;font:12px Arial,sans-serif;color:#5D6773">Nota by MBWEBS · ${canNota(r.who) ? "turn this off in Nota &rarr; Plugs" : "ask Moe to turn this off"}</div></td></tr></table></td></tr></table></body></html>`;
     const subj = `${temp} · ${mine.length} to-do${mine.length === 1 ? "" : "s"} · ${due.length - missing.length}/${due.length} columns · ${people} visitors`;
     const rr = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: [r.to], subject: subj, html }) });
