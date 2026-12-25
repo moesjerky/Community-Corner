@@ -369,6 +369,16 @@ footer .applink{margin-left:16px;margin-bottom:46px}
 .colitem figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-top:8px;font-size:14px}
 .colitem figcaption b{font:400 18px var(--display);color:var(--plum)}
 .colitem figcaption a{font-weight:700;color:var(--red-dk);white-space:nowrap}
+/* phones: the issue's columns one by one, edge to edge, under the page viewer (hidden on bigger screens) */
+.bigp,.bigp-go{display:none}
+@media (max-width:760px){
+  .bigp:not([hidden]){display:block;margin:34px 0 0}
+  .bigp-go:not([hidden]){display:block;width:100%;margin:0 0 14px}
+  .bigp h3{font:400 34px/1 var(--display);margin:0 0 8px;outline:none;scroll-margin-top:84px}
+  .bigp .colitem{margin:26px 0 0}
+  .bigp .colitem h4{font:400 24px/1.1 var(--display);margin:0 0 10px}
+  .bigp .colitem .pic{width:100vw;margin-left:calc(50% - 50vw);border-width:4px 0;box-shadow:none}
+}
 .colitem .who{display:block;font-size:13px;color:var(--muted)}
 
 /* about + advertise */
@@ -915,6 +925,7 @@ a.shabbos:hover{filter:brightness(1.06)}
       <div><h2 class="sec-h" id="r-title"></h2><div class="meta" id="r-meta"></div></div>
       <span id="r-dl"></span> <button class="btn" type="button" id="r-print">Print</button> <span id="r-share"></span> <a class="btn" href="#past">← All issues</a>
     </div>
+    <button type="button" class="btn bigp-go" id="bigp-go" hidden>Read it in bigger print</button>
     <div class="pager" id="pager">
       <div class="pbar">
         <button type="button" id="pg-prev" aria-label="Previous page">‹</button>
@@ -926,6 +937,11 @@ a.shabbos:hover{filter:brightness(1.06)}
       </div>
       <div class="stage" id="pg-stage"><div class="frame" id="pg-frame"><img id="pg-img" alt="" draggable="false"></div></div>
       <p class="pghint" id="pg-hint"></p>
+    </div>
+    <div class="bigp" id="bigp" hidden>
+      <h3 id="bigp-h" tabindex="-1">Bigger print</h3>
+      <p class="meta">Every column from this issue, one at a time. Tap one to make it even bigger.</p>
+      <div id="bigp-list"></div>
     </div>
     <form class="qsub" data-src="End of issue" novalidate>
       <div class="qs-txt"><h3>Get next week's in your inbox.</h3><p>Free. Lands every Friday morning. One click to stop.</p></div>
@@ -1299,7 +1315,7 @@ function route(){
   if(i){
     $('r-title').textContent=`Issue #${i.num}${i.title?': '+i.title:''}`;
     $('r-dl').innerHTML=dl(i);$('r-share').innerHTML=shareBtn(i);$('r-meta').textContent=fmt(i.date)+(i.hebrew?' · '+i.hebrew:'');
-    openPager(i);syncBand();
+    openPager(i);showBigPrint(i);syncBand();
   }
   if(i)$('v-issue').scrollIntoView();else if(location.hash)scrollTo({top:0});
 }
@@ -1353,8 +1369,8 @@ function drawColumnItems(){
   $('cd-feed').querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>shareCol(CD.list[+b.dataset.cs]));
   $('cd-more').hidden=CD.shown>=CD.list.length;
 }
-function openColAt(k){
-  const list=CD.list.map(e=>{const i=issues.find(x=>x.num===e.num);return {src:e.src,name:e.col,by:e.by,slug:e.slug,info:(e.by?'By '+e.by+' · ':'')+'Issue #'+e.num+(i&&i.date?' · '+fmt(i.date):''),num:e.num}});
+function openColAt(k,from){
+  const list=(from||CD.list).map(e=>{const i=issues.find(x=>x.num===e.num);return {src:e.src,name:e.col,by:e.by,slug:e.slug,info:(e.by?'By '+e.by+' · ':'')+'Issue #'+e.num+(i&&i.date?' · '+fmt(i.date):''),num:e.num}});
   $('lb').classList.add('tall');openAd(k,list);
 }
 // /c/<column>-<issue>/ is a small page with that column's picture for the link preview (made by the share-pages robot); it sends people on to #c-<column>-<issue>
@@ -1481,6 +1497,23 @@ let JUMP=null;
 const PG={issue:null,pages:[],at:0,zoom:1,ratio:1,token:0};
 const narrow=()=>matchMedia('(max-width:760px)').matches;
 const dims=src=>new Promise(r=>{const im=new Image();im.onload=()=>r([im.naturalWidth,im.naturalHeight]);im.onerror=()=>r([2,1]);im.src=src});
+// phones: every column of this issue under the page viewer, big enough to read. Uses the column pictures the archive already has
+let BIGNUM=0;
+function showBigPrint(i){
+  if(BIGNUM===i.num)return;                       // the list refreshes a moment after loading; don't redraw under the reader
+  BIGNUM=0;$('bigp').hidden=$('bigp-go').hidden=true;$('bigp-list').innerHTML='';
+  loadColumns().then(ent=>{
+    if(PG.issue!==i)return;
+    const list=ent.filter(e=>e.num===i.num);if(!list.length)return;
+    BIGNUM=i.num;
+    $('bigp-list').innerHTML=list.map((e,k)=>`<figure class="colitem"><h4>${esc(e.col)}</h4><button type="button" class="pic" data-bp="${k}" aria-label="Make ${esc(e.col)} bigger"><img loading="lazy" src="${esc(e.src)}" alt="${esc(e.col)}, issue ${e.num}" style="aspect-ratio:${+e.ar||1}"></button>
+      <figcaption><span>${e.by?'By '+esc(e.by):''}</span><button type="button" class="ci-share" data-bs="${k}">Share</button></figcaption></figure>`).join('');
+    $('bigp-list').querySelectorAll('[data-bp]').forEach(b=>b.onclick=()=>{openColAt(+b.dataset.bp,list);$('lb').classList.add('zoom');$('lb').scrollTo(0,0)});
+    $('bigp-list').querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>shareCol(list[+b.dataset.bs]));
+    $('bigp').hidden=$('bigp-go').hidden=false;
+  });
+}
+$('bigp-go').onclick=()=>{$('bigp-h').scrollIntoView();$('bigp-h').focus({preventScroll:true})};
 async function openPager(i){
   const token=++PG.token;PG.issue=i;PG.at=0;PG.zoom=1;PG.pages=[];$('pg-count').textContent='Loading…';$('pg-img').removeAttribute('src');
   const srcs=Array.from({length:i.pages},(_,k)=>F(i,'p'+(k+1)+'.jpg'));
@@ -1805,6 +1838,8 @@ $('cform').addEventListener('submit',async e=>{
 
 });
 $('lb-prev').onclick=()=>stepAd(-1);$('lb-next').onclick=()=>stepAd(1);$('lb-x').onclick=closeAd;
+// already on that issue? the address doesn't change, so close and go up to its pages
+$('lb-go').onclick=()=>{const same=$('lb-go').hash===location.hash;closeAd();if(same)$('v-issue').scrollIntoView()};
 $('lb').onclick=e=>{if(e.target.id==='lb')closeAd()};
 // a column opened big: tap the picture to zoom in for reading (handy on phones), tap again to zoom back out
 $('lb-img').onclick=()=>{if($('lb').classList.contains('tall'))$('lb').classList.toggle('zoom')};
