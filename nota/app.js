@@ -149,6 +149,9 @@ $('ppad').onclick=e=>{const b=e.target.closest('[data-k]');if(b)pinKey(b.dataset
 addEventListener('keydown',e=>{if($('login').hidden||$('pf').hidden||$('ppad').hidden)return;
   if(/^\d$/.test(e.key)){pinKey(e.key);const b=$('ppad').querySelector(`[data-k="${e.key}"]`);b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}
   else if(e.key==='Backspace')pinKey('del')});
+$('lforgot').onclick=async()=>{const email=$('le').value.trim();if(!email){$('lm').textContent='Type your email first, then click Forgot password.';$('le').focus();return}
+  $('lm').textContent='Sending…';const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:new URL('../admin/',location.href).href});   // the reset form lives on the old admin page
+  $('lm').textContent=error?'Could not send the email. Try again in a minute.':'Check your email for a link to set a new password.'};
 $('lpin').onclick=()=>{$('lf').hidden=true;$('pf').hidden=false;$('pm').textContent=''};
 $('lf').onsubmit=async e=>{e.preventDefault();$('lm').textContent='Logging in…';
   const {error}=await sb.auth.signInWithPassword({email:$('le').value.trim(),password:$('lp').value});

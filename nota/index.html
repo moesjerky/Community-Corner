@@ -451,6 +451,7 @@ html #v-bot .ai-top{max-width:none}
     <button class="btn" type="submit" style="width:100%">Log in</button>
     <p class="msg" id="lm" role="status"></p>
     <button type="button" class="linkish" id="lpin">Use my PIN instead</button>
+    <button type="button" class="linkish" id="lforgot" style="margin-left:16px">Forgot password?</button>
   </form>
 </div>
 
@@ -486,7 +487,7 @@ html #v-bot .ai-top{max-width:none}
     <div class="side-foot">
       <button type="button" class="gauge" id="gauge" hidden title="Credits left"><span class="gl">Credits</span><b id="g-n">0</b><span class="gb"><i id="g-bar"></i></span><span class="gu">Upgrade</span></button>
       <div class="k"><span class="who" id="who"></span></div>
-      <div class="row"><a href="../admin/">Admin</a><a href="../" target="_blank" rel="noopener">Site</a><button type="button" id="out">Log out</button></div>
+      <div class="row"><a href="../" target="_blank" rel="noopener">Site</a><button type="button" id="out">Log out</button></div>
     </div>
   </aside>
   <main id="main">
@@ -536,7 +537,7 @@ window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKe
 </script>
 <script src="talk.js?v=17"></script>
 <script src="intro.js?v=2"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script src="tabs.js?v=14"></script>
 <script src="days.js?v=5"></script>
 <script src="mail.js?v=2"></script>

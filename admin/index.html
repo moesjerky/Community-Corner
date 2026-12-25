@@ -938,22 +938,36 @@ const fmt=d=>d?new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',da
 
 if(!CFG.supabaseUrl||!CFG.supabaseKey){$('setup').hidden=false;throw new Error('not configured')}
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let REC=/type=recovery/.test(location.hash);   // came from a "set a new password" email (read it before Supabase clears the address)
 const sb=supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey);window.CC_SB=sb;
 const BUCKET='issues';
 const pub=path=>sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 let ISSUES=[];
 
 /* ---------- auth ---------- */
+/* RETIRED (Moe, 2026-12-25): the admin lives inside Nota now. This page still runs there (?embed=1 in Nota's frame), does password resets,
+   and is the way in for an admin Nota isn't open to yet. Everyone else gets sent to Nota. Backup for the owner if Nota ever breaks: /admin/?old=1 */
+async function goNota(email){
+  if(EMBED)return false;
+  const q=new URLSearchParams(location.search),r=await sb.from('admins').select('owner').ilike('email',email).maybeSingle();
+  if(r.error||!r.data)return false;
+  if(r.data.owner){if(q.has('old'))return false}
+  else{const o=await sb.from('settings').select('value').eq('key','nota_open').maybeSingle();if(!(o.data&&o.data.value&&o.data.value.on===true))return false}
+  const to={list:'issues',spons:'sponsors',funs:'fun',subs:'subscribers',inbox:'inbox',writers:'writers',stats:'stats',settings:'settings'}[location.hash.slice(1)];
+  location.replace('../nota/'+(to?'#'+to:''));return true;
+}
 async function start(){
   const {data:{session}}=await sb.auth.getSession();
+  if(REC&&session){show('reset');return}
   if(!session){$('nav').hidden=true;show('login');return}
   const {data,error}=await sb.rpc('is_admin');
   if(error||!data){$('nav').hidden=true;show('login');say('l-msg',"This account isn't on the admin list. Ask Moe to add your email.",'err');await sb.auth.signOut({scope:'local'});return}
+  if(await goNota(session.user.email))return;
   $('nav').hidden=false;
   if(EMBED&&location.hash.length>1&&location.hash!=='#list')goSec(location.hash.slice(1));else loadList();
   inboxCount().catch(()=>{});
 }
-sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')show('reset')});
+sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){REC=true;show('reset')}});
 $('v-login').onsubmit=async e=>{
   e.preventDefault();say('l-msg','Logging in…');
   const {error}=await sb.auth.signInWithPassword({email:$('l-email').value.trim(),password:$('l-pass').value});
@@ -970,7 +984,7 @@ $('v-reset').onsubmit=async e=>{
   e.preventDefault();
   const {error}=await sb.auth.updateUser({password:$('r-pass').value});
   if(error){say('r-msg','Password must be at least 8 characters.','err');return}
-  say('r-msg','Password saved.','ok');setTimeout(start,800);
+  REC=false;say('r-msg','Password saved.','ok');setTimeout(start,800);
 };
 $('logout').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()};
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters,bot:()=>window.openBot()})[b.dataset.go]());
