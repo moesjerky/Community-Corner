@@ -192,7 +192,7 @@ addEventListener('nota-ready',async()=>{const p=new URLSearchParams(location.sea
 const PLUGS=[
   {k:'google',n:'Google',d:'Gmail, Calendar, Drive and Contacts. Do-my-emails, events on Days, find docs. Nota always asks before sending.',google:true},
   {k:'brief',n:'Morning email',d:'A scoreboard email at 7am: weather, zmanim, your to-dos, columns in, site visitors, new subscribers and messages. Sundays add the week.'},
-  {k:'nfl',n:'Sports',d:'Scores and next games on Desk, and every game on Days. NFL, NBA, MLB and NHL.'},
+  {k:'nfl',n:'Sports',d:'Scores and next games on Desk, and every game on Days. Any sport: pro, college, soccer, golf, F1, UFC and more. Pick up to 15.'},
   {k:'stocks',n:'Stocks',d:'Prices on Desk. Just for looking, Nota doesn\'t buy, sell or give advice.'},
   {k:'tfs',n:'24Six',d:'Jewish music in a small window next to Nota, with your favorites one click away. You need your own 24Six account.'},
   {k:'weather',n:'Your town',d:'Weather on Desk. Zmanim, candle lighting and the Shabbos warnings use this town too.'},

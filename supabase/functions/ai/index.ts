@@ -19,6 +19,25 @@ const DAILY_CAP_CENTS = 100;   // (old, unused: credits replaced it)
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-nota" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
+// ESPN, every sport (same list as nota/picks.js). id "all" = a sport with no teams, like F1.
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
+const SPORT: Record<string, string> = { nfl: "football/nfl", nba: "basketball/nba", mlb: "baseball/mlb", nhl: "hockey/nhl", wnba: "basketball/wnba", cfb: "football/college-football", cbb: "basketball/mens-college-basketball", cbase: "baseball/college-baseball", ufl: "football/ufl", mls: "soccer/usa.1", nwsl: "soccer/usa.nwsl", epl: "soccer/eng.1", liga: "soccer/esp.1", bund: "soccer/ger.1", seri: "soccer/ita.1", lig1: "soccer/fra.1", ligamx: "soccer/mex.1", natl: "soccer/fifa.world", afl: "australian-football/afl", golf: "golf/pga", f1: "racing/f1", nascar: "racing/nascar-premier", indy: "racing/irl", ufc: "mma/ufc", atp: "tennis/atp", wta: "tennis/wta" };
+const FOLLOW = ["golf", "f1", "nascar", "indy", "ufc", "atp", "wta"];
+const okTeam = (t: any) => !!SPORT[t?.[0]] && (FOLLOW.includes(t[0]) ? t[1] === "all" : /^(\d{1,7}|[a-z]{2,5})$/.test(String(t[1])));
+const espn = async (u: string): Promise<any> => { try { const r = await fetch(ESPN + u, { signal: AbortSignal.timeout(9000) }); return r.ok ? await r.json() : null; } catch { return null; } };
+const board = (lg: string) => espn(SPORT[lg] + "/scoreboard" + (lg === "cfb" ? "?groups=80&limit=300" : lg === "cbb" ? "?groups=50&limit=400" : ""));
+async function season(lg: string, id: string): Promise<{ team: any; events: any[] }> {
+  const b = `${SPORT[lg]}/teams/${id}/schedule`, d = new Date(), y = d.getFullYear() - (d.getMonth() < 6 ? 1 : 0);
+  const L = await Promise.all((SPORT[lg].startsWith("soccer/") ? [b, b + "?fixture=true"] : lg === "cfb" ? [`${b}?season=${y}&seasontype=2`, `${b}?season=${y}&seasontype=3`] : [b]).map(espn));
+  const m = new Map<string, any>(); for (const r of L) for (const e of r?.events ?? []) if (e.competitions?.[0]) m.set(e.id, e);
+  return { team: L.find((r) => r?.team)?.team, events: [...m.values()].sort((a, c) => +new Date(a.date) - +new Date(c.date)) };
+}
+async function followed(lg: string) {   // the event on now (or the last one) with who won or leads, and the next one
+  const b = await board(lg), e = b?.events?.[0], c = (e?.competitions ?? []).at(-1), P = (c?.competitors ?? []) as any[], over = c?.status?.type?.completed;
+  const w = P.find((p) => p.winner) ?? (lg !== "ufc" ? P.find((p) => p.order === 1) : null), who = w?.athlete?.displayName;
+  const nx = (b?.leagues?.[0]?.calendar ?? []).find((x: any) => x.label && x.label !== e?.name && +new Date(x.startDate) > Date.now());
+  return { event: e?.name as string | undefined, date: e?.date as string | undefined, state: e?.status?.type?.state as string | undefined, result: who && (over || c?.status?.type?.state === "in") ? `${who} ${over ? "won" : "leads"}${lg === "golf" && w.score ? " at " + w.score : ""}` : "", next: nx ? { name: nx.label as string, date: nx.startDate as string } : null };
+}
 const TABLES = ["issues", "subscribers", "writers", "writer_posts", "writer_msgs", "writer_skips", "visits_real", "submissions", "settings", "editors", "admins"];
 const SECRET_COLS = /^(pin|pin_hash|token)$/;
 const EDITABLE: Record<string, string[]> = {   // table -> columns the bot may change
@@ -57,7 +76,7 @@ What you can do:
 - Their own stuff (my_items_*): notes (Jot), tasks (Do, with due dates), events (Days), people (contacts), money, links (Later). "remind me to…", "note: …", "add … to my calendar", "Kaplan paid $50" -> save it right away with my_items_add (no card needed) and say what you saved and when. shared=true only for paper stuff the other admins should see too (paper tasks, paper money, paper events). Paper tasks can be assigned to an admin (assignee = their email; look up the admins table with query if needed). Check my_items_list before saying what's on their plate. Deleting needs a card.
 - Days is Shabbos-aware: never put things on Shabbos or Yom Tov without flagging it (check zmanim with lookup). Days just shows things; don't plan or rearrange their whole day unless asked.
 - Google (only if connected; if not, tell them to connect it in Plugs): "do my emails" = gmail_list the inbox (unread first), sort into Needs a reply / FYI / Junk-ish, give a short list, and draft replies with gmail_draft (drafts are safe; they show up in Gmail's Drafts). You NEVER send without a Yes card (gmail_send). Archiving, labeling, and marking read go through gmail_modify (card). Dates found in emails: offer to add them (my_items_add event, or cal_add for Google Calendar, which needs a card). Links in emails with "nota" in the subject: save to Later. Unsubscribe help: find the unsubscribe link in the email and give it to them; don't click it.
-- lookup: weather and zmanim/Shabbos/Yom Tov times for the town they picked (Monsey if they didn't; the answer names it), sports (NFL, NBA, MLB, NHL; their own teams), stocks (prices only), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines. They pick their town, teams, stocks and 24Six favorites in Plugs; you can't change those or control 24Six. Never give money or investment advice, never say what to buy or sell.
+- lookup: weather and zmanim/Shabbos/Yom Tov times for the town they picked (Monsey if they didn't; the answer names it), sports (every big league, college, soccer, golf, racing, UFC, tennis; their own teams), stocks (prices only), Sefaria (any pasuk, Rashi, Mishna, Gemara), news headlines. They pick their town, teams, stocks and 24Six favorites in Plugs; you can't change those or control 24Six. Never give money or investment advice, never say what to buy or sell.
 - web_search and web_fetch: look things up and read pages (also links saved in Later: read and sum up in 3 bullets, then save the summary with my_items_update data.summary).
 - The website's code (code + code_request): when someone asks to change how the site looks or works ("take away the picture on the writers page", "make the headline bigger", "fix the typo on the home page"), find it with code_search, read the exact lines with code_read, then make a code_request with small exact edits. Nothing goes live until someone clicks Accept in Requests. People can Accept their own requests after looking at the preview, except changes to logins, admin, Nota itself or the robots: those need Moe. The answer's "note" says which it is; say that plainly ("Request #N is ready. Look at the preview in Requests and click Accept" or "Moe has to Accept request #N"). Never put passwords, keys or private data in the code (the repo is public). Don't touch the robots' secrets. If code requests aren't set up yet, show the exact change in chat instead.
 - Computer use (driving a cloud browser) isn't set up yet: say it's coming once Moe sets up Steel.
@@ -196,7 +215,7 @@ tools.push(
   },
   {
     name: "lookup",
-    description: "Free lookups. source: weather (their town, next days), zmanim {date?: YYYY-MM-DD} (their town: zmanim, candle lighting, havdalah, Yom Tov for that week), sports {league?: nfl|nba|mlb|nhl, team?: ESPN short name like nyj, ny, nyy} (last scores, live score and next games; leave both out for all the teams they picked), stocks {symbols?: ['NKE']} (prices today; leave out for the ones they picked), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines).",
+    description: "Free lookups. source: weather (their town, next days), zmanim {date?: YYYY-MM-DD} (their town: zmanim, candle lighting, havdalah, Yom Tov for that week), sports {league?: nfl|nba|mlb|nhl|wnba|cfb|cbb (college football, basketball)|cbase|ufl|mls|nwsl|epl|liga|bund|seri|lig1|ligamx|natl (World Cup)|afl|golf|f1|nascar|indy|ufc|atp|wta, team?: ESPN short name like nyj, ny, nyy, or its ESPN number} (last scores, live score and next games; leave both out for all the teams they picked; golf, f1, nascar, indy, ufc, atp and wta have no team), stocks {symbols?: ['NKE']} (prices today; leave out for the ones they picked), sefaria {ref: e.g. 'Genesis 1:1', 'Rashi on Exodus 3:2', 'Berakhot 2a'}, news (top headlines).",
     input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "sports", "stocks", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
   },
 );
@@ -534,20 +553,19 @@ Deno.serve(async (req) => {
           return JSON.stringify({ town, zmanim: z.times, week: (h.items ?? []).map((i: any) => ({ title: i.title, date: i.date, category: i.category, yomtov: i.yomtov })) });
         }
         if (src === "sports" || src === "nfl") {
-          const KIND: Record<string, string> = { nfl: "football", nba: "basketball", mlb: "baseball", nhl: "hockey" };
-          const old = picks.team || (row.owner ? "nyj" : "");
+          const lgA = String(a.league || "").toLowerCase(), old = picks.team || (row.owner ? "nyj" : "");
           const mine = Array.isArray(picks.teams) ? picks.teams : old ? [["nfl", old]] : [];
-          const want = ((a.team ? [[String(a.league || "nfl").toLowerCase(), String(a.team).toLowerCase()]] : mine) as any[]).filter((t) => KIND[t?.[0]] && /^[a-z0-9]{1,4}$/.test(String(t[1])) && (a.team || !a.league || t[0] === String(a.league).toLowerCase())).slice(0, 6);
-          if (!want.length) return a.team ? "Use league nfl, nba, mlb or nhl and ESPN's short team name." : "They haven't picked any teams yet (Plugs > Sports). Ask which team.";
-          const base = "https://site.api.espn.com/apis/site/v2/sports", now = Date.now();
-          return JSON.stringify(await Promise.all(want.map(async ([lg, id]) => {
-            const r = await (await fetch(`${base}/${KIND[lg]}/${lg}/teams/${id}/schedule`)).json();
-            const evs = (r.events ?? []).filter((e: any) => e.competitions?.[0]), st = (e: any) => e.competitions[0].status?.type;
+          const want = ((a.team ? [[lgA || "nfl", String(a.team).toLowerCase()]] : FOLLOW.includes(lgA) ? [[lgA, "all"]] : lgA ? mine.filter((t: any) => t?.[0] === lgA) : mine) as any[]).filter(okTeam).slice(0, 15);
+          if (!want.length) return a.team ? "Use one of the league names and ESPN's short team name." : "They haven't picked a team there (Plugs > Sports). Ask which team.";
+          const now = Date.now(), few = want.length > 3 ? 2 : 5;
+          return JSON.stringify(await Promise.all(want.map(async ([lg, id, name]) => {
+            if (id === "all") return { league: lg, ...await followed(lg) };
+            const r = await season(lg, String(id)), evs = r.events, st = (e: any) => e.competitions[0].status?.type;
             const live = evs.find((e: any) => !st(e)?.completed && new Date(e.date).getTime() < now && new Date(e.date).getTime() > now - 5 * 3600e3);
             // the schedule has no score while a game is on; the league scoreboard does
-            const on = live ? (((await (await fetch(`${base}/${KIND[lg]}/${lg}/scoreboard`)).json()).events ?? []).find((e: any) => e.id === live.id) ?? live) : null;
+            const on = live ? ((await board(lg))?.events ?? []).find((e: any) => e.id === live.id) ?? live : null;
             const line = (e: any) => ({ date: e.date, name: e.shortName, status: st(e)?.shortDetail, score: e.competitions[0].competitors.map((x: any) => `${x.team?.abbreviation} ${x.score?.displayValue ?? x.score ?? ""}`).join(" - ") });
-            return { league: lg, team: r.team?.displayName ?? id, record: r.team?.recordSummary, live: on ? line(on) : undefined, last: evs.filter((e: any) => st(e)?.completed).slice(-5).map(line), next: evs.filter((e: any) => !st(e)?.completed && new Date(e.date).getTime() > now).slice(0, 4).map((e: any) => ({ date: e.date, name: e.shortName })) };
+            return { league: lg, team: r.team?.displayName ?? name ?? id, record: r.team?.recordSummary, live: on ? line(on) : undefined, last: evs.filter((e: any) => st(e)?.completed).slice(-few).map(line), next: evs.filter((e: any) => !st(e)?.completed && new Date(e.date).getTime() > now).slice(0, few - 1).map((e: any) => ({ date: e.date, name: e.shortName })) };
           })));
         }
         if (src === "stocks") {

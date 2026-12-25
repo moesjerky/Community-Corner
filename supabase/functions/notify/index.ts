@@ -111,7 +111,25 @@ const lis = (rows: string[]) => rows.length ? `<table role="presentation" width=
 const wcode = (c: number) => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Storms";
 const tm = (iso: string, tz = "America/New_York") => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }).replace(" AM", "am").replace(" PM", "pm");
 
-const SPORT: Record<string, string> = { nfl: "football", nba: "basketball", mlb: "baseball", nhl: "hockey" };
+// ESPN, every sport (same list as nota/picks.js). id "all" = a sport with no teams, like F1.
+const ESPN = "https://site.api.espn.com/apis/site/v2/sports/";
+const SPORT: Record<string, string> = { nfl: "football/nfl", nba: "basketball/nba", mlb: "baseball/mlb", nhl: "hockey/nhl", wnba: "basketball/wnba", cfb: "football/college-football", cbb: "basketball/mens-college-basketball", cbase: "baseball/college-baseball", ufl: "football/ufl", mls: "soccer/usa.1", nwsl: "soccer/usa.nwsl", epl: "soccer/eng.1", liga: "soccer/esp.1", bund: "soccer/ger.1", seri: "soccer/ita.1", lig1: "soccer/fra.1", ligamx: "soccer/mex.1", natl: "soccer/fifa.world", afl: "australian-football/afl", golf: "golf/pga", f1: "racing/f1", nascar: "racing/nascar-premier", indy: "racing/irl", ufc: "mma/ufc", atp: "tennis/atp", wta: "tennis/wta" };
+const FOLLOW = ["golf", "f1", "nascar", "indy", "ufc", "atp", "wta"];
+const okTeam = (t: any) => !!SPORT[t?.[0]] && (FOLLOW.includes(t[0]) ? t[1] === "all" : /^(\d{1,7}|[a-z]{2,5})$/.test(String(t[1])));
+const espn = async (u: string): Promise<any> => { try { const r = await fetch(ESPN + u, { signal: AbortSignal.timeout(9000) }); return r.ok ? await r.json() : null; } catch { return null; } };
+const board = (lg: string) => espn(SPORT[lg] + "/scoreboard" + (lg === "cfb" ? "?groups=80&limit=300" : lg === "cbb" ? "?groups=50&limit=400" : ""));
+async function season(lg: string, id: string): Promise<{ team: any; events: any[] }> {
+  const b = `${SPORT[lg]}/teams/${id}/schedule`, d = new Date(), y = d.getFullYear() - (d.getMonth() < 6 ? 1 : 0);
+  const L = await Promise.all((SPORT[lg].startsWith("soccer/") ? [b, b + "?fixture=true"] : lg === "cfb" ? [`${b}?season=${y}&seasontype=2`, `${b}?season=${y}&seasontype=3`] : [b]).map(espn));
+  const m = new Map<string, any>(); for (const r of L) for (const e of r?.events ?? []) if (e.competitions?.[0]) m.set(e.id, e);
+  return { team: L.find((r) => r?.team)?.team, events: [...m.values()].sort((a, c) => +new Date(a.date) - +new Date(c.date)) };
+}
+async function followed(lg: string) {   // the event on now (or the last one) with who won or leads, and the next one
+  const b = await board(lg), e = b?.events?.[0], c = (e?.competitions ?? []).at(-1), P = (c?.competitors ?? []) as any[], over = c?.status?.type?.completed;
+  const w = P.find((p) => p.winner) ?? (lg !== "ufc" ? P.find((p) => p.order === 1) : null), who = w?.athlete?.displayName;
+  const nx = (b?.leagues?.[0]?.calendar ?? []).find((x: any) => x.label && x.label !== e?.name && +new Date(x.startDate) > Date.now());
+  return { event: e?.name as string | undefined, date: e?.date as string | undefined, state: e?.status?.type?.state as string | undefined, result: who && (over || c?.status?.type?.state === "in") ? `${who} ${over ? "won" : "leads"}${lg === "golf" && w.score ? " at " + w.score : ""}` : "", next: nx ? { name: nx.label as string, date: nx.startDate as string } : null };
+}
 async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: Date, onlyTo?: string) {
   const ymd = ny.toLocaleDateString("en-CA");
   const now = Date.now(), day = 864e5, iso = (t: number) => new Date(t).toISOString();
@@ -183,7 +201,7 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
     if (pr.brief === false || pr.plugs?.brief === false) continue;   // turned off in Plugs
     // their teams from Plugs; before they pick any, the old single NFL pick (Moe: Jets)
     const old = pr.team || (r.who === TO[0] ? "nyj" : "");
-    const teams = ((Array.isArray(pr.teams) ? pr.teams : old ? [["nfl", old]] : []) as any[]).filter((t) => SPORT[t?.[0]] && /^[a-z0-9]{1,4}$/.test(String(t[1]))).slice(0, 6);
+    const teams = ((Array.isArray(pr.teams) ? pr.teams : old ? [["nfl", old]] : []) as any[]).filter(okTeam).slice(0, 15);
     const town = await townInfo(pr.town);
     const t0 = new Date(ny); t0.setHours(0, 0, 0, 0);
     const startUtc = new Date(now - (ny.getTime() - t0.getTime())), endUtc = new Date(startUtc.getTime() + day);
@@ -193,8 +211,11 @@ async function notaBrief(db: ReturnType<typeof createClient>, key: string, ny: D
     ]);
     const mine = ((tasks as any).data ?? []).filter((x: any) => x.owner === r.who || !x.assignee || x.assignee === r.who);
     const games = (await Promise.all(teams.map(async ([lg, id]) => {
-      const sch = await get(`https://site.api.espn.com/apis/site/v2/sports/${SPORT[lg]}/${lg}/teams/${id}/schedule`) as any;
-      const evts = (sch?.events ?? []) as any[];
+      if (id === "all") {
+        const f = await followed(lg), md = (x: string) => esc(new Date(x).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }));
+        return [f.event ? li(`${esc(f.event)}${f.result ? `: <b>${esc(f.result)}</b>` : ""}`, f.date ? md(f.date) : "") : "", f.next ? li(`Next: <b>${esc(f.next.name)}</b>`, md(f.next.date)) : ""];
+      }
+      const evts = (await season(lg, String(id))).events;
       const nx = evts.find((e) => new Date(e.date).getTime() > now - 4 * 3600e3 && e.competitions?.[0]?.status?.type?.state !== "post");
       const last = [...evts].reverse().find((e) => e.competitions?.[0]?.status?.type?.state === "post");
       const score = (e: any) => (e?.competitions?.[0]?.competitors ?? []).map((c: any) => `${c.team?.abbreviation} ${c.score?.displayValue ?? c.score ?? ""}`).join(" – ");
