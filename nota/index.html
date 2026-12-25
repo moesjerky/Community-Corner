@@ -417,9 +417,11 @@ html #v-bot .ai-top{max-width:none}
 .in-t{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line2);color:var(--text);font:400 16px/1.45 var(--body);padding:14px 4px;cursor:pointer}.in-t span{flex:1;min-width:0}.in-t b{display:block;font:400 23px/1.15 var(--display)}.in-t small{display:block;font-size:15.5px;color:#C9D0DA;margin-top:4px}.in-t small b{display:inline;font:700 15.5px var(--body);color:var(--text)}
 .in-t em{font:700 13px var(--body);color:var(--mut);border:1px solid var(--line2);padding:5px 10px}.in-t:hover em{color:var(--text);border-color:var(--text)}.in-t.did{cursor:default}.in-t.did em{font:400 18px var(--display);color:var(--red);border:3px solid var(--red);padding:0 8px;transform:rotate(-7deg);animation:fdS .35s cubic-bezier(.2,1.6,.4,1)}
 .in-sc{font:400 90px/.9 var(--display);color:var(--lime)}.in-sc em{font-style:normal;font-size:40px;color:var(--dim)}.in-sq{font:400 34px/1.12 var(--display);margin:16px 0 22px;min-height:76px}.in-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.in-two .btn{font-size:18px;padding:18px}.in-a .btn{margin-left:8px}
+.in-cr b{font:400 clamp(90px,12vw,170px)/.85 var(--display);color:var(--lime)}.in-cr em{font:400 26px var(--display);color:var(--mut);margin-left:12px}.in-cr.low b{color:var(--red)}.in-g{height:14px;background:var(--s2);margin:16px 0 8px}.in-g i{display:block;height:100%;width:100%;background:var(--lime);transition:width .35s}.in-g i.low{background:var(--red)}
+.in [data-out]{margin-top:16px}.in-a p{margin:14px 0 0}.in-pk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.in-pk span{border:2px solid var(--line2);padding:12px 14px;font-size:15px;color:var(--mut)}.in-pk b{display:block;font:400 40px/1 var(--display);color:var(--lime)}
 .in-y{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line2);padding:20px 4px;font:400 25px/1.15 var(--display);cursor:pointer}.in-y input{width:30px;height:30px;flex:none;accent-color:var(--lime);margin:0}
 @media(max-width:860px){.in-top{padding:14px 18px;gap:12px}.in-top .mk svg{width:44px}.in-m{grid-template-columns:minmax(0,1fr);align-content:start;gap:24px;padding-top:8px}.in h1{margin:8px 0 12px}.in-l p{font-size:17px}.in-f{gap:10px;padding:12px 18px}.in-do{font-size:13px;line-height:1.25;text-align:right}.in-sq{font-size:28px;min-height:64px}.in-sc{font-size:64px}.in-q{font-size:21px;padding:15px 4px}.in-t b{font-size:20px}.in-y{font-size:21px;padding:16px 4px}}
-@media(prefers-reduced-motion:reduce){.in-t.did em{animation:none}.in-site b{transition:none}}
+@media(prefers-reduced-motion:reduce){.in-t.did em{animation:none}.in-site b,.in-g i{transition:none}}
 </style>
 <link rel="stylesheet" href="nota.css?v=6">
 </head>
@@ -533,7 +535,7 @@ window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
 <script src="talk.js?v=17"></script>
-<script src="intro.js?v=1"></script>
+<script src="intro.js?v=2"></script>
 <script src="app.js?v=21"></script>
 <script src="tabs.js?v=14"></script>
 <script src="days.js?v=5"></script>
