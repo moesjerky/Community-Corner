@@ -125,7 +125,7 @@ function idea(b){
 }
 
 /* ================= state ================= */
-let HIST=[],VIEW=[],CHAT=null,READONLY=false,REAL=true,busy=false,ATT=[];
+let HIST=[],VIEW=[],CHAT={id:null},SAVING=Promise.resolve(),READONLY=false,REAL=true,busy=false,ATT=[];
 const styOf=()=>'normal';
 const brainOf=()=>LS.get('nota-brain',ME.owner?'max':'lite')==='max'&&ME.max?'max':'lite';
 
@@ -233,16 +233,20 @@ function note(t){const d=document.createElement('div');d.className='ai-note';d.t
 
 /* ================= saving chats ================= */
 const strip=msgs=>msgs.map(m=>Array.isArray(m.content)&&m.role==='user'?{...m,content:m.content.map(b=>b.type==='image'||b.type==='document'?{type:'text',text:'[a picture or PDF was attached here]'}:b)}:m);
-async function save(){
-  if(READONLY||!VIEW.length)return;
+/* Saves wait in line, and each one sticks to the chat it started in (so a quick "New chat" can't make the next chat write over the last one) */
+function save(){
+  if(READONLY||!VIEW.length)return SAVING;const c=CHAT;
   const first=VIEW.find(v=>v.r==='me');const title=(first&&first.t?first.t:'Picture').slice(0,70);
-  const row={title,messages:strip(HIST),view:VIEW,updated_at:new Date().toISOString()};
-  if(CHAT){await sb().from('nota_chats').update(row).eq('id',CHAT)}
-  else{const r=await sb().from('nota_chats').insert(row).select('id').single();if(r.data)CHAT=r.data.id}
+  const row={title,messages:strip(HIST),view:VIEW.slice(),updated_at:new Date().toISOString()};
+  return SAVING=SAVING.then(async()=>{
+    if(c.id)await sb().from('nota_chats').update(row).eq('id',c.id);
+    else{const r=await sb().from('nota_chats').insert(row).select('id').single();if(r.data)c.id=r.data.id}
+  }).catch(()=>{});
 }
 async function openChat(id){
+  await SAVING;
   const r=(await sb().from('nota_chats').select('*').eq('id',id).single()).data;if(!r)return;
-  newChat(true);CHAT=r.id;HIST=r.messages||[];VIEW=[];READONLY=r.owner!==ME.email;
+  newChat(true);CHAT={id:r.id};HIST=r.messages||[];VIEW=[];READONLY=r.owner!==ME.email;
   showChat();
   if(READONLY)note(`${r.owner.split('@')[0]}'s chat. You can read it, not add to it.`);
   for(const v of r.view||[]){
@@ -282,7 +286,7 @@ function sheet(title,html,wire){
   const s=document.createElement('div');s.className='ai-sheet';s.innerHTML=`<div class="ai-sh-in"><div class="ai-sh-top"><b>${esc(title)}</b><button type="button" class="x">Close</button></div><div class="ai-sh-body">${html}</div></div>`;
   s.onclick=e=>{if(e.target===s)s.remove()};s.querySelector('.x').onclick=()=>s.remove();$('v-bot').append(s);wire&&wire(s);return s;
 }
-function newChat(quiet){if(busy&&!quiet)return;HIST=[];VIEW=[];CHAT=null;READONLY=false;ATT=[];drawAtt();$('ai-log').innerHTML='';if(!quiet)showHome();lock(false)}
+function newChat(quiet){if(busy&&!quiet)return;HIST=[];VIEW=[];CHAT={id:null};READONLY=false;ATT=[];drawAtt();$('ai-log').innerHTML='';if(!quiet)showHome();lock(false)}
 
 
 /* ================= cost meter ================= */
