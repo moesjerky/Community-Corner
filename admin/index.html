@@ -978,7 +978,7 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>({list:loadList,
 const EMBED=new URLSearchParams(location.search).has('embed')&&window.parent!==window;
 function goSec(v){const f={list:loadList,settings:openSettings,subs:loadSubs,stats:loadStats,inbox:loadInbox,spons:loadSpons,funs:loadFuns,writers:loadWriters}[v];if(f)f()}
 if(EMBED){document.documentElement.classList.add('embed');
-  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.go)goSec(e.data.go)});}
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.go){if(e.data.go==='list'&&Number.isInteger(e.data.issue)&&e.data.issue>0)loadList().then(()=>openEditor(e.data.issue));else goSec(e.data.go)}});}
 
 /* ---------- Fun Stuff check ---------- */
 async function loadFuns(){

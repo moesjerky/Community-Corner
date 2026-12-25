@@ -40,6 +40,9 @@ Be a little proactive: when you notice something worth doing (a writer hasn't se
 
 What you can do:
 - Answer questions about the site by reading the database with the query tool (always check, never guess numbers).
+- Past papers: past_issues searches every word printed in every issue in the archive, and can read one issue. Use it for "which issue had...", "when did we write about...", "did we ever run...". Hebrew words get spelled many ways in English, so pass the other spellings in any_of (Chanukah, Hanukkah, Chanuka). Always link the issue like [Issue #250](https://community-corner.org/#250). The text comes from the PDF, so words from different columns can be mixed together: don't say who wrote something unless the page or the issue's column list makes it clear. If nothing turns up, say so and suggest another word.
+- The site's numbers: site_stats gives exact counts for any dates plus the same stretch before it. Use it (not query) for visitors, views, most read, sign-ups, and "how are we doing". Lead with the number, then up or down from before. Small numbers swing a lot, so don't make a big deal out of a few people.
+- Writers: writers_report shows who's in, who's late, who's skipping, how often each one makes the deadline, the last issues each column ran in, and (for one writer) what they wrote lately. Column hand-ins are only tracked since issue #261, so say how many issues the on-time record covers, and never call someone "always late" from one or two issues.
 - Proofread a writer's column: read it from writer_posts, then show the fixed version. Fix spelling, grammar and typos only, keep the writer's voice. Offer to save it as the Final version (update_rows on writer_posts.final).
 - Draft the Friday subscriber email or an issue title from that week's columns. Just write it in the chat; the admin sends it themselves.
 - Nudge late writers with a friendly message in their Writers Corner chat (message_writer).
@@ -197,6 +200,23 @@ tools.push(
     input_schema: { type: "object", properties: { source: { type: "string", enum: ["weather", "zmanim", "nfl", "sefaria", "news"] }, args: { type: "object" } }, required: ["source"] },
   },
 );
+tools.push(
+  {
+    name: "past_issues",
+    description: "Search or read the printed papers in the archive (read-only). Search: words (every word must be on the same page) and/or any_of (other spellings or phrases; a page matching any one of them counts). Read: issue (its columns and the start of each page), or issue + page for that page's full text. issue + words searches inside that one issue.",
+    input_schema: { type: "object", properties: { words: { type: "string" }, any_of: { type: "array", items: { type: "string" } }, issue: { type: "integer" }, page: { type: "integer" }, limit: { type: "integer", description: "issues to list, default 8, max 20" } } },
+  },
+  {
+    name: "site_stats",
+    description: "Exact numbers for community-corner.org with robots taken out, next to the same stretch right before (today so far is next to yesterday at the same hour). Default: the last 7 days. from/to are New York dates (YYYY-MM-DD, both included); today = from and to both today. Gives visitors, page views, issues opened, PDF downloads, sign-ups, most-read issues, top pages, where people came from, visitors per day and subscriber counts.",
+    input_schema: { type: "object", properties: { days: { type: "integer", description: "last N days, 1-120" }, from: { type: "string" }, to: { type: "string" } } },
+  },
+  {
+    name: "writers_report",
+    description: "Every column: in, late, not in yet or skipping for the next issue, its deadline, its on-time record, and the last issues it ran in. Pass writer (part of a name or column) for just that one, plus what they wrote lately.",
+    input_schema: { type: "object", properties: { writer: { type: "string" } } },
+  },
+);
 const WRITES = new Set(["update_rows", "set_setting", "set_deadline", "message_writer", "my_items_delete", "google_change"]);
 const SERVER_TOOLS: any[] = [
   { type: "web_search_20260318", name: "web_search", max_uses: 4, user_location: { type: "approximate", city: "Monsey", region: "New York", country: "US", timezone: "America/New_York" } },
@@ -208,6 +228,37 @@ const unz = (v: any) => { try { return v && typeof v === "object" && typeof v.z 
 const enz = (v: unknown) => ({ z: btoa(unescape(encodeURIComponent(JSON.stringify(v)))) });
 const clean = (rows: any[]) => rows.map((r) => { const o: any = {}; for (const k in r) if (!SECRET_COLS.test(k)) o[k] = k === "value" ? unz(r[k]) : r[k]; return o; });
 const short = (v: unknown) => { const s = typeof v === "string" ? v : JSON.stringify(v); return s.length > 400 ? s.slice(0, 400) + "…" : s; };
+
+/* ---------- the printed papers: search.json has the words on every page of every issue (the site's own search uses it) ---------- */
+const fold = (t: unknown) => String(t ?? "").toLowerCase().replace(/[\u2018\u2019']/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+type Paper = { n: number; p: string[]; f: string[] };
+let PAPERS: { at: number; list: Paper[] } | null = null;
+async function papers(): Promise<Paper[]> {
+  if (PAPERS && Date.now() - PAPERS.at < 30 * 60e3) return PAPERS.list;
+  const r = await fetch("https://community-corner.org/search.json");
+  if (!r.ok) { if (PAPERS) return PAPERS.list; throw new Error(`the archive didn't load (${r.status})`); }
+  const list = ((await r.json()) as any[]).map((o) => ({ n: o.n, p: o.p, f: o.p.map(fold) }));
+  PAPERS = { at: Date.now(), list };
+  return list;
+}
+// a word counts from its start ("star" finds "stars", not "mustard"); a group = words that must share a page
+const wordRe = (w: string) => new RegExp("(^|[^a-z0-9\\u0590-\\u05ff])" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const wordGroups = (words: unknown, anyOf: unknown) => [words, ...(Array.isArray(anyOf) ? anyOf : [])].map((g) => fold(g).split(/[^a-z0-9\u0590-\u05ff]+/).filter(Boolean)).filter((g) => g.length).map((g) => ({ phrase: g.join(" "), res: g.map(wordRe) }));
+function snippet(text: string, f: string, g: { phrase: string; res: RegExp[] }, size = 240) {
+  let at = f.indexOf(g.phrase); if (at < 0) at = Math.max(0, f.search(g.res[0]));
+  at = Math.round(at * text.length / Math.max(1, f.length));   // folding drops a few letters, so line the two back up
+  const a = Math.max(0, at - Math.round(size / 3)), b = Math.min(text.length, a + size);
+  return (a ? "…" : "") + text.slice(a, b).trim() + (b < text.length ? "…" : "");
+}
+/* New York days: the exact moment a date starts there (handles the clock change) */
+const nyDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+function nyStart(ymd: string) {
+  for (const h of ["04", "05"]) { const t = Date.parse(`${ymd}T${h}:00:00Z`); if (nyDay(t) === ymd && nyDay(t - 1) !== ymd) return t; }
+  return Date.parse(`${ymd}T05:00:00Z`);
+}
+const addDays = (ymd: string, n: number) => new Date(Date.parse(ymd + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const isDay = (x: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(x ?? "")) && !isNaN(Date.parse(String(x) + "T12:00:00Z"));
+const refName = (r: string) => !r ? "Typed it in, a bookmark, or an app like WhatsApp" : /^qr$/i.test(r) ? "QR code in the paper" : /^email$/i.test(r) ? "The Friday email" : /whatsapp|wa\.me/i.test(r) ? "WhatsApp" : /google/i.test(r) ? "Google" : /bing|duckduckgo|yahoo/i.test(r) ? "Other search engines" : /mail|outlook/i.test(r) ? "An email app" : r;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -359,8 +410,113 @@ Deno.serve(async (req) => {
         const s = JSON.stringify(j);
         return s.length > 40000 ? s.slice(0, 40000) + "…(cut)" : s;
       }
+      if (name === "past_issues") return await pastIssues(input).catch((e) => "Couldn't search the papers: " + (e as Error).message);
+      if (name === "site_stats") return await siteStats(input).catch((e) => "Couldn't count that: " + (e as Error).message);
+      if (name === "writers_report") return await writersReport(input).catch((e) => "Couldn't check the writers: " + (e as Error).message);
       if (name === "lookup") return await lookup(String(input.source), input.args ?? {});
       return "Unknown tool.";
+    }
+    async function pastIssues(i: any): Promise<string> {
+      const all = await papers();
+      const groups = wordGroups(i.words, i.any_of);
+      const link = (n: number) => `https://community-corner.org/#${n}`;
+      const info = new Map<number, any>(((await user.from("issues").select("num,title,date,columns").eq("published", true)).data ?? []).map((x: any) => [x.num, x]));
+      const cols = (n: number) => (Array.isArray(info.get(n)?.columns) ? info.get(n).columns : []).map((c: any) => c.name + (c.by ? ` (${c.by})` : ""));
+      const about = (n: number) => ({ issue: n, title: info.get(n)?.title || undefined, date: info.get(n)?.date, link: link(n) });
+      if (i.issue) {
+        const o = all.find((x) => x.n === Number(i.issue));
+        if (!o) return `Issue #${i.issue} isn't in the archive. It goes from #${Math.min(...all.map((x) => x.n))} to #${Math.max(...all.map((x) => x.n))}, with some missing.`;
+        if (i.page) return o.p[i.page - 1] ? JSON.stringify({ ...about(o.n), page: i.page, of: o.p.length, text: o.p[i.page - 1].slice(0, 14000) }) : `#${o.n} has ${o.p.length} pages.`;
+        if (!groups.length) return JSON.stringify({ ...about(o.n), columns: cols(o.n), pages: o.p.map((t, k) => ({ page: k + 1, starts: t.slice(0, 260) })) });
+        const hits = o.f.flatMap((f, k) => { const g = groups.find((g) => g.res.every((r) => r.test(f))); return g ? [{ page: k + 1, text: snippet(o.p[k], f, g, 900) }] : []; });
+        return JSON.stringify({ ...about(o.n), columns: cols(o.n), found: hits.length ? hits : "Not in this issue." });
+      }
+      if (!groups.length) return "Give words to search for, or an issue number.";
+      const hits: any[] = [];
+      for (const o of all) {
+        if (!info.has(o.n)) continue;   // unpublished
+        const pages: number[] = []; let best: any = null, score = 0;
+        o.f.forEach((f, k) => {
+          for (const g of groups) if (g.res.every((r) => r.test(f))) {
+            if (!pages.includes(k + 1)) pages.push(k + 1);
+            const sc = (f.includes(g.phrase) ? 3 : 1) + Math.min(3, f.split(g.phrase).length - 1);
+            if (sc > score) { score = sc; best = snippet(o.p[k], f, g); }
+          }
+        });
+        const inCols = cols(o.n).filter((c: string) => groups.some((g) => g.res.every((r) => r.test(fold(c)))));
+        const inTitle = groups.some((g) => g.res.every((r) => r.test(fold(info.get(o.n)?.title))));
+        if (pages.length || inCols.length || inTitle) hits.push({ ...about(o.n), pages, columns: inCols.length ? inCols : undefined, text: best ?? undefined, score: score + (inTitle ? 4 : 0) + (inCols.length ? 2 : 0) });
+      }
+      const max = Math.min(20, Math.max(1, Number(i.limit) || 8));
+      hits.sort((a, b) => b.score - a.score || b.issue - a.issue);
+      return JSON.stringify({ issues_found: hits.length, issues_searched: info.size, showing: `best ${Math.min(max, hits.length)}`, all_issue_numbers: hits.map((h) => h.issue).sort((a, b) => b - a).slice(0, 60), results: hits.slice(0, max).map(({ score: _s, ...h }) => h) });
+    }
+    async function siteStats(i: any): Promise<string> {
+      const now = Date.now(), days = Math.min(120, Math.max(1, Math.round(Number(i.days) || 7)));
+      let a: number, b: number;
+      if (isDay(i.from) || isDay(i.to)) {
+        const f = isDay(i.from) ? i.from : i.to, t = isDay(i.to) ? i.to : nyDay(now);
+        if (f > t) return "from is after to.";
+        a = nyStart(f); b = Math.min(now, nyStart(addDays(t, 1)));
+        if (a > now) return "Those dates haven't happened yet.";
+        if (b - a > 121 * 864e5) return "That's too long. 120 days at most.";
+      } else { b = now; a = now - days * 864e5; }
+      const back = Math.ceil((b - a) / 864e5 - 0.01) * 864e5, a0 = a - back, b0 = b - back;   // whole days back, so "today so far" is next to yesterday at the same hour
+      const iso = (t: number) => new Date(t).toISOString();
+      const rows: any[] = [];
+      for (let k = 0; k < 60; k++) {
+        const r = await user.from("visits_real").select("id,at,event,path,ref,vid,mobile").gte("at", iso(a0)).lt("at", iso(b)).order("at").order("id").range(k * 1000, k * 1000 + 999);
+        if (r.error) throw new Error(r.error.message);
+        rows.push(...(r.data ?? [])); if ((r.data ?? []).length < 1000) break;
+      }
+      const cur = rows.filter((v) => Date.parse(v.at) >= a), old = rows.filter((v) => Date.parse(v.at) < b0);
+      const uniq = (L: any[]) => new Set(L.map((v) => v.vid).filter(Boolean)).size, ev = (L: any[], e: string) => L.filter((v) => v.event === e);
+      const by = (L: any[], key: (v: any) => string, n: number) => {   // counts people, not clicks
+        const m = new Map<string, Set<string>>(); L.forEach((v) => { const k = key(v); (m.get(k) ?? m.set(k, new Set()).get(k)!).add(v.vid); });
+        return [...m].map(([k, s]) => [k, s.size] as [string, number]).sort((x, y) => y[1] - x[1]).slice(0, n);
+      };
+      const sums = (L: any[]) => ({ visitors: uniq(L), page_views: ev(L, "view").length, issues_opened: ev(L, "read").length, pdf_downloads: ev(L, "pdf").length,
+        signups_on_site: ev(L, "subscribe").filter((v) => !/already/.test(v.path)).length, contact_messages: ev(L, "contact").length, shares: ev(L, "share").length });
+      const first = new Map<string, any>(); cur.forEach((v) => { if (!first.has(v.vid)) first.set(v.vid, v); });
+      const people = [...first.values()], perDay = new Map<string, Set<string>>();
+      for (let t = a; t < b; t += 864e5) perDay.set(nyDay(t), new Set()); perDay.set(nyDay(b - 1), perDay.get(nyDay(b - 1)) ?? new Set());
+      cur.forEach((v) => perDay.get(nyDay(Date.parse(v.at)))?.add(v.vid));
+      const subs = (q: (x: any) => any) => q(user.from("subscribers").select("email", { count: "exact", head: true })).then((r: any) => r.count ?? 0);
+      const [active, added, addedBefore, left] = await Promise.all([subs((q) => q.eq("unsubscribed", false)), subs((q) => q.gte("created_at", iso(a)).lt("created_at", iso(b))), subs((q) => q.gte("created_at", iso(a0)).lt("created_at", iso(b0))), subs((q) => q.eq("unsubscribed", true))]);
+      const top = by(ev(cur, "read"), (v) => v.path, 8);
+      const titles = new Map<string, string>(((await user.from("issues").select("num,title").in("num", top.map((x) => Number(x[0])).filter(Boolean))).data ?? []).map((x: any) => [String(x.num), x.title]));
+      const oldest = (await user.from("visits_real").select("at").order("at").limit(1)).data?.[0]?.at;
+      return JSON.stringify({
+        from: new Date(a).toLocaleString("en-US", { timeZone: "America/New_York" }), to: new Date(b).toLocaleString("en-US", { timeZone: "America/New_York" }),
+        now: sums(cur), before: sums(old), before_note: oldest && Date.parse(oldest) > a0 ? `Counting only started ${nyDay(Date.parse(oldest))}, so "before" isn't a full stretch: don't compare.` : undefined,
+        on_phones_pct: people.length ? Math.round(100 * people.filter((v) => v.mobile).length / people.length) : 0,
+        most_read: top.map(([n, c]) => ({ issue: Number(n), title: titles.get(n) || undefined, readers: c })), top_pages: by(ev(cur, "view"), (v) => v.path || "home", 8), came_from: by(people, (v) => refName(v.ref ?? ""), 8),
+        searched_on_site: by(ev(cur, "search"), (v) => v.path, 10), visitors_per_day: [...perDay].map(([d, s]) => [d, s.size]).slice(-31),
+        subscribers: { active_now: active, joined: added, joined_before: addedBefore, unsubscribed_all_time: left },
+      });
+    }
+    async function writersReport(i: any): Promise<string> {
+      const n = await next(), want = fold(i.writer).trim(), norm = (x: unknown) => fold(x).replace(/[^a-z0-9]/g, "");
+      const [ws, ps, sk, dv, is] = await Promise.all([
+        user.from("writers").select("id,name,col,active,family").eq("active", true).order("col"), user.from("writer_posts").select("writer_id,issue,title,body,final,due,created_at").order("created_at"),
+        user.from("writer_skips").select("writer_id,issue"), admin.from("settings").select("value").eq("key", "writers_due").maybeSingle(),
+        user.from("issues").select("num,columns").eq("published", true).order("num", { ascending: false }).limit(120)]);
+      const bad = [ws, ps, sk, is].find((r: any) => r.error) as any; if (bad) throw new Error(bad.error.message);
+      const dueV: any = dv.data?.value?.issue === n ? dv.data!.value : {};
+      const W = (ws.data ?? []).filter((w: any) => String(w.col ?? "").trim() && (!want || fold(w.name).includes(want) || fold(w.col).includes(want)));
+      if (!W.length) return want ? `No active writer or column matches "${i.writer}".` : "No active columns.";
+      const posts = (ps.data ?? []) as any[], skips = (sk.data ?? []) as any[], show = (t: string) => new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      const out = W.map((w: any) => {
+        const mine = posts.filter((p) => p.writer_id === w.id), first = new Map<number, any>(); mine.forEach((p) => { if (!first.has(p.issue)) first.set(p.issue, p); });   // the first hand-in is the one that counts
+        const due = dueV.writers?.[w.id] || dueV.due || "", inNow = first.get(n), skip = skips.some((s) => s.writer_id === w.id && s.issue === n);
+        const judged = [...first.values()].filter((p) => p.due), late = judged.filter((p) => p.created_at > p.due);
+        const ran = (is.data ?? []).filter((x: any) => Array.isArray(x.columns) && x.columns.some((c: any) => norm(c.name) === norm(w.col))).map((x: any) => x.num);
+        return { writer: w.name, column: w.col, writer_id: w.id, status: inNow ? `in (${show(inNow.created_at)})` : skip ? "skipping this issue" : due && Date.now() > Date.parse(due) ? "LATE" : "not in yet", deadline: due ? show(due) : "Monday 11:59pm (the usual)",
+          on_time: judged.length ? `${judged.length - late.length} of ${judged.length} issues` : "no record yet", late_for: late.length ? late.map((p) => `#${p.issue} by ${Math.max(1, Math.round((Date.parse(p.created_at) - Date.parse(p.due)) / 36e5))}h`) : undefined,
+          last_ran_in: ran.slice(0, want ? 12 : 4), times_ran: ran.length || undefined,
+          wrote: want ? [...new Map(mine.map((p) => [p.issue, p])).values()].slice(-3).reverse().map((p) => ({ issue: p.issue, title: p.title || undefined, text: String(p.final || p.body || "").slice(0, 2500) || "(sent as a file or picture)" })) : undefined };
+      });
+      return JSON.stringify({ next_issue: n, in: out.filter((x) => x.status.startsWith("in ")).length, out_of: out.filter((x) => !x.status.startsWith("skip")).length, note: "on_time is tracked since #261. last_ran_in comes from the column names saved with each issue, which older issues may be missing.", columns: out });
     }
     async function lookup(src: string, a: any): Promise<string> {
       try {

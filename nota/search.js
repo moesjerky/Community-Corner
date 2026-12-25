@@ -3,7 +3,6 @@
 const A=window.NA,{$,esc,sb}=A;
 const like=q=>`%${q.replace(/[%_,()]/g,' ')}%`;
 const ask=q=>{A.go('talk',true);NOTA.newChat();NOTA.ask(q)};
-const adminLink=v=>`../admin/#${v}`;
 
 /* ================= Cmd+K ================= */
 let box=null,sel=0,items=[],timer=0,run=0;
@@ -46,18 +45,17 @@ async function find(q){
   add('Your stuff',(mine.data||[]).map(x=>({t:`${KT[x.kind][0]} · ${esc(x.title||'Untitled')}`,s:snip(x.body||x.data.url||x.data.email||'')+(x.due?' · '+esc(A.when(x.due)):''),go:()=>A.go(KT[x.kind][1])})));
   add('Mail',gm.map(m=>({t:`${esc(m.from)} · ${esc(m.subject||'')}`,s:esc(m.snippet),go:()=>A.go('mail')})));
   add('Chats',(chats.data||[]).map(c=>({t:esc(c.title),s:new Date(c.updated_at).toLocaleDateString('en-US',{month:'short',day:'numeric'}),go:()=>{A.go('talk',true);NOTA.openChat(c.id)}})));
-  add('Issues',(is.data||[]).map(i=>({t:`#${i.num} ${esc(i.title||'')}`,s:esc(i.date||''),go:()=>open2(adminLink('list'))})));
-  add('Writers',(ws.data||[]).map(w=>({t:esc(w.name),s:esc(w.col||''),go:()=>open2(adminLink('writers'))})));
-  add('Inside columns',(ps.data||[]).map(p=>({t:`#${p.issue}${p.title?' · '+esc(p.title):''}`,s:snip(p.final||p.body),go:()=>open2(adminLink('writers'))})));
-  add('Subscribers',(ss.data||[]).map(x=>({t:esc(x.name||x.email),s:esc(x.email),go:()=>open2(adminLink('subs'))})));
-  add('Inbox',(ib.data||[]).map(x=>({t:`${esc(x.name)} · ${esc(x.kind)}`,s:snip(x.message),go:()=>open2(adminLink('inbox'))})));
+  add('Issues',(is.data||[]).map(i=>({t:`#${i.num} ${esc(i.title||'')}`,s:esc(i.date||''),go:()=>A.openIssue(i.num)})));
+  add('Writers',(ws.data||[]).map(w=>({t:esc(w.name),s:esc(w.col||''),go:()=>A.go('writers')})));
+  add('Inside columns',(ps.data||[]).map(p=>({t:`#${p.issue}${p.title?' · '+esc(p.title):''}`,s:snip(p.final||p.body),go:()=>A.go('writers')})));
+  add('Subscribers',(ss.data||[]).map(x=>({t:esc(x.name||x.email),s:esc(x.email),go:()=>A.go('subscribers')})));
+  add('Inbox',(ib.data||[]).map(x=>({t:`${esc(x.name)} · ${esc(x.kind)}`,s:snip(x.message),go:()=>A.go('inbox')})));
   items.push({go:()=>ask(q)});
   groups.push(`<div class="k-g">Nota</div><button type="button" class="k-it nota" data-i="${items.length-1}"><b>Ask Nota: "${esc(q)}"</b><span class="mono">Tab</span></button>`);
   res.innerHTML=groups.join('');
   res.querySelectorAll('.k-it').forEach(b=>{b.onclick=()=>{const it=items[+b.dataset.i];close();it.go()};b.onmouseenter=()=>mark(+b.dataset.i)});
   sel=0;mark(0);
 }
-const open2=u=>window.open(u,'_blank');
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'&&!$('app').hidden){e.preventDefault();box?close():open()}});
 $('k-open').onclick=open;
 

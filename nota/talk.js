@@ -168,6 +168,9 @@ function toolsSince(n){
       :b.name==='my_items_add'?`Saved to ${KIND[i.kind]||i.kind}: ${i.title}`
       :b.name==='my_items_update'?`Updated item #${i.id}`
       :b.name==='google'?({gmail_list:`Checked Gmail${a.q?' ('+a.q+')':''}`,gmail_read:'Read an email',gmail_draft:'Saved a Gmail draft',cal_events:'Checked Google Calendar',drive_search:`Searched Drive: ${a.q||''}`,drive_read:'Opened a Drive file',contacts_search:`Searched contacts: ${a.q||''}`}[i.action]||i.action)
+      :b.name==='past_issues'?(i.issue?`Read issue #${i.issue}${i.page?', page '+i.page:''}${i.words?' for "'+i.words+'"':''}`:`Searched every past issue for "${[i.words,...(i.any_of||[])].filter(Boolean).join('", "')}"`)
+      :b.name==='site_stats'?`Counted the site's visitors${i.from?` from ${i.from}${i.to?' to '+i.to:''}`:` for the last ${i.days||7} days`}`
+      :b.name==='writers_report'?`Checked ${i.writer?i.writer+"'s column":'every column'}`
       :b.name==='lookup'?`Looked up ${i.source}${a.ref?': '+a.ref:a.team?': '+a.team:''}`
       :b.name==='code'?(i.action==='code_search'?`Searched the code for "${a.q||''}"`:i.action==='code_read'?`Read ${a.path||''}${a.from?' from line '+a.from:''}`:'Listed the code files')
       :b.name==='code_request'?`Made a code request: ${i.title}`
@@ -222,6 +225,7 @@ async function handle(data,th,n,q){
   HIST=data.messages||HIST;th.done();
   if(data.credits&&window.NA)NA.setCredits(data.credits);
   await botSay(data.reply||(data.pending&&data.pending.length?'Here\'s what I want to change:':'Done.'),{t:th.t,tools:toolsSince(n),q});
+  if(q&&window.NA)NA.did('ask');
   if(data.pending&&data.pending.length){cards(data.pending);save()}else{lock(false);save()}
   paintCost();
 }
@@ -294,19 +298,20 @@ async function costSheet(){
   const today=sum(x=>x.day===t),month=sum(x=>x.day.startsWith(m));
   const who={};r.filter(x=>x.day.startsWith(m)).forEach(x=>who[x.who]=(who[x.who]||0)+Number(x.cents));
   const days=[];for(let i=29;i>=0;i--){const d=NYday(new Date(now-i*864e5));days.push([d,sum(x=>x.day===d)])}
-  const top=Math.max(1,...days.map(d=>d[1])),pct=Math.min(100,today);
+  const top=Math.max(1,...days.map(d=>d[1])),cr=window.NA&&NA.credits,left=cr?Math.max(0,Math.floor(cr.left)):0,pct=cr&&cr.granted?Math.min(100,100*left/cr.granted):0;
   const name=e=>e===ME.email?'You':esc(e.split('@')[0]);
   sheet('What Nota costs',`<div class="ai-cost"><div class="ai-cost-big"><div><b>${money(today)}</b><span>Today</span></div><div><b>${money(month)}</b><span>${now.toLocaleString('en-US',{month:'long',timeZone:'America/New_York'})}</span></div></div>
-  <h4>Daily cap: $1.00</h4><div class="ai-cap"><i style="width:0"${pct>=100?' class="hot"':''}></i></div><p>${pct>=100?'Cap hit. Nota Lite answers until midnight.':money(100-today)+' left today before Max switches to Lite.'}</p>
+  ${cr?`<h4>Credits left: ${left.toLocaleString()} of ${Number(cr.granted).toLocaleString()}</h4><div class="ai-cap"><i style="width:0"${pct<=25?' class="hot"':''}></i></div><p>1 credit = 1¢ of AI. At 0, Talk stops and every other tab keeps working.</p>`:''}
   <h4>Last 30 days</h4><div class="ai-days">${days.map(d=>`<i style="height:${Math.round(d[1]/top*100)}%" title="${d[0]}: ${money(d[1])}"></i>`).join('')}</div>
   <h4>This month by person</h4>${Object.keys(who).length?Object.entries(who).sort((a,b)=>b[1]-a[1]).map(([e,c])=>`<div class="ai-who"><span>${name(e)}</span><b>${money(c)}</b></div>`).join(''):'<p class="hint">Nothing spent yet this month.</p>'}</div>`,
-  s=>requestAnimationFrame(()=>s.querySelector('.ai-cap i').style.width=pct+'%'));
+  s=>requestAnimationFrame(()=>{const b=s.querySelector('.ai-cap i');if(b)b.style.width=pct+'%'}));
 }
 /* ================= memory list ================= */
 async function memory(){
   const r=(await sb().from('nota_memory').select('id,owner,kind,text').order('id',{ascending:false}).limit(300)).data||[];
   const row=m=>`<div class="ai-mem" data-id="${m.id}"><span class="mono">${m.owner?(m.owner===ME.email?'you':esc(m.owner.split('@')[0])):'paper'} · ${esc(m.kind)}</span><p>${esc(m.text)}</p>${!m.owner||m.owner===ME.email?'<button type="button">Forget</button>':''}</div>`;
-  sheet('What Nota remembers',r.length?r.map(row).join(''):'<p class="hint">Nothing yet. Tell Nota "remember that..." or do the get-to-know-you.</p>',s=>s.querySelectorAll('.ai-mem button').forEach(b=>b.onclick=async()=>{const d=b.closest('.ai-mem');const {error}=await sb().from('nota_memory').delete().eq('id',d.dataset.id);if(!error){d.remove();loadMe()}}));
+  const got=QS.filter(q=>profileVal(q[0])).length;
+  sheet('What Nota remembers',`<div class="ai-know"><button type="button" class="btn" id="mem-know">${got?'Change my answers':'Get to know me'}</button><span>${got?`You answered ${got} of ${QS.length} questions.`:`${QS.length} quick questions. Skip any you want.`}</span></div>`+(r.length?r.map(row).join(''):'<p class="hint">Nothing yet. Tell Nota "remember that..." and it shows up here.</p>'),s=>{s.querySelector('#mem-know').onclick=onboard;s.querySelectorAll('.ai-mem button').forEach(b=>b.onclick=async()=>{const d=b.closest('.ai-mem');const {error}=await sb().from('nota_memory').delete().eq('id',d.dataset.id);if(!error){d.remove();loadMe()}})});
 }
 
 /* ================= get-to-know-you ================= */
@@ -338,23 +343,34 @@ const QS=[
   ['One thing you want the paper to get better at?',[],1],
   ['Anything else I should know about you?',[],1],
 ];
+/* All 26 in a row, skip any. Only the questions you answer this time get replaced; everything else Nota knows stays. */
 function onboard(){
-  let i=0;const ans=[];
+  let i=0,ending=false;const ans=new Map();
   const s=sheet('Get to know you','',null);s.classList.add('onb');
   const body=s.querySelector('.ai-sh-body');
   const finish=async()=>{
-    body.innerHTML='<p class="ai-sh">Saving</p>';
-    if(ans.length){await sb().from('nota_memory').delete().eq('owner',ME.email).eq('kind','profile');await sb().from('nota_memory').insert(ans.map(a=>({owner:ME.email,kind:'profile',text:`${a[0]} ${a[1]}`.slice(0,500)})))}
-    LS.set('nota-onb-'+ME.email,'1');await loadMe();s.remove();showHome();if(ans.length)confetti(['#C6F432','#F5F7FA']);
+    if(ending)return;ending=true;
+    if(ans.size&&window.NA&&NA.preview){s.remove();NA.toast("Just a preview, so your answers weren't saved.");dispatchEvent(new Event('nota-knew'));return}
+    if(ans.size){
+      body.innerHTML='<p class="ai-sh">Saving</p>';
+      const old=ME.profile.filter(p=>[...ans.keys()].some(q=>p.text.toLowerCase().startsWith(q.toLowerCase()))).map(p=>p.id);
+      const {error}=await sb().from('nota_memory').insert([...ans].map(([q,v])=>({owner:ME.email,kind:'profile',text:`${q} ${v}`.slice(0,500)})));   // new ones in first, so a dead wifi never loses the old ones
+      if(error){ending=false;body.innerHTML=`<p class="hint">That didn't save: ${esc(error.message)}</p><div class="onb-b"><span></span><button type="button" class="done">Try again</button></div>`;body.querySelector('.done').onclick=finish;return}
+      if(old.length)await sb().from('nota_memory').delete().in('id',old);
+      await loadMe();
+    }
+    s.remove();if($('v-bot').classList.contains('home'))drawHome();
+    if(ans.size){confetti(['#C6F432','#F5F7FA']);dispatchEvent(new Event('nota-knew'))}
   };
-  s.querySelector('.x').onclick=finish;
+  s.querySelector('.x').onclick=finish;s.onclick=e=>{if(e.target===s)finish()};
   const draw=()=>{
     if(i>=QS.length)return finish();
-    const [q,opts,type,ph]=QS[i];
-    body.innerHTML=`<div class="onb-n mono">${i+1} / ${QS.length}</div><h3>${esc(q)}</h3><div class="onb-o">${opts.map(o=>`<button type="button">${esc(o)}</button>`).join('')}</div>${type?`<form class="onb-t"><input placeholder="${esc(ph||'Type it')}" aria-label="${esc(q)}"><button class="btn">Next</button></form>`:''}<div class="onb-b"><button type="button" class="skip">Skip</button><button type="button" class="done">I'm done</button></div>`;
-    const take=v=>{v=String(v).trim();if(!v)return;ans.push([q,v]);SND.click();i++;draw()};
+    const [q,opts,type,ph]=QS[i],was=ans.get(q)||profileVal(q),typed=was&&!opts.includes(was);
+    body.innerHTML=`<div class="onb-n mono">${i+1} / ${QS.length}</div><div class="onb-p"><i style="width:${100*i/QS.length}%"></i></div><h3>${esc(q)}</h3>${was?`<p class="onb-w">You said: <b>${esc(was)}</b></p>`:''}<div class="onb-o">${opts.map(o=>`<button type="button" class="${o===was?'on':''}">${esc(o)}</button>`).join('')}</div>${type?`<form class="onb-t"><input placeholder="${esc(ph||'Type it')}" aria-label="${esc(q)}" value="${typed?esc(was):''}" maxlength="300"><button class="btn">Next</button></form>`:''}<div class="onb-b"><span>${i?'<button type="button" class="back">Back</button>':''}<button type="button" class="skip">${was?'Keep it':'Skip'}</button></span><button type="button" class="done">I'm done</button></div>`;
+    const take=v=>{v=String(v).trim();if(!v)return;if(v!==profileVal(q))ans.set(q,v);else ans.delete(q);SND.click();i++;draw()};
     body.querySelectorAll('.onb-o button').forEach(b=>b.onclick=()=>take(b.textContent));
-    const f=body.querySelector('.onb-t');if(f){f.onsubmit=e=>{e.preventDefault();take(f.querySelector('input').value)};if(!opts.length)f.querySelector('input').focus()}
+    const f=body.querySelector('.onb-t');if(f){f.onsubmit=e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v)take(v);else{i++;draw()}};if(!opts.length)f.querySelector('input').focus()}
+    const back=body.querySelector('.back');if(back)back.onclick=()=>{i--;draw()};
     body.querySelector('.skip').onclick=()=>{i++;draw()};body.querySelector('.done').onclick=finish;
   };
   draw();
@@ -462,7 +478,7 @@ async function ask(q){
   const [txt]=await Promise.all([files.length?'I see you sent something! Reading pictures needs my real brain, which turns on once Moe adds the key. 🔑':jokeAnswer(q),new Promise(r=>setTimeout(r,700+Math.random()*1000))]);
   th.done();await botSay(txt,{t:th.t,q});lock(false);save();
 }
-window.NOTA={home:()=>{if(!$('v-bot').classList.contains('home'))newChat()},chat:()=>{if(VIEW.length||HIST.length)showChat();else{showChat();$('ai-log').innerHTML='';note('New chat. Ask me anything, or pick a recent chat on Desk.')}},newChat:()=>newChat(),openChat:id=>openChat(id),allChats:()=>allChats(),ask:q=>ask(q),me:ME,mark:MARK,brief:()=>BRIEF,loadBrief:()=>brief(),sound:SND,speak:(t,f)=>speak(t,f),costSheet:()=>costSheet(),memory:()=>memory(),started:()=>started,confetti:c=>confetti(c)};
+window.NOTA={home:()=>{if(!$('v-bot').classList.contains('home'))newChat()},chat:()=>{if(VIEW.length||HIST.length)showChat();else{showChat();$('ai-log').innerHTML='';note('New chat. Ask me anything, or pick a recent chat on Desk.')}},newChat:()=>newChat(),openChat:id=>openChat(id),allChats:()=>allChats(),ask:q=>ask(q),me:ME,mark:MARK,brief:()=>BRIEF,loadBrief:()=>brief(),sound:SND,speak:(t,f)=>speak(t,f),costSheet:()=>costSheet(),memory:()=>memory(),onboard:()=>onboard(),started:()=>started,confetti:c=>confetti(c)};
 window.notaAsk=q=>{window.openBot();setTimeout(()=>{newChat(true);ask(q)},150)};
 
 /* ================= start ================= */

@@ -385,8 +385,21 @@ html #v-bot .ai-top{max-width:none}
   .b5 b{font-size:60px}.b5.lead b{font-size:104px}.b5 span{font-size:13px;line-height:1.25;margin-top:8px}
   .dw{grid-template-columns:minmax(0,1fr);gap:36px}#ai-cost{display:none}.dw .score{padding:14px 10px}.dw .score .tm{font-size:14px;flex-direction:column}.dw .score .tm.r{flex-direction:column-reverse}.dw .score .pt{font-size:44px}
 }
+
+/* Activity, 90-day chart, first-day list, get-to-know-you extras */
+.chart.tight{gap:1px}.hb{grid-template-columns:minmax(0,210px) 1fr 50px}.hb.two{grid-template-columns:1fr auto}
+.row.ac.off .main{opacity:.45}.ac-d{border-left:4px solid var(--lime);padding:6px 0 6px 16px;margin:6px 0 14px}.ac-d p{margin:0 0 10px;font-size:14.5px;overflow-wrap:anywhere}.ac-d b{display:block;font-size:13px;color:var(--mut)}.ac-d span{display:block}.ac-d .was{color:var(--dim);text-decoration:line-through}
+.dw .first{border-top:0;padding-top:0;position:relative}.fd-n{position:absolute;right:0;top:34px;font:400 64px/1 var(--display);color:var(--lime)}.fd-n em{font-style:normal;font-size:30px;color:var(--mut)}
+.fd{display:grid;gap:0;margin-right:130px}.fd-i{display:flex;align-items:center;gap:18px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font:400 16px var(--body);padding:14px 4px;cursor:pointer;position:relative;transition:background .12s,padding .12s}
+.fd-i:hover{background:var(--s1);padding-left:12px}.fd-i>i{font:400 30px/1 var(--display);color:var(--lime);min-width:26px}.fd-i span{flex:1;min-width:0}.fd-i b{display:block;font:400 21px/1.15 var(--display)}.fd-i small{display:block;color:var(--mut);font-size:14px;margin-top:3px}
+.fd-i.did b,.fd-i.did small,.fd-i.did>i{color:var(--dim)}.fd-s{font:400 20px var(--display);font-style:normal;color:var(--lime);border:3px solid var(--lime);padding:0 8px;transform:rotate(-7deg)}.fd-i.new .fd-s{animation:fdS .35s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes fdS{from{transform:rotate(-18deg) scale(2.4);opacity:0}to{transform:rotate(-7deg) scale(1);opacity:1}}
+.ai-know{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px}.ai-know span{color:var(--mut);font-size:14px}
+.onb-p{height:4px;background:var(--s2);margin:0 0 20px}.onb-p i{display:block;height:100%;background:var(--lime);transition:width .2s}.onb-w{color:var(--mut);margin:-12px 0 18px}.onb-o button.on{border-color:var(--lime);color:var(--lime)}.onb-b .back{margin-right:20px}
+@media(max-width:860px){.hb{grid-template-columns:minmax(0,130px) 1fr 40px}.fd{margin-right:0}.fd-n{position:static;margin:-6px 0 6px;font-size:48px}.row.ac{flex-wrap:wrap}.row.ac .main{flex:1 1 100%}.row.ac .main b,.row.ac .main span{white-space:normal}.row.ac .x{border-color:var(--line2);color:#C9D0DA}}
+@media(prefers-reduced-motion:reduce){.fd-i.new .fd-s{animation:none}}
 </style>
-<link rel="stylesheet" href="nota.css?v=5">
+<link rel="stylesheet" href="nota.css?v=6">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -441,6 +454,7 @@ html #v-bot .ai-top{max-width:none}
       <button type="button" data-t="subscribers">Subscribers</button>
       <button type="button" data-t="settings">Settings</button>
       <button type="button" data-t="requests">Requests<i id="rq-n" hidden></i></button>
+      <button type="button" data-t="activity">Activity</button>
       <span class="sep">Tools</span>
       <button type="button" id="k-open">Search<kbd>⌘K</kbd></button>
       <button type="button" id="vm-open">Voice mode</button>
@@ -485,6 +499,7 @@ html #v-bot .ai-top{max-width:none}
     <section class="pane" id="p-stats" hidden></section>
     <section class="pane admin-pane" id="p-admin" hidden></section>
     <section class="pane" id="p-requests" hidden></section>
+    <section class="pane" id="p-activity" hidden></section>
   </main>
 </div>
 
@@ -495,11 +510,12 @@ html #v-bot .ai-top{max-width:none}
 window.CC_URL = CC_CONFIG.supabaseUrl; window.CC_KEY = CC_CONFIG.supabaseKey;
 window.CC_SB = supabase.createClient(CC_CONFIG.supabaseUrl, CC_CONFIG.supabaseKey);
 </script>
-<script src="talk.js?v=15"></script>
-<script src="app.js?v=19"></script>
+<script src="talk.js?v=16"></script>
+<script src="app.js?v=20"></script>
 <script src="tabs.js?v=12"></script>
 <script src="days.js?v=5"></script>
 <script src="mail.js?v=2"></script>
-<script src="search.js?v=2"></script>
-<script src="stats.js?v=2"></script>
+<script src="search.js?v=3"></script>
+<script src="stats.js?v=3"></script>
+<script src="activity.js?v=1"></script>
 </body></html>

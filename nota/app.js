@@ -5,8 +5,8 @@ const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 const sb=window.CC_SB;
 const ADMIN={issues:'list',inbox:'inbox',writers:'writers',sponsors:'spons',fun:'funs',subscribers:'subs',settings:'settings'};   // admin sections inside Nota
-const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests',...Object.keys(ADMIN)];
-const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests'];
+const TABS=['desk','talk','days','mail','jot','do','plugs','people','money','later','stats','requests','activity',...Object.keys(ADMIN)];
+const PANES=['days','mail','jot','do','plugs','people','money','later','stats','requests','activity'];
 const A=window.NA={$,esc,sb,me:{email:'',owner:false,name:''},prefs:{},render:{},tab:'desk'};
 
 /* ---------- small helpers everyone uses ---------- */
@@ -24,7 +24,7 @@ A.click=()=>{try{window.NOTA&&NOTA.sound.click()}catch(e){}};
 /* items: one table (nota_items) for notes, tasks, contacts, links, money, events */
 A.items=async(kind,opts={})=>{let q=sb.from('nota_items').select('*').eq('kind',kind);if(opts.done!==undefined)q=q.eq('done',opts.done);
   q=q.order(opts.order||'updated_at',{ascending:!!opts.asc}).limit(opts.limit||500);const {data,error}=await q;if(error)throw error;return data||[]};
-A.add=async row=>{const {data,error}=await sb.from('nota_items').insert(row).select().single();if(error){A.toast('Could not save: '+error.message);throw error}return data};
+A.add=async row=>{const {data,error}=await sb.from('nota_items').insert(row).select().single();if(error){A.toast('Could not save: '+error.message);throw error}if(row.kind==='task')A.did('todo');return data};
 A.upd=async(id,patch)=>{const {data,error}=await sb.from('nota_items').update(patch).eq('id',id).select().single();if(error){A.toast('Could not save: '+error.message);throw error}return data};
 A.del=async id=>{const {error}=await sb.from('nota_items').delete().eq('id',id);if(error){A.toast('Could not delete: '+error.message);throw error}};
 A.savePrefs=async()=>{await sb.from('nota_prefs').upsert({who:A.me.email,data:A.prefs})};
@@ -69,6 +69,7 @@ function go(t,quiet){
   $('p-admin').hidden=!ADMIN[t];if(ADMIN[t])adminGo(ADMIN[t]);
   if(!quiet){if(t==='desk')NOTA.home();if(t==='talk')NOTA.chat()}
   if(!chatSide&&A.render[t])A.render[t]($('p-'+t));
+  if(t==='stats'||t==='requests')A.did(t);
   if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
   scrollTo(0,0);
 }
@@ -81,11 +82,12 @@ addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||$('app').hidde
   const n=+e.key;if(n>=1&&n<=7){go(TABS[n-1])}});
 
 /* ---------- the admin, inside Nota: one frame, Nota's sidebar picks the section ---------- */
-let adminReady=false;
+let adminReady=false,wantIssue=0;
+A.openIssue=n=>{wantIssue=n;go('issues')};   // Issues tab, straight into one issue
 function adminGo(sec){
   const box=$('p-admin');let f=box.querySelector('iframe');
-  if(!f){f=document.createElement('iframe');f.title='Community Corner admin';f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;box.append(f);f.onload=()=>{adminReady=true};return}
-  if(adminReady)f.contentWindow.postMessage({go:sec},location.origin);else f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;
+  if(!f){f=document.createElement('iframe');f.title='Community Corner admin';f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;box.append(f);f.onload=()=>{adminReady=true;if(wantIssue)setTimeout(()=>adminGo('list'),700)};return}
+  if(adminReady){f.contentWindow.postMessage({go:sec,issue:sec==='list'?wantIssue:0},location.origin);wantIssue=0}else f.src='../admin/?embed=1&t='+Math.floor(Date.now()/6e5)+'#'+sec;
 }
 A.adminGo=adminGo;
 /* ---------- login ---------- */
@@ -178,10 +180,13 @@ addEventListener('nota-ready',()=>A.loadCredits());
 /* ---------- Desk: quick buttons + widgets under the big greeting ---------- */
 const QB=[['Do my emails','Do my emails: go through my inbox, sort what matters, and draft replies for the ones that need one.'],
   ["What's on today?","What's on my calendar and to-do list today and tomorrow? Keep it short."],
-  ['Remind me…',null],['New note',null],['Check the issue',"Check that this week's issue is ready: columns, ads, date and Fun Stuff."]];
-async function drawQB(){const mail=await A.hasMail();$('qb').innerHTML=QB.map((q,i)=>i===0&&!mail?'':`<button type="button" data-q="${i}">${esc(q[0])}</button>`).join('');
+  ['Remind me…',null],['New note',null],['Get to know me',null],['Check the issue',"Check that this week's issue is ready: columns, ads, date and Fun Stuff."]];
+async function drawQB(){const mail=await A.hasMail();
+  const met=A.prefs.knew||firstOn();   // done already, or it's on the first-day list
+  $('qb').innerHTML=QB.map((q,i)=>(i===0&&!mail)||(met&&q[0]==='Get to know me')?'':`<button type="button" data-q="${i}">${esc(q[0])}</button>`).join('');
   $('qb').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;A.click();const q=QB[+b.dataset.q];
     if(q[0]==='Remind me…'){const box=$('ai-q');box.value='Remind me to ';box.focus();box.setSelectionRange(box.value.length,box.value.length);return}
+    if(q[0]==='Get to know me'){NOTA.onboard();return}
     if(q[0]==='New note'){go('jot');setTimeout(()=>A.newNote&&A.newNote(),50);return}
     go('talk',true);NOTA.newChat();NOTA.ask(q[1])}}
 
@@ -196,7 +201,7 @@ async function drawDesk(force){
   if(!$('qb').children.length)drawQB();
   const fri=new Date().getDay()===5;
   const soft=force==='soft'&&$('w-today');   // the 5-minute refresh swaps numbers in place, no "Loading" flash
-  if(!soft)$('dw').innerHTML=`<section class="full board5" id="w-site"><div class="ai-sh">Counting it up</div></section>
+  if(!soft)$('dw').innerHTML=`${firstOn()?'<section class="full first" id="w-first"></section>':''}<section class="full board5" id="w-site"><div class="ai-sh">Counting it up</div></section>
    ${fri?'<section class="full recap" id="w-recap"><h3>Weekly recap</h3><div class="ai-sh">Adding up the week</div></section>':''}
    <section class="wide" id="w-today"><h3>Today<button type="button" data-go="days">Days →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-do"><h3>To do<button type="button" data-go="do">Do →</button></h3><div class="ai-sh">Loading</div></section>
@@ -206,13 +211,37 @@ async function drawDesk(force){
    <section id="w-inbox"><h3>Mail<button type="button" data-go="mail">Mail →</button></h3><div class="ai-sh">Loading</div></section>
    <section id="w-hot"><h3>Most read this week<button type="button" data-go="stats">Stats →</button></h3><div class="ai-sh">Loading</div></section>
    <section class="full" id="w-news" hidden><h3>Headlines</h3></section>`;
-  $('dw').onclick=e=>{const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
+  drawFirst();
+  $('dw').onclick=e=>{const s=e.target.closest('[data-first]');if(s){A.click();return firstGo(s.dataset.first)}const b=e.target.closest('[data-go]');if(b){A.click();go(b.dataset.go)}};
   const on=k=>A.prefs.plugs?A.prefs.plugs[k]!==false:true;
   const jobs=[wToday(),wSite(),wInbox(),wDo(),on('weather')?wWx():hide('w-wx'),on('zmanim')?wZ():hide('w-z'),on('nfl')?wNfl():hide('w-nfl'),wHot(),on('news')?wNews():hide('w-news')];
   if(fri)jobs.push(wRecap());
   await Promise.allSettled(jobs);
   $('dw').querySelectorAll('section>div.ai-sh').forEach(x=>{x.className='wb empty';x.textContent="Couldn't load this one. It tries again in 5 minutes."});
 }
+/* ---------- the first-day list: 5 things to try, for everyone but the owner. Each gets a DONE stamp, then the list goes away ---------- */
+const FIRST=[['know','Let Nota get to know you','A few quick questions. Skip any you want.'],['ask','Ask Nota something','Like "how many people read #261?" or "who\'s late this week?"'],
+  ['todo','Add a to-do','Type it with a day, like "call the printer Monday 3pm".'],['stats','Look at the scoreboard','Who reads the paper, live.'],['requests','See Requests','Ask Nota to change the website and it shows up here. It goes live when Moe says OK.']];
+let tryout={},freshly=new Set();   // tryout = Moe looking as Doni: nothing gets saved
+const firsts=()=>A.preview?tryout:(A.prefs.first||{});
+const firstOn=()=>!A.me.owner&&!!A.me.email&&!firsts().over;
+const firstSave=v=>{if(A.preview){tryout=v;return}A.prefs.first=v;return A.savePrefs()};
+A.did=k=>{if(!firstOn()||firsts()[k])return;freshly.add(k);firstSave({...firsts(),[k]:Date.now()});if(A.tab==='desk')drawFirst()};
+function drawFirst(){
+  const el=$('w-first');if(!el)return;if(!firstOn()){el.remove();return}
+  const D=firsts(),n=FIRST.filter(x=>D[x[0]]).length,all=n===FIRST.length;
+  el.innerHTML=`<h3>${all?'You got it. Nota is yours.':'New here? Try these'}<button type="button" data-first="over">${all?'Close':'Hide this'}</button></h3><div class="fd-n"><b>${n}</b><em>/${FIRST.length}</em></div>
+    <div class="fd">${FIRST.map(([k,t,s],i)=>`<button type="button" class="fd-i${D[k]?' did':''}${freshly.has(k)?' new':''}" data-first="${k}"><i>${i+1}</i><span><b>${t}</b><small>${esc(s)}</small></span>${D[k]?'<em class="fd-s">DONE</em>':''}</button>`).join('')}</div>`;
+  if(freshly.size){freshly.clear();try{NOTA.sound.stamp()}catch(e){}}
+  if(all)firstSave({...D,over:Date.now()});   // it stays up for this visit, then it's gone for good
+}
+function firstGo(k){
+  if(k==='over'){firstSave({...firsts(),over:Date.now()});const el=$('w-first');if(el)el.remove();return}
+  if(k==='know')return NOTA.onboard();
+  if(k==='ask'){const q=$('ai-q');q.scrollIntoView({block:'center',behavior:'smooth'});q.focus({preventScroll:true});return}
+  go(k==='todo'?'do':k);if(k==='todo')setTimeout(()=>{const q=$('d-q');if(q)q.focus()},120);
+}
+addEventListener('nota-knew',()=>{if(!A.preview){A.prefs.knew=Date.now();A.savePrefs()}A.did('know');drawQB()});
 const hide=id=>{const el=$(id);if(el)el.remove()};
 const fill=(id,html)=>{const el=$(id);if(el){el.querySelector('div.ai-sh,div.wb')?.remove();el.insertAdjacentHTML('beforeend',`<div class="wb">${html}</div>`)}};
 A.drawDesk=drawDesk;
