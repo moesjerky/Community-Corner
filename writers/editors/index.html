@@ -78,6 +78,8 @@
 .posts pre.open{max-height:none}
 .posts .acts{display:flex;gap:6px;flex-wrap:wrap}.posts .acts .btn{font-size:13px;padding:7px 10px}
 .posts .acts .btn.alt{color:var(--ink);border-color:var(--ink)}
+.posts .acts .btn.del{color:var(--red);border-color:var(--red)}.posts .acts .btn.del:hover,.posts .acts .btn.del.sure{background:var(--red);color:#fff}
+.trash{margin-top:26px}.trash h3{margin:0 0 6px}.trash .t{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;border-top:2px solid currentColor;padding:10px 0}.trash .btn{font-size:13px;padding:7px 12px}
 .posts img{height:60px;border:2px solid var(--ink);vertical-align:middle}
 .empty{padding:20px;color:#667}
 .pinned{background:var(--sun);padding:10px 16px;border-bottom:4px solid var(--ink);font-weight:700;white-space:pre-wrap;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
@@ -272,12 +274,19 @@ function draw(){
   $('posts').innerHTML=ED.posts.map(p=>{const w=byId.get(p.writer_id)||{name:'Former writer',col:''},k=p.writer_id+'/'+p.issue,old=seenV.has(k);seenV.set(k,1);const tagV=old?'<span class="oldv">Older version</span>':cnt.get(k)>1?'<span class="newv">Newest</span>':'';return `<div class="p ${p.done||old?'done':''}">
     <div class="row"><div><span class="tag">#${p.issue}</span><b>${esc(p.title||w.col||'Column')}</b> by ${esc(p.byline||w.name)} <small style="opacity:.7">· ${when(p.created_at)}</small>${tagV}${p.final&&!old?'<span class="hasfin">Final sent</span>':''}</div>
     <div class="acts">${p.file&&p.file.url?`<a class="btn" href="${esc(p.file.url)}" target="_blank" rel="noopener">Download ${esc(p.file.name.split('.').pop().toUpperCase())}</a>`:''}${p.photo?`<a href="${esc(p.photo)}" target="_blank" rel="noopener"><img src="${esc(p.photo)}" alt="Photo from ${esc(w.name)}"></a>`:''}
-    ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}${old?'':`<button class="btn alt" type="button" data-fin="${p.id}">${p.final?'Edit final':'Final version'}</button>`}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button></div></div>
+    ${p.body?`<button class="btn alt" type="button" data-copy="${p.id}">Copy text</button>`:''}${old?'':`<button class="btn alt" type="button" data-fin="${p.id}">${p.final?'Edit final':'Final version'}</button>`}<button class="btn alt" type="button" data-done="${p.id}" data-v="${p.done?0:1}">${p.done?'Move back':'Mark as used'}</button><button class="btn alt del" type="button" data-del="${p.id}">Delete</button></div></div>
     ${p.body?`<pre title="Click to see it all">${esc(p.body)}</pre>`:''}
     ${old?'':`<div class="notes"><div class="nh">Editors only</div>${(ED.notes||[]).filter(n=>n.post_id===p.id).map(n=>`<div class="n"><b>${esc(n.author)}:</b> ${esc(n.body)} <small>${when(n.created_at)}</small></div>`).join('')}<form class="nadd" data-note="${p.id}"><input placeholder="Private note for the other editors…" aria-label="Private note"><button class="btn alt" type="submit">Add note</button></form></div>`}
     <div class="finbox" id="fb-${p.id}"><p style="margin:0 0 10px;font-size:14px"><b>How it'll run.</b> Fix it right in the column. The writer sees this version.</p>
       <div class="paper" data-who="${esc(w.name)}"><div class="phead"><span class="ptitle" contenteditable="plaintext-only" spellcheck="false">${esc(p.title||w.col||'Column')}</span><span class="pby">By: <span contenteditable="plaintext-only" spellcheck="false">${esc(p.byline||w.name)}</span></span></div>${NOFACE.test(p.title||w.col||'')?'':`<div class="pface"><i>${esc(w.name.split(' ').map(x=>x[0]).join('').slice(0,2))}</i></div>`}${photoBox(p)}<textarea aria-label="Final text">${esc(p.final||p.body||'')}</textarea></div>
       <button class="btn red" type="button" data-fsave="${p.id}">Send to writer</button></div></div>`}).join('')||'<p class="empty">Nothing sent in yet.</p>';
+  $('posts').insertAdjacentHTML('beforeend',(ED.trash||[]).length?`<div class="trash"><h3>Recently deleted</h3>${ED.trash.map(t=>{const w=byId.get(t.writer_id)||{name:'Former writer',col:''};return `<div class="t"><span><b>#${t.issue} ${esc(t.title||w.col||'Column')}</b> by ${esc(t.byline||w.name)} <small>· deleted by ${esc(t.by)}, ${when(t.at)}</small></span><button class="btn red" type="button" data-undel="${esc(t.batch)}">Undo</button></div>`}).join('')}</div>`:'');
+  /* first tap arms it, second tap deletes */
+  $('posts').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
+    if(!b.classList.contains('sure')){const p=ED.posts.find(x=>x.id==b.dataset.del),k=p.writer_id+'/'+p.issue,top=ED.posts.find(x=>x.writer_id+'/'+x.issue===k)===p,n=cnt.get(k);
+      b.classList.add('sure');b.textContent=top&&n>1?`Sure? Deletes all ${n} versions`:'Sure? Tap again';setTimeout(()=>{b.classList.remove('sure');b.textContent='Delete'},5000);return}
+    b.disabled=true;try{await call({action:'edel',pin:PIN,id:+b.dataset.del});b.closest('.p').remove();await refresh()}catch(e){alert(e.message);b.disabled=false}});
+  $('posts').querySelectorAll('[data-undel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await call({action:'eundel',pin:PIN,batch:b.dataset.undel});b.closest('.t').remove();await refresh()}catch(e){alert(e.message);b.disabled=false}});
   $('posts').querySelectorAll('pre').forEach(t=>t.onclick=()=>t.classList.toggle('open'));
   $('posts').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(ED.posts.find(p=>p.id==b.dataset.copy).body);b.textContent='Copied!'});
   $('posts').querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{const fb=$('fb-'+b.dataset.fin);fb.classList.toggle('open');if(fb.classList.contains('open'))dressPaper(fb.querySelector('.paper'))});

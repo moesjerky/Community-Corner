@@ -106,13 +106,42 @@ Deno.serve(async (req) => {
     const { data: admin } = await db.from("admins").select("email").ilike("email", me).maybeSingle();
     if (!admin) return json({ error: "Not an admin" }, 403);
 
-    const { num, test, when, ping } = await req.json();
+    const { num, test, when, ping, requeue } = await req.json();
     if (ping) return json({ version: 2 });           // lets /admin check this copy knows how to wait for Friday
     // when === "friday": hold the email until Friday 8 AM (New York). Anything else sends right now.
     const sendAt = !test && when === "friday" ? fridayMorning() : null;
     const { data: issue } = await db.from("issues").select("*").eq("num", num).single();
     if (!issue) return json({ error: "Issue not found" }, 404);
     if (!test && !issue.published) return json({ error: "Publish the issue first" }, 400);
+    // requeue: swap emails still waiting for Friday with fresh copies (same people, same time).
+    // The old one must be cancelled before its new one is queued, so nobody can get two. Stops at the first problem.
+    if (requeue) {
+      const { data: q } = await db.from("subscribers").select("email,token,last_id,last_event,last_at,unsubscribed").eq("last_what", `#${num}`).in("last_event", ["scheduled", "pulled"]);
+      const waiting = (q ?? []) as any[];
+      if (!waiting.length) return json({ error: "Nothing is waiting to go out" }, 404);
+      if (waiting.some((s) => new Date(s.last_at).getTime() < Date.now() + 15 * 60000)) return json({ error: "Too close to send time" }, 409);
+      const times = await shabbosTimes(issue), base = `${url}/storage/v1/object/public/issues/${num}`;
+      const H = { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" };
+      let swapped = 0, pulled = 0;
+      for (const s of waiting) {
+        if (s.last_event === "scheduled") {
+          const c = await fetch(`https://api.resend.com/emails/${s.last_id}/cancel`, { method: "POST", headers: H });
+          if (!c.ok) return json({ error: `Couldn't cancel: ${await c.text()}`, swapped, pulled, total: waiting.length }, 502);
+          await db.from("subscribers").update({ last_event: "pulled" }).eq("email", s.email);
+          await sleep(550);
+        }
+        if (s.unsubscribed) { pulled++; continue; }
+        const unsub = `${SITE}/unsubscribe.html?t=${s.token}`, at = new Date(s.last_at).toISOString();
+        const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: H, body: JSON.stringify({
+          from: FROM, to: [s.email], reply_to: REPLY_TO, subject: `Community Corner #${num}${issue.title ? ": " + issue.title : ""}`, scheduled_at: at,
+          html: emailHtml(issue, `${base}/cover.jpg`, `${base}/issue.pdf`, unsub, times), text: emailText(issue, `${base}/issue.pdf`, unsub, times), headers: unsubHeaders(unsub) }) });
+        if (!r.ok) return json({ error: `Couldn't queue the new one: ${await r.text()}`, swapped, pulled, total: waiting.length }, 502);
+        await db.from("subscribers").update({ last_id: (await r.json()).id, last_event: "scheduled" }).eq("email", s.email);
+        swapped++;
+        await sleep(550);
+      }
+      return json({ swapped, pulled, total: waiting.length });
+    }
     if (!test && issue.emailed_at) return json({ error: "This issue was already emailed", emailed_at: issue.emailed_at }, 409);
 
     const subs = test

@@ -286,7 +286,9 @@ Deno.serve(async (req) => {
       for (const m of last) if (!lastBy[m.room]) lastBy[m.room] = { id: m.id, who: m.who, at: m.created_at };
       const skips = new Set(((await db.from("writer_skips").select("writer_id").eq("issue", next)).data ?? []).map((k) => k.writer_id));
       const notes = posts.length ? (await db.from("writer_notes").select("id,post_id,author,body,created_at").in("post_id", posts.map((p) => p.id)).order("id")).data ?? [] : [];
-      return json({ id: me.id, name: me.name, next, due: D.base, words: D.words, notes, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next), skip: skips.has(w.id) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
+      const tr = (await db.from("writer_trash").select("batch,post,deleted_by,deleted_at").gt("deleted_at", new Date(Date.now() - 30 * 864e5).toISOString()).order("id", { ascending: false }).limit(60)).data ?? [];
+      const trash = [...new Map(tr.map((t) => [t.batch, { batch: t.batch, issue: t.post.issue, title: t.post.title, byline: t.post.byline, writer_id: t.post.writer_id, by: t.deleted_by, at: t.deleted_at }])).values()].slice(0, 15);
+      return json({ trash, id: me.id, name: me.name, next, due: D.base, words: D.words, notes, writers: ws.map((w) => ({ ...w, due: D.per[w.id] || "", sent: posts.some((p) => p.writer_id === w.id && p.issue === next), skip: skips.has(w.id) })), posts: out, last: lastBy, vapid: VAPID_PUBLIC });
     }
     if (action === "due") {
       const due = String(data.due || ""), w = String(data.writer || "");
@@ -398,6 +400,19 @@ Deno.serve(async (req) => {
     if (action === "done") {
       const { error } = await db.from("writer_posts").update({ done: !!data.done }).eq("id", Number(data.id));
       if (error) throw new Error(error.message);
+      return json({ ok: true });
+    }
+    // delete an article: it moves to writer_trash (files stay put), so "Undo" can bring it back for 30 days
+    if (action === "edel") {
+      const { data: batch, error } = await db.rpc("trash_writer_post", { p_id: Number(data.id), p_by: me.name });
+      if (error) throw new Error(error.message);
+      if (!batch) return json({ error: "That one is already gone." }, 404);
+      return json({ ok: true, batch });
+    }
+    if (action === "eundel") {
+      const { data: n, error } = await db.rpc("untrash_writer_post", { p_batch: String(data.batch || "") });
+      if (error) throw new Error(error.message);
+      if (!n) return json({ error: "That one can't be found. It may already be back." }, 404);
       return json({ ok: true });
     }
     return json({ error: "Unknown action" }, 400);
