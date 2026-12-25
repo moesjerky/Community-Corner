@@ -198,7 +198,7 @@ const PLUGS=[
   {k:'news',n:'News + stocks',d:'Top headlines and a few markets on Desk.'},
   {k:'sefaria',n:'Sefaria',d:'Nota can look up any pasuk, Rashi, Mishna or Gemara. Great for a dvar torah.'},
   {k:'web',n:'Web search',d:'Nota can search the web and read pages when it needs to.'},
-  {k:'code',n:'Code changes',d:'Ask Nota to change the website ("take away the picture on the writers page"). It writes the change as a request; only Moe\'s Accept puts it live.',setup:['GitHub → Settings → Developer settings → Fine-grained tokens','Only the Community-Corner repo; Contents + Pull requests: Read and write','Add it in Supabase as GITHUB_TOKEN (with Moe)']},
+  {k:'code',n:'Code changes',d:'Ask Nota to change the website ("take away the picture on the writers page"). It writes the change as a request. Look at the preview, then Accept puts it live.',setup:['GitHub → Settings → Developer settings → Fine-grained tokens','Only the Community-Corner repo; Contents + Pull requests: Read and write','Add it in Supabase as GITHUB_TOKEN (with Moe)']},
   {k:'computer',n:'Computer use',d:'Nota drives a cloud Chrome to use websites with no plugin. You watch it live; it asks before logging in, buying or submitting.',setup:['Make a free Steel account (steel.dev): $30 free credit','Create an API key there','Add it in Supabase as STEEL_API_KEY (with Moe)']},
   {k:'spotify',n:'Spotify',d:"What you're playing and making playlists.",setup:['Make a Spotify developer app (developer.spotify.com)','Add the Client ID and secret in Supabase (with Moe)']},
   {k:'canva',n:'Canva',d:'Make flyers and ads for the paper.',setup:['Make a Canva developer integration','Add its keys in Supabase (with Moe)']},
@@ -254,12 +254,12 @@ A.render.plugs=async el=>{
 };
 })();
 
-/* ================= Requests: code changes Nota proposes. Nothing goes live until Moe clicks Accept. ================= */
+/* ================= Requests: code changes Nota proposes. The owner can Accept anything; other admins can Accept their own (the nota robot decides: r.can). ================= */
 (()=>{
 const A=window.NA,{$,esc}=A;
 const ST={open:['Waiting','lime'],merged:['Live',''],closed:['Rejected','red'],undone:['Undone','']};
 A.render.requests=async el=>{
-  el.innerHTML=`<div class="ph"><div><h1>Requests</h1><p>Ask Nota to change the site, like <b>"take away the picture on the writers page."</b> It writes the change here. Nothing goes live until Moe clicks <b>Accept</b>.</p></div><div class="tools"><button type="button" class="btn" id="rq-ask">Ask for a change</button></div></div><div id="rq-l"><div class="ai-sh">Loading</div></div>`;
+  el.innerHTML=`<div class="ph"><div><h1>Requests</h1><p>Ask Nota to change the site, like <b>"take away the picture on the writers page."</b> It writes the change here. ${A.me.owner?'Yours wait for you. Doni can Accept his own, except the logins, admin and Nota itself.':'Look at the preview, then click <b>Accept</b> to put it live. A few files (logins, admin, Nota itself) still need Moe.'}</p></div><div class="tools"><button type="button" class="btn" id="rq-ask">Ask for a change</button></div></div><div id="rq-l"><div class="ai-sh">Loading</div></div>`;
   $('rq-ask').onclick=()=>{A.go('talk',true);NOTA.newChat();$('ai-q').value='Change the site: ';$('ai-q').focus()};
   let d;try{d=await A.backend('code_requests')}catch(e){$('rq-l').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
   const setup=d.ready||!A.me.owner?'':`<div class="setup" style="margin-bottom:18px"><b>Set up with Moe</b> (5 minutes, one time) so Nota can send requests:<ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate</li><li>Only the Community-Corner repo. Permissions: Contents + Pull requests = Read and write</li><li>Add it in Supabase → Edge Functions → Secrets as <span class="mono">GITHUB_TOKEN</span></li></ol>Until then Nota can still read the code and show the change in chat.</div>`;
@@ -274,8 +274,10 @@ async function openReq(id,owner,el){
   document.body.append(s);const close=()=>s.remove();s.onclick=e=>{if(e.target===s||e.target.closest('[data-a="x"]'))close()};
   let r;try{r=await A.backend('code_diff',{id})}catch(e){s.querySelector('.ed-body').innerHTML=`<p class="empty">${esc(e.message)}</p>`;return}
   const lines=p=>String(p).split('\n').map(l=>`<div class="${l.startsWith('@@')?'h':l[0]==='+'?'a':l[0]==='-'?'d':''}">${esc(l)}</div>`).join('');
-  const act=r.status==='open'?(owner?'<button type="button" class="btn btn-xl" data-do="accept">Accept: put it live</button><button type="button" class="btn alt" data-do="reject">Reject</button>':'<span style="color:var(--mut)">Waiting for Moe to accept.</span>')
-    :r.status==='merged'?(owner?'<button type="button" class="btn alt" data-do="undo">Undo (put the old version back)</button>':''):'';
+  const can=A.preview?{}:r.can||{accept:owner,reject:owner,undo:owner};
+  const wait=(r.locked||[]).length&&r.who===A.me.email?`Moe has to Accept this one, because it changes ${esc(r.locked.slice(0,3).join(', '))}.`:'Waiting for Moe to accept.';
+  const act=r.status==='open'?(can.accept?'<button type="button" class="btn btn-xl" data-do="accept">Accept: put it live</button>':`<span style="color:var(--mut)">${wait}</span>`)+(can.reject?`<button type="button" class="btn alt" data-do="reject">${owner?'Reject':'Never mind'}</button>`:'')
+    :r.status==='merged'?(can.undo?'<button type="button" class="btn alt" data-do="undo">Undo (put the old version back)</button>':''):'';
   s.querySelector('.ed-body').innerHTML=`<div style="font:400 30px/1.1 var(--display)">${esc(r.title)}</div>
     <div style="color:var(--mut);font-size:14px">${esc(r.why)}</div>
     <div class="mono" style="font-size:12px;color:var(--dim)">Asked by ${esc(r.who)} · ${esc(A.when(r.created_at))} · <a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:var(--mut)">GitHub #${r.pr}</a></div>

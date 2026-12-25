@@ -262,7 +262,9 @@ async function googleCallback(url: URL) {
 }
 
 /* ---------------- code powers: read the site's code, propose changes as GitHub pull requests ----------------
-   Nota never pushes to main by itself. It makes a request (branch + pull request); only the owner's Accept merges it.
+   Nota never pushes to main by itself. It makes a request (branch + pull request) and a person's Accept merges it.
+   The owner can Accept anything. Other admins can Accept, Reject and Undo their OWN requests, and only when every file is
+   something readers see (SAFE below). Logins, admin, Nota, the robots and the build tools always need the owner.
    Reading works without a key (the repo is public). Making requests needs GITHUB_TOKEN (fine-grained, this repo only,
    Contents + Pull requests: read/write). Requests are listed in settings key "nota_code". */
 const REPO = "moesjerky/Community-Corner";
@@ -404,6 +406,10 @@ function selfCheck(byPath: Map<string, any>, tree: any[]) {
 async function codeList() { return ((await db.from("settings").select("value").eq("key", "nota_code").maybeSingle()).data?.value?.list ?? []) as any[]; }
 async function codeSave(list: any[]) { await db.from("settings").upsert({ key: "nota_code", value: { list: list.slice(-200) } }); }
 async function isOwner(who: string) { return !!(await db.from("admins").select("owner").ilike("email", who).maybeSingle()).data?.owner; }
+// what an admin who isn't the owner can put live: pages, styles, pictures and fonts, outside the folders that run things (a list of what's allowed, so anything new is locked by default)
+const SAFE = /^(?!(?:admin|nota|supabase|writers|tools)\/)(?:(?:index|unsubscribe)\.html|[a-z0-9][a-z0-9_-]*\/.+\.(?:html?|css|png|jpe?g|webp|gif|svg|woff2?|ttf))$/i;
+const needsOwner = (paths: string[]) => [...new Set(paths)].filter((p) => !SAFE.test(p));
+const prPaths = (f: any[]) => [...f.flatMap((x: any) => [x.filename, x.previous_filename].filter(Boolean)), ...(f.length >= 100 ? ["(more than 100 files)"] : [])];
 async function codeRequest(who: string, b: any) {
   const edits: any[] = Array.isArray(b.edits) ? b.edits : [];
   if (!edits.length) throw new Oops("No changes in the request.");
@@ -459,26 +465,34 @@ async function codeRequest(who: string, b: any) {
   }
   if (!files.length) { await gh(`/repos/${REPO}/git/refs/heads/${branch}`, { method: "DELETE" }).catch(() => {}); throw new Oops("Those edits don't change anything."); }
   const pr = await gh(`/repos/${REPO}/pulls`, { method: "POST", body: JSON.stringify({ title: `Nota: ${b.title ?? "change"}`, head: branch, base: "main",
-    body: `${b.why ?? ""}\n\nAsked for by ${who} in Nota. It only goes live when Moe clicks Accept.` }) });
+    body: `${b.why ?? ""}\n\nMade by Nota. It only goes live when someone clicks Accept in Nota > Requests.` }) });
+  const locked = (await isOwner(who)) ? [] : needsOwner(files.map((f) => f.path));
   const list = await codeList();
   const id = (list.reduce((m, x) => Math.max(m, x.id), 0) || 0) + 1;
   const row = { id, who, title: String(b.title ?? "Change"), why: String(b.why ?? ""), branch, pr: pr.number, url: pr.html_url, status: "open", files, checks: { warn: chk.warn, good: chk.good }, created_at: new Date().toISOString() };
   list.push(row); await codeSave(list);
-  return { ok: true, request: id, pr: pr.html_url, files, checks: row.checks, note: "Waiting for Moe's Accept in Nota > Requests. Nothing is live yet." };
+  return { ok: true, request: id, pr: pr.html_url, files, checks: row.checks, note: locked.length ? `Nothing is live yet. Moe has to Accept this one, because it changes ${locked.join(", ")}.` : "Nothing is live yet. They can look at the preview and click Accept themselves in Nota > Requests." };
 }
-async function codeDiff(id: number) {
+async function codeDiff(who: string, id: number) {
   const r = (await codeList()).find((x) => x.id === id); if (!r) throw new Oops("No request with that number.");
-  const f = await gh(`/repos/${REPO}/pulls/${r.pr}/files?per_page=50`);
-  return { ...r, diff: (f ?? []).map((x: any) => ({ path: x.filename, status: x.status, add: x.additions, del: x.deletions, patch: String(x.patch ?? "(too big to show; open it on GitHub)").slice(0, 20000) })) };
+  const f = await gh(`/repos/${REPO}/pulls/${r.pr}/files?per_page=100`);
+  const owner = await isOwner(who), mine = r.who === who, locked = needsOwner(prPaths(f ?? []));
+  return { ...r, can: { accept: owner || (mine && !locked.length), reject: owner || mine, undo: owner || (mine && !locked.length) }, locked, diff: (f ?? []).map((x: any) => ({ path: x.filename, status: x.status, add: x.additions, del: x.deletions, patch: String(x.patch ?? "(too big to show; open it on GitHub)").slice(0, 20000) })) };
 }
 async function codeDecide(who: string, id: number, what: string) {
-  if (!(await isOwner(who))) throw new Oops("Only Moe can accept, reject or undo code changes.");
   if (!GHT) throw new Oops("Needs the GITHUB_TOKEN setup first.");
   const list = await codeList(), r = list.find((x) => x.id === id);
   if (!r) throw new Oops("No request with that number.");
+  const owner = await isOwner(who);
+  if (!owner && r.who !== who) throw new Oops("Only Moe can decide on someone else's request.");
+  const tip = what === "accept" ? (await gh(`/repos/${REPO}/pulls/${r.pr}`)).head?.sha : undefined;   // merge exactly the version we're about to check
+  if (!owner && what !== "reject") {   // check the real files on GitHub, not our own notes about them
+    const locked = needsOwner(prPaths(await gh(`/repos/${REPO}/pulls/${r.pr}/files?per_page=100`)));
+    if (locked.length) throw new Oops(`Moe has to do this one, because it changes ${locked.slice(0, 5).join(", ")}.`);
+  }
   if (what === "accept") {
     if (r.status !== "open") throw new Oops(`That request is already ${r.status}.`);
-    const m = await gh(`/repos/${REPO}/pulls/${r.pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", commit_title: `Nota #${id}: ${r.title}` }) });
+    const m = await gh(`/repos/${REPO}/pulls/${r.pr}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", commit_title: `Nota #${id}: ${r.title}`, sha: tip }) });
     r.status = "merged"; r.merge_sha = m.sha;
     await gh(`/repos/${REPO}/git/refs/heads/${r.branch}`, { method: "DELETE" }).catch(() => {});
   } else if (what === "reject") {
@@ -491,6 +505,9 @@ async function codeDecide(who: string, id: number, what: string) {
     const c = await gh(`/repos/${REPO}/commits/${r.merge_sha}`);
     const parent = c.parents?.[0]?.sha; if (!parent) throw new Oops("Couldn't find the old version.");
     const h = await head(true);
+    // if a file was changed again after this went live, putting the old one back would erase the newer work
+    const newer = (c.files ?? []).filter((f: any) => { const now = h.tree.find((x: any) => x.path === f.filename); return f.status === "removed" ? !!now : now?.sha !== f.sha; }).map((f: any) => f.filename);
+    if (newer.length) throw new Oops(`${newer.slice(0, 3).join(", ")} changed again after this went live, so Undo would erase the newer work. Ask Nota to change it back instead.`);
     for (const f of c.files ?? []) {
       const p = f.filename, now = h.tree.find((x: any) => x.path === p), old = await bytesAt(parent, p);   // bytes, not text, so pictures survive
       if (old === null) { if (now) await gh(`/repos/${REPO}/contents/${p}`, { method: "DELETE", body: JSON.stringify({ message: `Undo Nota #${id}`, sha: now.sha, branch: "main" }) }); }
@@ -499,7 +516,7 @@ async function codeDecide(who: string, id: number, what: string) {
     }
     r.status = "undone"; HEAD = null;
   } else throw new Oops("Unknown choice.");
-  r.decided_at = new Date().toISOString();
+  r.decided_at = new Date().toISOString(); r.decided_by = who;
   await codeSave(list);
   return { ok: true, request: r };
 }
@@ -607,8 +624,9 @@ async function upgradeAsk(who: string, b: any) {
   C.asks.push({ id, who, usd, credits: usd * 100, at: new Date().toISOString() }); C.asks = C.asks.slice(-100);
   await putSet("nota_credits", C);
   const key = Deno.env.get("RESEND_API_KEY");
-  if (key) await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "Nota <news@community-corner.org>", to: ["moshbeils@gmail.com"], subject: `Nota: ${who} wants $${usd} of credits`,
+  const to = ((await db.from("admins").select("email").eq("owner", true)).data ?? []).map((a: any) => String(a.email));   // the owner's email lives in the admins list, not in the code
+  if (key && to.length) await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "Nota <news@community-corner.org>", to, subject: `Nota: ${who} wants $${usd} of credits`,
       html: `<div style="background:#0E1116;padding:28px;font-family:Arial,sans-serif;color:#F5F7FA"><div style="font-size:13px;letter-spacing:2px;color:#C6F432;font-weight:bold">NOTA UPGRADE</div>
         <div style="font-size:56px;font-weight:900;line-height:1;margin:10px 0 6px;color:#C6F432">$${usd}</div><div style="font-size:18px;margin-bottom:18px">${esc(who)} wants ${(usd * 100).toLocaleString()} credits.</div>
         <div style="font-size:15px;color:#A9B2BE;line-height:1.5">1. Send them a Square invoice for $${usd}.<br>2. When it's paid, open Nota → Plugs → Credits and tap <b>Add</b> on their request.</div>
@@ -646,7 +664,7 @@ export async function run(who: string, b: any) {
     case "page_kit": return await pageKit();
     case "code_request": return await codeRequest(who, b);
     case "code_requests": return { list: (await codeList()).slice().reverse(), owner: await isOwner(who), ready: !!GHT };
-    case "code_diff": return await codeDiff(Number(b.id));
+    case "code_diff": return await codeDiff(who, Number(b.id));
     case "code_accept": return await codeDecide(who, Number(b.id), "accept");
     case "code_reject": return await codeDecide(who, Number(b.id), "reject");
     case "code_undo": return await codeDecide(who, Number(b.id), "undo");
@@ -678,6 +696,8 @@ Deno.serve(async (req) => {
       if (!email) return json({ error: "Log in first." }, 401);
       const ok = (await db.from("admins").select("email").ilike("email", email).maybeSingle()).data;
       if (!ok) return json({ error: "Admins only." }, 403);
+      // LOCKED for everyone but the owner until the owner opens it (same rule as the page and the ai robot; settings key nota_open)
+      if (!(await isOwner(email)) && ((await getSet("nota_open")) as any)?.on !== true) return json({ error: "Nota is still being built. Moe will open it up soon." }, 403);
       who = email;
     }
     return json(await run(who, b));
