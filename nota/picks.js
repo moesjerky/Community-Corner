@@ -158,7 +158,8 @@ A.pickWire=(el,again)=>{   // el = the Plugs grid, redrawn every time, so these 
   el.addEventListener('click',async e=>{if(e.target.closest('[data-tfs]')){A.go('music');A.play24();return}
     const r=e.target.closest('[data-rm]');if(!r||look())return;const k=r.dataset.rm,i=+r.dataset.i;
     if(k==='teams')await keepTeams(A.teams().filter((_,j)=>j!==i));else{if(k==='town')delete A.prefs.town;else A.prefs[k]=(A.prefs[k]||[]).filter((_,j)=>j!==i);await save()}again()});
-  every().then(L=>{const d=$('tm-l');if(d&&!d.children.length)d.innerHTML=L.map(t=>`<option value="${esc(full(t))}">`).join('')});
+  every();   // start loading the team list; the suggestions go in when you click the box
+  el.addEventListener('focusin',e=>{if(e.target.matches('[list="tm-l"]'))every().then(L=>{const d=$('tm-l');if(d&&!d.children.length)d.innerHTML=L.map(t=>`<option value="${esc(full(t))}">`).join('')})});
   side();
 };
 })();
