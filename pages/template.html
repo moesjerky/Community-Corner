@@ -13,18 +13,21 @@
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" type="image/png" href="../img/favicon.png">
 <link rel="stylesheet" href="../pages/page.css">
+<script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
 <body>
 <header class="head"><div class="wrap">
   <a class="logo" href="../"><img src="../img/cc-logo-sm.png" alt="Community Corner" width="300" height="125"></a>
-  <nav class="menu" aria-label="Main"><a href="../#home">Home</a><a href="../#past">Past Issues</a><a href="../#columns">Columns</a><a href="../#fun">Fun Stuff</a><a href="../#zmanim">Shabbos Times</a><a href="../#about">About</a><a href="../#contact">Contact</a><a class="sub" href="../#subscribe">Subscribe</a></nav>
+  <a class="hsub" href="../#subscribe">Subscribe</a>
+  <button type="button" class="menubtn" id="menubtn" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav class="menu" id="menu" aria-label="Main"><a href="../#home">Home</a><a href="../#past">Past Issues</a><a href="../#columns">Columns</a><a href="../#fun">Fun Stuff</a><a href="../#zmanim">Shabbos Times</a><a href="../#sponsors">Sponsors</a><a href="../#search">Search</a><a href="../#about">About</a><a href="../#contact">Contact</a><a class="sub" href="../#subscribe">Subscribe</a></nav>
 </div></header>
 <div class="ph"><div class="wrap"><p class="kick">{{KICKER}}</p><h1>{{TITLE}}</h1></div></div>
 <main class="wrap">
 {{BODY}}
 </main>
 <div class="signoff"><img src="../img/cc-logo.png" alt="" width="688" height="286" loading="lazy"><b>Every issue. Every column.</b></div>
-<footer class="wrap">© 2026 The Community Corner. All rights reserved.</footer>
+<footer class="wrap">© 2026 Community Corner Inc. All rights reserved.</footer>
 <script src="../config.js"></script>
 <script src="../pages/page.js" data-page="{{SLUG}}"></script>
 </body>

@@ -1,3 +1,12 @@
+/* The Menu button on phones and tablets: closes on a pick, a tap outside, or Escape. Same as the main site. */
+(()=>{
+  const m=document.getElementById('menu'),b=document.getElementById('menubtn');if(!m||!b)return;
+  const open=on=>{m.classList.toggle('open',on);b.setAttribute('aria-expanded',on);b.textContent=on?'Close':'Menu'};
+  b.onclick=()=>open(!m.classList.contains('open'));
+  m.addEventListener('click',e=>{if(e.target.closest('a'))open(false)});
+  addEventListener('click',e=>{if(!e.target.closest('.head'))open(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&m.classList.contains('open')){open(false);b.focus()}});
+})();
 /* Counts the visit the same private way the main site does (no cookies, no names). Staff browsers don't count. */
 (()=>{
   const C=window.CC_CONFIG||{},page=document.currentScript.dataset.page;
