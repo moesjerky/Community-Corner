@@ -553,7 +553,18 @@ footer{position:relative;padding-block:4px 40px;font-size:13px;color:var(--muted
 .adlist b{font:400 24px var(--display);color:var(--red);margin-right:6px}
 .coverwrap:hover{transform:rotate(-2deg)}
 footer{border-top:2px solid var(--line);margin-top:10px;padding-top:14px}
-@media (max-width:760px){.menu a{padding:8px 8px;font-size:12.5px}}
+/* phones and tablets: a Menu button opens every link in one list, instead of a row that runs off the side */
+.hsub,.menubtn{display:none}
+@media (max-width:1160px){
+  .hsub,.menubtn{display:block;font:700 15px/1 var(--body);padding:13px 16px;min-height:44px;border:0;border-radius:0;text-decoration:none;cursor:pointer}
+  .hsub{display:flex;align-items:center;margin-left:auto;background:var(--sun);color:var(--ink)}
+  .menubtn{background:#fff;color:var(--ink);min-width:76px}
+  .menu{display:none;position:absolute;top:100%;left:0;right:0;background:var(--ink);border-top:3px solid var(--sun);border-bottom:3px solid var(--sun);grid-template-columns:1fr 1fr;gap:0 16px;padding:8px 18px 14px;max-height:calc(100vh - 80px);overflow-y:auto}
+  .menu.open{display:grid}
+  .menu a{padding:15px 4px;font-size:15px;border-bottom:2px solid #2b4263}
+  .menu a.on{color:var(--sun);border-bottom-color:var(--sun)}
+  .menu a.subnav{display:none}
+}
 
 /* ---------- home page: dark newsstand top, picture tiles, big sign-off ---------- */
 body.home .head{background:var(--ink)}
@@ -685,32 +696,6 @@ body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-
 .cform .btn,.subgrid .btn{font-size:18px;padding:15px 28px}
 .years button{border-width:3px!important}
 .pager,.pg-wrap{border:4px solid var(--ink)}
-/* ---------- subscribe pop-up: once per visitor, loud but easy to close ---------- */
-.sp{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(8,16,32,.72);animation:spfade .3s ease both}
-.sp-card{position:relative;width:min(560px,100%);background:var(--ink);color:#fff;border:5px solid var(--sun);box-shadow:16px 16px 0 var(--red);padding:clamp(26px,5vw,44px);overflow:visible;animation:spslam .55s cubic-bezier(.2,1.5,.35,1) both}
-.sp-kick{font:800 13px var(--body);letter-spacing:.2em;text-transform:uppercase;color:var(--sun)}
-.sp-card h2{font:400 clamp(46px,9vw,78px)/.88 var(--display);margin:12px 0 14px;color:#fff;max-width:9ch}
-.sp-card h2 span{color:var(--sun)}
-.sp-sub{font:700 16px/1.45 var(--body);margin:0 0 20px;max-width:30ch;color:#dbe4f2}
-#sp-form{display:flex;gap:0;border:4px solid var(--sun)}
-#sp-email{flex:1;min-width:0;font:700 18px var(--body);padding:16px;border:0;background:#fff;color:var(--ink);border-radius:0}
-#sp-email:focus{outline:none;background:#FFFBE6}
-#sp-form button{font:400 26px var(--display);background:var(--red);color:#fff;border:0;padding:0 26px;cursor:pointer;transition:background .15s,transform .15s}
-#sp-form button:hover,#sp-form button:focus-visible{background:var(--sun);color:var(--ink);outline:none}
-.sp-msg{font:800 15px var(--body);color:var(--sun);min-height:1.3em;margin:12px 0 0}
-.sp-no{background:none;border:0;color:#9fb0c8;font:700 14px var(--body);text-decoration:underline;cursor:pointer;margin-top:6px;padding:4px 0}
-.sp-no:hover,.sp-no:focus-visible{color:#fff;outline:none}
-.sp-x{position:absolute;top:10px;right:12px;background:none;border:0;color:#fff;font:700 24px var(--body);cursor:pointer;width:40px;height:40px}
-.sp-x:hover,.sp-x:focus-visible{color:var(--sun);outline:none}
-.sp-stamp{position:absolute;top:-26px;left:-22px;background:var(--red);color:#fff;font:400 34px var(--display);padding:6px 18px 8px;border:4px solid #fff;transform:rotate(-12deg);box-shadow:6px 6px 0 var(--ink);animation:spstamp .45s .45s cubic-bezier(.2,1.6,.4,1) both;z-index:2}
-.sp-cover{position:absolute;right:-30px;top:-38px;width:150px;border:4px solid #fff;transform:rotate(9deg);box-shadow:8px 8px 0 rgba(0,0,0,.35);animation:spcover .6s .2s cubic-bezier(.2,1.4,.4,1) both}
-.sp-done h2{max-width:none}
-@keyframes spfade{from{opacity:0}}
-@keyframes spslam{from{transform:scale(1.5) rotate(-6deg);opacity:0}}
-@keyframes spstamp{from{transform:rotate(-12deg) scale(3);opacity:0}}
-@keyframes spcover{from{transform:rotate(30deg) translate(60px,-40px);opacity:0}}
-@media (max-width:560px){.sp-cover{display:none}.sp-kick{margin-top:26px;padding-right:34px;letter-spacing:.14em}.sp-card h2{max-width:7ch}#sp-form{flex-direction:column}#sp-form button{padding:14px}}
-@media (prefers-reduced-motion:reduce){.sp,.sp-card,.sp-stamp,.sp-cover{animation:none}}
 @media (max-width:760px){
   .nh-fan button:nth-child(1),.nh-fan button:nth-child(4){display:none}
   .tiles{grid-template-columns:1fr}
@@ -865,7 +850,9 @@ a.shabbos:hover{filter:brightness(1.06)}
 </div>
 <header class="head"><div class="wrap">
   <a class="logo" href="#home"><picture><source srcset="img/cc-logo-sm.webp" type="image/webp"><img src="img/cc-logo-sm.png" alt="Community Corner" width="300" height="125"></picture></a>
-  <nav class="menu" aria-label="Main">
+  <a class="hsub" href="#subscribe">Subscribe</a>
+  <button type="button" class="menubtn" id="menubtn" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav class="menu" id="menu" aria-label="Main">
     <a href="#home" data-v="home">Home</a><a href="#past" data-v="past">Past Issues</a><a href="#columns" data-v="columns">Columns</a><a href="#fun" data-v="fun">Fun Stuff</a><a href="#zmanim" data-v="zmanim">Shabbos Times</a><a href="#sponsors" data-v="sponsors">Sponsors</a><a href="#search" data-v="search">Search</a><a href="#about" data-v="about">About</a><a href="#contact" data-v="contact">Contact</a><a href="#subscribe" class="subnav" data-v="subscribe">Subscribe</a>
   </nav>
 </div></header>
@@ -1150,19 +1137,6 @@ a.shabbos:hover{filter:brightness(1.06)}
   <figure><img id="lb-img" alt=""><figcaption><b id="lb-name"></b><span id="lb-info"></span><br><small id="lb-count"></small><a id="lb-go" class="lbgo" hidden>Open the whole issue</a><button type="button" id="lb-share" class="lbgo lbshare" hidden>Share on WhatsApp</button></figcaption></figure>
   <button class="arr" id="lb-next" aria-label="Next sponsor">›</button>
 </div>
-<div class="sp" id="sp" hidden role="dialog" aria-modal="true" aria-labelledby="sp-h">
-  <div class="sp-card">
-    <button type="button" class="sp-x" id="sp-x" aria-label="Close">✕</button>
-    <span class="sp-stamp">Free</span>
-    <img class="sp-cover" id="sp-cover" alt="">
-    <div class="sp-kick">Every Friday · In your inbox</div>
-    <h2 id="sp-h">Never miss<br><span>an issue.</span></h2>
-    <p class="sp-sub">The new Community Corner, sent to you the second it's out. One tap to stop anytime.</p>
-    <form id="sp-form" novalidate><input id="sp-email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button type="submit">I'm in</button></form>
-    <p class="sp-msg" id="sp-msg" role="status"></p>
-    <button type="button" class="sp-no" id="sp-no">No thanks</button>
-  </div>
-</div>
 <div class="signoff"><picture><source srcset="img/cc-logo.webp" type="image/webp"><img src="img/cc-logo.png" alt="The Community Corner" width="688" height="286" loading="lazy"></picture><b>Every issue. Every column.</b></div>
 <footer><span class="wrap" data-t="footer" style="display:block;margin:0 auto;padding-right:110px">© 2026 The Community Corner is an imprint of The Community Corner. All rights reserved.</span><button type="button" class="applink" id="applink" hidden><img src="img/icon-192.png" alt="">Add to your home screen</button>
 <div class="credit-mark" title="Admin"><a href="admin/" aria-label="Admin"><img src="img/credit-mark.svg" alt="MB Webs"></a></div></footer>
@@ -1311,6 +1285,7 @@ function route(){
   syncBand();
   i?track('read',String(i.num)):track('view',v==='col'?'columns':v);
   if(!i&&$('pager').classList.contains('full'))setFull(false);
+  openMenu(false);
   document.querySelectorAll('.menu a').forEach(a=>a.classList.toggle('on',a.dataset.v===(v==='issue'?'past':v==='col'?'columns':v)));
   if(i){
     $('r-title').textContent=`Issue #${i.num}${i.title?': '+i.title:''}`;
@@ -1465,6 +1440,12 @@ $('sform').addEventListener('submit',async e=>{
   }catch(err){n.classList.add('err');n.textContent="That didn't go through"+(err&&err.step?` (${err.step}: ${err.why})`:'')+". Please try again, or email submissions@ourcommunitycorner.com."}
   finally{btn.disabled=false}
 });
+/* the phone Menu button: closes on a pick, a tap outside, or Escape */
+function openMenu(on){$('menu').classList.toggle('open',on);$('menubtn').setAttribute('aria-expanded',on);$('menubtn').textContent=on?'Close':'Menu'}
+$('menubtn').onclick=()=>openMenu(!$('menu').classList.contains('open'));
+$('menu').addEventListener('click',e=>{if(e.target.closest('a'))openMenu(false)});
+addEventListener('click',e=>{if(!e.target.closest('.head'))openMenu(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('menu').classList.contains('open')){openMenu(false);$('menubtn').focus()}});
 /* small header logo only shows once the big ribbon logo has scrolled away */
 if('IntersectionObserver' in window){const hd=document.querySelector('.head');hd.classList.add('attop');
   new IntersectionObserver(es=>hd.classList.toggle('attop',es[0].isIntersecting),{rootMargin:'-90px 0px 0px 0px',threshold:0}).observe(document.querySelector('.hero'))}
@@ -1747,45 +1728,10 @@ $('subform').addEventListener('submit',async e=>{
 });
 /* someone who unsubscribed before and signs up again: switch them back on (they get a fresh welcome email) */
 async function back(email){try{const r=await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/resubscribe`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({p_email:email})});return r.ok&&await r.json()===true}catch(e){return false}}
-/* ---------- subscribe pop-up ----------
-   Shows once per visitor: after 15 seconds or once they've scrolled halfway, never on the Subscribe page,
-   never again after it's closed or they've signed up. */
+/* remembers on this device who already signed up, so the quick sign-up boxes stay out of their way */
 const SP_KEY='cc-subpop';
 try{if(new URLSearchParams(location.search).get('ref')==='email')localStorage.setItem(SP_KEY,'subscribed')}catch(e){}
-const spSeen=()=>{try{return !!localStorage.getItem(SP_KEY)}catch(e){return true}};
 const spMark=v=>{try{localStorage.setItem(SP_KEY,v)}catch(e){}};
-function showSubPop(force){
-  if(!force&&(spSeen()||location.hash==='#subscribe'||!$('lb').hidden||!DB))return;
-  const L=issues[0];if(L){$('sp-cover').src=F(L,'cover.jpg');$('sp-cover').hidden=false}else $('sp-cover').hidden=true;
-  $('sp').hidden=false;spMark('shown');track('view','popup');
-  setTimeout(()=>$('sp-email').focus({preventScroll:true}),400);
-}
-function closeSubPop(){$('sp').hidden=true}
-$('sp-x').onclick=$('sp-no').onclick=closeSubPop;
-$('sp').onclick=e=>{if(e.target.id==='sp')closeSubPop()};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sp').hidden)closeSubPop()});
-{const t0=Date.now();let armed=!spSeen();
-  const go=()=>{if(armed&&Date.now()-t0>4000){armed=false;showSubPop()}};
-  setTimeout(go,15000);
-  addEventListener('scroll',()=>{if(armed&&scrollY>(document.documentElement.scrollHeight-innerHeight)*.5)go()},{passive:true})}
-$('sp-form').onsubmit=async e=>{
-  e.preventDefault();const em=$('sp-email'),m=$('sp-msg'),btn=e.target.querySelector('button');
-  if(!em.checkValidity()||!em.value.trim()){m.textContent='Type a real email, like name@gmail.com';em.focus();return}
-  btn.disabled=true;m.textContent='Signing you up…';
-  try{
-    const r=await fetch(`${CFG.supabaseUrl}/rest/v1/subscribers`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({email:em.value.trim().toLowerCase(),heard:'Pop-up'})});
-    let ok=r.ok||r.status===409,already=false;if(r.status===409)already=!await back(em.value.trim().toLowerCase());
-    if(r.status===400){const r2=await fetch(`${CFG.supabaseUrl}/rest/v1/subscribers`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({email:em.value.trim().toLowerCase()})});ok=r2.ok||r2.status===409}
-    if(!ok)throw 0;
-    spMark('subscribed');track('subscribe',already?'popup-already':'popup');
-    const card=document.querySelector('.sp-card');card.classList.add('sp-done');
-    $('sp-h').innerHTML=already?"You're already <span>in!</span>":"You're <span>in!</span>";
-    document.querySelector('.sp-sub').textContent=already?"That email is already on the list. See you Friday.":'Look for the Community Corner in your inbox every Friday morning.';
-    e.target.hidden=true;$('sp-no').textContent='Back to the paper';m.textContent='';
-    confettiBurst();
-  }catch{m.textContent="That didn't go through. Try again in a minute."}
-  finally{btn.disabled=false}
-};
 /* ---------- quick sign-up boxes (end of issue, Shabbos times) ---------- */
 document.querySelectorAll('.qsub').forEach(f=>{
   const done=t=>{f.classList.add('done');f.querySelector('h3').textContent="You're in!";f.querySelector('.qs-msg').textContent=t};
