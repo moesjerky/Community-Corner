@@ -639,6 +639,8 @@ body.home .recent-h h3{font-size:clamp(40px,5.4vw,64px);color:var(--plum)}
 .signoff img{height:clamp(110px,14vw,180px);width:auto;display:block;margin:0 auto}
 .signoff b{display:block;font:400 clamp(34px,6vw,76px)/1 var(--display);margin-top:18px}
 footer{border-top:0;margin-top:0;padding-top:16px}
+footer .qlink{display:block;width:max-content;max-width:100%;margin-left:max(0px,calc(50% - 570px));padding-block:12px;font-size:16px;font-weight:700;color:var(--ink)}
+footer .qlink:hover{color:var(--red)}
 /* one colour family on every page: navy and gold (these names are reused, so the whole site follows) */
 :root{--ink:#0B1F3A;--plum:#0E4C8A;--violet:#2E6FB5;--sun:#F6E58D}
 /* navy leads on every page: the top bar, the ribbon, the buttons and the accents all stay in one family */
@@ -1138,7 +1140,7 @@ a.shabbos:hover{filter:brightness(1.06)}
   <button class="arr" id="lb-next" aria-label="Next sponsor">›</button>
 </div>
 <div class="signoff"><picture><source srcset="img/cc-logo.webp" type="image/webp"><img src="img/cc-logo.png" alt="The Community Corner" width="688" height="286" loading="lazy"></picture><b>Every issue. Every column.</b></div>
-<footer><span class="wrap" data-t="footer" style="display:block;margin:0 auto;padding-right:110px">© 2026 The Community Corner is an imprint of The Community Corner. All rights reserved.</span><button type="button" class="applink" id="applink" hidden><img src="img/icon-192.png" alt="">Add to your home screen</button>
+<footer><span class="wrap" data-t="footer" style="display:block;margin:0 auto;padding-right:110px">© 2026 The Community Corner is an imprint of The Community Corner. All rights reserved.</span><a class="wrap qlink" href="faq/">Questions</a><button type="button" class="applink" id="applink" hidden><img src="img/icon-192.png" alt="">Add to your home screen</button>
 <div class="credit-mark" title="Admin"><a href="admin/" aria-label="Admin"><img src="img/credit-mark.svg" alt="MB Webs"></a></div></footer>
 
 <script src="config.js"></script>
