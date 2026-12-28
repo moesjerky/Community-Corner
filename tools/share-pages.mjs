@@ -140,7 +140,15 @@ if (existsSync("c")) for (const d of readdirSync("c")) if (!keepC.has(d)) { rmSy
 // /read/<column>-<num>/ is one column, /read/<column>/ lists that column from every issue, /read/ lists all the columns.
 // Share links keep using /c/, which sends people into the paper itself.
 const words = existsSync("column-words.json") ? JSON.parse(readFileSync("column-words.json", "utf8")) : {};
-const rtext = (c) => words[`${c.num}/${c.slug}`] || "";
+// lines printed shorter to fit around a picture are joined back into their sentence
+const joinUp = (t) => t.split("\n").reduce((out, l) => {
+  const p = out[out.length - 1];
+  if (p && !/[.!?:;,"”)…]$/.test(p) && !/^([\d½¼¾⅓⅔•*-]|[A-Z][.:)])/.test(l) && (/^[a-z]/.test(l) || (p.length >= 40 && l.length >= 60))) out[out.length - 1] = p + " " + l;
+  else if (p && /,$/.test(p) && /^[a-z]/.test(l)) out[out.length - 1] = p + " " + l;
+  else out.push(l);
+  return out;
+}, []).join("\n");
+const rtext = (c) => joinUp(words[`${c.num}/${c.slug}`] || "");
 const rcols = cols.filter((c) => rtext(c).split(/\s+/).length >= 40).sort((a, b) => b.num - a.num);   // very short ones have too little to read
 const tpl = readFileSync("pages/template.html", "utf8");
 const short = (t, n) => t.length > n ? t.slice(0, n - 3).replace(/\s+\S*$/, "") + "..." : t;
