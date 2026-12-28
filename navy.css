@@ -1,0 +1,47 @@
+/* Second version of the new look: navy page, white menu bar. Loaded after look.css. */
+:root{--n:#fff;--b:#BFD7F5;--r:#F6E58D;--g:#B9C5D6;--rule:#2C4568;--tint:#132C50;--navy:#0B1F3A;--red2:#B8232B;--blue2:#0E4C8A}
+body{background:var(--navy);color:#fff}
+.zchus{background:var(--red2)}
+.logo img{height:56px}@media (max-width:760px){.logo img{height:40px}}
+.head,body.home .head{background:#fff}
+.menu a,.menu a.on{color:var(--navy)}
+.menu a.on,.menu a:hover,.menu a:focus-visible,body.home .menu a:hover{border-bottom-color:var(--red2)}
+.menu a.on{color:var(--red2)}
+.menu a.subnav,.menu a.subnav:hover,.menu a.subnav:focus-visible{background:var(--red2);color:#fff}
+.btn,.btn.dl,.btn.share,.fr-help .btn,.fr-help .btn.ctab,.cta .ctab{background:none;color:#fff;border-color:#8FA3BF}
+.btn[style*="--ink"]{color:#fff!important}
+.btn:hover,.btn:focus-visible,.btn.dl:hover,.btn.share:hover,.fr-help .btn:hover,.cta .ctab:hover{background:#fff;color:var(--navy)}
+.btn.go,.subpromo .btn,.qs-row .btn,.qs-row .btn:hover,.cform .btn,.subgrid .btn,.finder .btn,.finder.big .btn{background:var(--red2);border-color:var(--red2);color:#fff}
+.fr-cover{border:0;box-shadow:0 14px 36px rgba(0,0,0,.35)}
+.fr-h,.recent,.fr-two>a,.fr-help>div{border-top-width:1px;border-top-color:#8FA3BF}
+.front h2,.ph h1{border-bottom-width:1px;border-bottom-color:#8FA3BF}
+.ph{background:none}
+.issue img,.issue:hover img{border:0!important}
+.finder input,.finder.big input,.cform input,.cform select,.cform textarea,.subgrid input,.subgrid select,.qs-row input{background:#fff;color:var(--navy);border-color:#fff!important}
+.finder input:focus,.cform input:focus,.cform select:focus,.cform textarea:focus,.subgrid input:focus{outline-color:var(--r)!important}
+.years button,.coltabs button{color:#fff}.years button.on,.coltabs button.on{background:#fff;color:var(--navy)}
+.years button:hover,.years button:focus-visible{background:#fff;color:var(--navy)}
+.subpromo,.qsub{background:var(--blue2)}.subpromo p{color:#E3ECF7}
+.fr-foot{background:#071529}footer{background:#071529;border-top:1px solid var(--rule);margin:0;padding-bottom:14px}
+footer>.wrap{color:var(--g)}
+.credit-mark img{filter:brightness(0) invert(1);opacity:.7}
+a{color:var(--b)}.count,.meta{color:var(--g)}
+.box,.sw-out{background:var(--tint);color:#fff}.board{background:#fff}.board button{color:var(--navy)}.board button.sel{background:#F6E58D}.board button.found{color:#fff}
+.words li.done{color:#9BD48C}details summary,.sw-out .say{color:var(--r)}
+.ad{background:#fff;color:var(--navy);border:0!important}.ad span{color:#5A6472}
+.chips li{background:none}.print{background:var(--tint)}
+.pq-f{background:var(--tint);color:#fff}.pq-b{background:var(--blue2)}
+.pager,.pbar,.pghint{background:#071529}.pager{border-color:#071529}.pbar button,#pg-prev,#pg-next{color:var(--navy)}
+.zb{background:var(--tint)}.zrow:hover,.zw:hover{background:var(--tint)}.zrow b,.zw b,.zw .nm{color:#fff}.zw .nm small{color:var(--r)}
+.zrow.next,.zw.now{background:var(--blue2)}.zhead button,.zhead button:hover{background:none;color:#fff}
+.sr-hit,.sr-q,.sr-hit b,.sr-q b,.sr-sec h3,.sr-none{color:#fff}.sr-hit:hover,.sr-q:hover{background:var(--tint)}.sr-hit .more{color:var(--r)}
+.sr-chips a,.sr-moreb{background:none;color:#fff;border:1px solid #8FA3BF;box-shadow:none}.sr-chips a em{color:var(--r)}.sr-sec h3{border-color:#8FA3BF}
+.adlist b,.colitem figcaption b,.sw-big{color:#fff}.colitem .pic{border:0!important}.ci-share{color:var(--b)}
+.lb .arr,.lb .x,.apphelp-in{color:var(--navy)}.apphelp-in h3{color:var(--navy)}
+@media (max-width:1160px){
+  .hsub{background:var(--red2);color:#fff}.menubtn{color:var(--navy);border-color:var(--navy)}
+  .menu{background:#fff;border-top:1px solid #D5DAE1;border-bottom:2px solid var(--navy)}
+  .menu a,.menu a:hover{border-bottom-color:#D5DAE1!important}
+}
+/* text that was dark in the white version */
+.coltile span,.chips li span,.cta p,.subbox p,.sendbox p,.colitem .who,.adfacts span{color:var(--g)}
