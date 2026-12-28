@@ -843,6 +843,7 @@ a.shabbos:hover{filter:brightness(1.06)}
 @media (max-width:760px){.sw-in{grid-template-columns:1fr;gap:28px}.sw-wheel{max-width:340px;margin:0 auto;width:100%}}
 @media (prefers-reduced-motion:reduce){.sw-wheel svg g.r{transition:none}.sw-out.pop,.sw-pin.tick{animation:none}}
 </style>
+<link rel="stylesheet" href="look.css">
 <script>try{const c=JSON.parse(localStorage.getItem('cc_colors')||'{}');for(const k in c)document.documentElement.style.setProperty('--'+k,c[k])}catch{}</script>
 </head>
 <body>
@@ -2030,5 +2031,6 @@ renderLists();
   scan();let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(scan,60)}).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script src="look.js"></script>
 </body>
 </html>
