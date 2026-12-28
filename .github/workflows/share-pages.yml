@@ -21,13 +21,16 @@ jobs:
           sudo apt-get install -y -qq librsvg2-bin >/dev/null
           mkdir -p ~/.local/share/fonts && curl -sSL -o ~/.local/share/fonts/LilitaOne-Regular.ttf https://github.com/google/fonts/raw/main/ofl/lilitaone/LilitaOne-Regular.ttf && fc-cache -f >/dev/null
           node tools/share-cards.mjs
+      - name: Read the words of new columns
+        continue-on-error: true      # a problem here must never stop the share pages from saving
+        run: sudo apt-get install -y -qq poppler-utils >/dev/null && pip install -q --break-system-packages opencv-python-headless numpy && python3 tools/column-words.py
       - run: node tools/share-pages.mjs
       - name: Add new issues to search
         continue-on-error: true      # a problem here must never stop the share pages from saving
         run: sudo apt-get install -y -qq poppler-utils >/dev/null && node tools/search-index.mjs
       - name: Save any changes
         run: |
-          git add i c sitemap.xml search.json
+          git add i c sitemap.xml search.json $(ls -d read column-words.json 2>/dev/null)
           if git diff --cached --quiet; then echo "Nothing new"; exit 0; fi
           git config user.name "share-pages robot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

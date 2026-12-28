@@ -1,7 +1,7 @@
 // Makes a small page for every published issue at /i/<num>/ so a shared link shows that issue's cover and title
 // (WhatsApp, iMessage and Google don't run the site's JavaScript and ignore everything after the #).
 // People who open one get sent straight on to the real issue at /#<num>.
-// Also one page per column at /c/<column>-<num>/, and sitemap.xml. Run from the site folder: node tools/share-pages.mjs
+// Also one page per column at /c/<column>-<num>/, the readable columns at /read/, and sitemap.xml. Run from the site folder: node tools/share-pages.mjs
 // The share-pages GitHub robot runs this every hour and commits whatever changed.
 import { mkdirSync, writeFileSync, readFileSync, existsSync, readdirSync, rmSync } from "node:fs";
 
@@ -136,10 +136,83 @@ for (const c of cols) {
 }
 if (existsSync("c")) for (const d of readdirSync("c")) if (!keepC.has(d)) { rmSync(`c/${d}`, { recursive: true }); changed++; }
 
+// ---------- /read/: every column as a page of real words, so Google can find it (tools/column-words.py gets the words) ----------
+// /read/<column>-<num>/ is one column, /read/<column>/ lists that column from every issue, /read/ lists all the columns.
+// Share links keep using /c/, which sends people into the paper itself.
+const words = existsSync("column-words.json") ? JSON.parse(readFileSync("column-words.json", "utf8")) : {};
+const rtext = (c) => words[`${c.num}/${c.slug}`] || "";
+const rcols = cols.filter((c) => rtext(c).split(/\s+/).length >= 40).sort((a, b) => b.num - a.num);   // very short ones have too little to read
+const tpl = readFileSync("pages/template.html", "utf8");
+const short = (t, n) => t.length > n ? t.slice(0, n - 3).replace(/\s+\S*$/, "") + "..." : t;
+const issueName = (n) => published.get(n)?.title || `Issue #${n}`;
+function readPage(path, { title, kicker, desc, image, body, ld }) {
+  const up = "../".repeat(path.split("/").length);
+  const fill = { TITLE: esc(title), KICKER: esc(kicker), DESC: esc(desc), DESCRIPTION: esc(desc), SLUG: "columns", BODY: body };
+  return tpl.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(ld.name)} | Community Corner</title>`)
+    .replace(/(<link rel="canonical" href=")[^"]*/, (m, a) => a + `${SITE}/${path}/`)
+    .replace(/(<meta property="og:title" content=")[^"]*/, (m, a) => a + esc(ld.name))
+    .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*/g, (m, a) => a + esc(desc))
+    .replace(/(<meta property="og:image" content=")[^"]*/, (m, a) => a + esc(image || `${SITE}/img/og.jpg`))
+    .replace(/(href|src)="\.\.\//g, (m, a) => `${a}="${up}`)
+    .replace("</head>", () => `<link rel="stylesheet" href="${up}pages/read.css">\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", ...ld }).replace(/</g, "\\u003c")}</script>\n</head>`)
+    .replace(/\{\{([A-Z]+)\}\}/g, (m, k) => fill[k] ?? "");
+}
+const keepR = new Map();   // folder -> its page
+const bySlug = new Map();
+for (const c of rcols) bySlug.has(c.slug) ? bySlug.get(c.slug).push(c) : bySlug.set(c.slug, [c]);
+const publisher = { "@type": "Organization", name: "The Community Corner", url: SITE };
+for (const [slug, list] of bySlug) {
+  const first = list[0];
+  list.forEach((c, k) => {
+    const i = published.get(c.num), text = rtext(c), newer = list[k - 1], older = list[k + 1];
+    const also = rcols.filter((x) => x.num === c.num && x.slug !== slug);
+    const name = `${c.name}: ${issueName(c.num)}${c.by ? " by " + c.by : ""}`;
+    keepR.set(`${slug}-${c.num}`, readPage(`read/${slug}-${c.num}`, {
+      title: c.name, kicker: `${issueName(c.num)}${i.title ? ` · Issue #${c.num}` : ""}${i.date ? " · " + when(i.date) : ""}`,
+      desc: short(text.replace(/\s+/g, " "), 155), image: c.img,
+      ld: { "@type": "Article", name, headline: short(name, 108), datePublished: i.date || undefined, author: c.by ? { "@type": "Person", name: c.by } : publisher, publisher, image: c.img, url: `${SITE}/read/${slug}-${c.num}/`, mainEntityOfPage: `${SITE}/read/${slug}-${c.num}/` },
+      body: `<article class="words" dir="auto">
+${c.by ? `<p class="by">By ${esc(c.by)}</p>\n` : ""}${text.split("\n").map((p) => `<p dir="auto">${esc(p)}</p>`).join("\n")}
+</article>
+<p><a class="btn" href="/#${c.num}">Open the whole issue</a> <a class="btn alt" href="/#subscribe">Get the paper by email</a></p>
+<h2>As it was printed</h2>
+<img class="photo" src="${esc(c.img)}" alt="${esc(c.name)} as printed in issue ${c.num}" width="800" height="${Math.round(800 / (c.ar || 1))}" loading="lazy">
+<h2>More to read</h2>
+<ul class="rlist">
+${newer ? `<li><a href="/read/${slug}-${newer.num}/">Next ${esc(c.name)}</a><span>${esc(issueName(newer.num))}</span></li>\n` : ""}${older ? `<li><a href="/read/${slug}-${older.num}/">${esc(c.name)} from before</a><span>${esc(issueName(older.num))}</span></li>\n` : ""}<li><a href="/read/${slug}/">Every ${esc(c.name)}</a><span>${list.length} to read</span></li>
+${also.map((x) => `<li><a href="/read/${x.slug}-${x.num}/">${esc(x.name)}</a><span>${x.by ? "By " + esc(x.by) : "Same issue"}</span></li>`).join("\n")}
+</ul>`,
+    }));
+  });
+  const bys = [...new Set(list.map((c) => c.by).filter(Boolean))], name = `${first.name}${bys.length === 1 ? " by " + bys[0] : ""}`;
+  keepR.set(slug, readPage(`read/${slug}`, {
+    title: first.name, kicker: "Every one, newest first", image: first.img,
+    desc: `${name}, from the Community Corner, the weekly paper for Pomona and Monsey. ${list.length} to read, newest first.`,
+    ld: { "@type": "CollectionPage", name, url: `${SITE}/read/${slug}/`, publisher },
+    body: `<ul class="rlist long">\n${list.map((c) => `<li><a href="/read/${slug}-${c.num}/">${esc(issueName(c.num))}</a><span>#${c.num}${published.get(c.num).date ? " · " + when(published.get(c.num).date) : ""}</span><p dir="auto">${esc(short(rtext(c).replace(/\s+/g, " "), 130))}</p></li>`).join("\n")}\n</ul>\n<p><a class="btn" href="/read/">All columns</a></p>`,
+  }));
+}
+if (rcols.length) keepR.set("", readPage("read", {
+  title: "Read the columns", kicker: "In plain words",
+  desc: "Stories, divrei Torah, recipes, jokes and more from the Community Corner, the weekly paper for Pomona and Monsey.",
+  ld: { "@type": "CollectionPage", name: "Read the columns", url: `${SITE}/read/`, publisher },
+  body: `<ul class="rlist long">\n${[...bySlug].sort((a, b) => b[1].length - a[1].length).map(([slug, l]) => `<li><a href="/read/${slug}/">${esc(l[0].name)}</a><span>${l[0].by ? "By " + esc(l[0].by) + " · " : ""}${l.length} to read</span></li>`).join("\n")}\n</ul>`,
+}));
+if (rcols.length) {   // no words on hand (the words step failed): leave the pages that are there alone
+  for (const [id, html] of keepR) {
+    const dir = id ? `read/${id}` : "read", file = `${dir}/index.html`;
+    if (existsSync(file) && readFileSync(file, "utf8") === html) continue;
+    mkdirSync(dir, { recursive: true }); writeFileSync(file, html); changed++;
+  }
+  for (const d of readdirSync("read", { withFileTypes: true })) if (d.isDirectory() && !keepR.has(d.name)) { rmSync(`read/${d.name}`, { recursive: true }); changed++; }
+}
+const readUrls = rcols.length ? [{ loc: `${SITE}/read/`, mod: issues[0].date }, ...[...bySlug].map(([s, l]) => ({ loc: `${SITE}/read/${s}/`, mod: published.get(l[0].num).date })),
+  ...rcols.map((c) => ({ loc: `${SITE}/read/${c.slug}-${c.num}/`, mod: published.get(c.num).date }))] : [];
+
 // extra pages (made in Nota from pages/template.html) go in the sitemap too
-const extra = readdirSync(".", { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "pages" && existsSync(`${d.name}/index.html`) && readFileSync(`${d.name}/index.html`, "utf8").includes("../pages/page.js")).map((d) => d.name).sort();
+const extra = readdirSync(".", { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "pages" && d.name !== "read" && existsSync(`${d.name}/index.html`) && readFileSync(`${d.name}/index.html`, "utf8").includes("../pages/page.js")).map((d) => d.name).sort();
 const today = new Date().toISOString().slice(0, 10);
-const urls = [{ loc: `${SITE}/`, mod: issues[0].date || today }, ...extra.map((d) => ({ loc: `${SITE}/${d}/` })), ...issues.map((i) => ({ loc: `${SITE}/i/${i.num}/`, mod: i.date }))];
+const urls = [{ loc: `${SITE}/`, mod: issues[0].date || today }, ...extra.map((d) => ({ loc: `${SITE}/${d}/` })), ...readUrls, ...issues.map((i) => ({ loc: `${SITE}/i/${i.num}/`, mod: i.date }))];
 writeFileSync("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u.loc}</loc>${u.mod ? `<lastmod>${u.mod}</lastmod>` : ""}</url>`).join("\n")}
