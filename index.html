@@ -679,6 +679,18 @@ footer .qlink:hover{color:var(--red)}
 .inband{display:none!important}
 body.paged .ticker{background:var(--ink);color:var(--sun);border:0}
 body.paged main.wrap{padding-top:34px}
+/* phones: a shorter top, so each page's own content starts near the top of the screen */
+@media (max-width:760px){
+  .zchus{font-size:13px;line-height:1.35;padding:7px 10px;letter-spacing:0}
+  .zchus .he{font-size:19px}
+  .zchus .names{gap:0 10px;margin-top:0}
+  .ph .wrap{padding-block:14px 16px}
+  .ph-kick{margin-bottom:5px}
+  .ph h1{font-size:clamp(32px,9vw,46px)}
+  body.paged .ticker{display:none}
+  body.paged main.wrap{padding-top:0}
+  body.paged section.view{padding-top:22px}
+}
 body.paged .rtop{justify-content:flex-start;gap:12px}body.paged .rtop>div:first-child{display:none}
 .issue img{border:4px solid var(--ink);box-shadow:8px 8px 0 var(--plum);transition:transform .15s,box-shadow .15s}
 .issue:hover img,.issue:focus-visible img{transform:translate(-4px,-4px);box-shadow:12px 12px 0 var(--plum)}
@@ -1150,7 +1162,10 @@ const CFG=window.CC_CONFIG||{},DB=!!(CFG.supabaseUrl&&CFG.supabaseKey);
 const F=(i,f)=>i.base+f;
 /* private visit counter: no cookies, no names, no IPs */
 const VID=(()=>{try{let v=localStorage.getItem('cc_vid');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('cc_vid',v)}return v}catch{return ''}})();
-const REF=(()=>{const q=new URLSearchParams(location.search).get('ref');if(q)return q.slice(0,40);try{const h=new URL(document.referrer).hostname;return h&&h!==location.hostname?h.replace(/^www\./,'').slice(0,100):''}catch{return ''}})();
+// links in our emails end in "-email" or "-friend" after the # (like /#261-email): web filters block some addresses with a ? in them.
+// The ending is noted for the visit counter, then taken off so the page opens as usual.
+const HREF=(()=>{const m=location.hash.match(/^#(\d+|subscribe)-(email|friend)$/);if(!m)return '';history.replaceState(null,'',location.pathname+location.search+'#'+m[1]);return m[2]})();
+const REF=(()=>{const q=HREF||new URLSearchParams(location.search).get('ref');if(q)return q.slice(0,40);try{const h=new URL(document.referrer).hostname;return h&&h!==location.hostname?h.replace(/^www\./,'').slice(0,100):''}catch{return ''}})();
 let lastTrack='';
 // staff browsers (any that opened /admin), test robots and local previews don't count as visitors
 const NOTRACK=(()=>{try{if(localStorage.getItem('cc_staff'))return true}catch{}return navigator.webdriver||/^(localhost|127\.)/.test(location.hostname)})();
@@ -1732,7 +1747,7 @@ $('subform').addEventListener('submit',async e=>{
 async function back(email){try{const r=await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/resubscribe`,{method:'POST',headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+CFG.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({p_email:email})});return r.ok&&await r.json()===true}catch(e){return false}}
 /* remembers on this device who already signed up, so the quick sign-up boxes stay out of their way */
 const SP_KEY='cc-subpop';
-try{if(new URLSearchParams(location.search).get('ref')==='email')localStorage.setItem(SP_KEY,'subscribed')}catch(e){}
+try{if(REF==='email')localStorage.setItem(SP_KEY,'subscribed')}catch(e){}
 const spMark=v=>{try{localStorage.setItem(SP_KEY,v)}catch(e){}};
 /* ---------- quick sign-up boxes (end of issue, Shabbos times) ---------- */
 document.querySelectorAll('.qsub').forEach(f=>{

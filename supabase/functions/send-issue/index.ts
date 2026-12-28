@@ -33,11 +33,11 @@ const parsha = (issue: any) => {
   const p = issue.fun?.parsha || {};
   return { q: String(p.question || "").replace(/^\s*Q[.:]\s*/, ""), lastQ: p.lastQ || "", lastA: p.lastA || "" };
 };
-const share = `https://wa.me/?text=${encodeURIComponent(`I get the Community Corner every Friday by email, free. Sign up here: ${SITE}/?ref=friend#subscribe`)}`;
+const share = `https://wa.me/?text=${encodeURIComponent(`I get the Community Corner every Friday by email, free. Sign up here: ${SITE}/#subscribe-friend`)}`;
 
 // Design D: clean white + huge type, scoreboard Shabbos times, plum Parsha Question, bring-a-friend box
 function emailHtml(issue: any, cover: string, pdf: string, unsub: string, times: Times) {
-  const title = issue.title || `Issue #${issue.num}`, read = `${SITE}/?ref=email#${issue.num}`;
+  const title = issue.title || `Issue #${issue.num}`, read = `${SITE}/#${issue.num}-email`;
   const cols = columns(issue), pq = parsha(issue);
   const time = (label: string, v: string) => `<td width="49%" style="background:#0B0B0C;padding:14px 16px;white-space:nowrap"><span style="font:bold 11px ${F};letter-spacing:2px;color:#9A9AA0;text-transform:uppercase">${label}</span><br><span style="font:900 32px ${A};color:#F6E58D;white-space:nowrap">${esc(v)}</span></td>`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#FFFFFF">
@@ -67,10 +67,10 @@ function emailText(issue: any, pdf: string, unsub: string, times: Times) {
   return [`Community Corner - Issue #${issue.num}${issue.title ? ": " + issue.title : ""}`, "",
     ...intro(issue).flatMap((t) => [t, ""]),
     times.candles ? `Candles ${times.candles}${times.ends ? "  ·  Shabbos ends " + times.ends : ""}\n` : "",
-    `Read online: ${SITE}/?ref=email#${issue.num}`, `Download PDF: ${pdf}`, "",
+    `Read online: ${SITE}/#${issue.num}-email`, `Download PDF: ${pdf}`, "",
     cols.length ? `Inside this week:\n${cols.map((c: string) => "- " + c).join("\n")}\n` : "",
     pq.q ? `Parsha Question: ${pq.q}${pq.lastA ? `\nLast week: ${pq.lastQ} ${pq.lastA}` : ""}\n` : "",
-    `Bring a friend: forward this email, or send them ${SITE}/?ref=friend#subscribe`, "",
+    `Bring a friend: forward this email, or send them ${SITE}/#subscribe-friend`, "",
     `You're getting this because you subscribed at community-corner.org.`, `Unsubscribe: ${unsub}`].join("\n");
 }
 const unsubHeaders = (unsub: string) => ({ "List-Unsubscribe": `<${unsub}>, <mailto:${REPLY_TO}?subject=Unsubscribe>` });
