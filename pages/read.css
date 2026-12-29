@@ -9,3 +9,11 @@
 .rlist span{font-size:15px;color:var(--muted)}
 .rlist li p{flex-basis:100%;margin:4px 0 0;font-size:16px}
 @media(max-width:760px){.ph{padding:18px 0 20px}.kick{font-size:14px;margin-bottom:6px}main{padding-block:24px 34px}.btn{display:block;text-align:center;margin-right:0}}
+
+/* the navy look */
+.ph h1{font-size:clamp(34px,4.6vw,56px)}
+.words{font-size:19px;line-height:1.7}
+.by{font:600 18px/1.3 var(--body);color:var(--soft)}
+.rlist{border-top:1px solid var(--edge)}.rlist li{border-bottom:1px solid var(--rule)}
+.rlist a{font:700 19px/1.3 var(--body);color:#fff}.rlist span,.rlist li p{color:var(--soft)}
+@media(max-width:760px){.ph{padding:22px 0 0}.words{font-size:18px}}

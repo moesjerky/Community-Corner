@@ -45,3 +45,12 @@ a{color:var(--b)}.count,.meta{color:var(--g)}
 }
 /* text that was dark in the white version */
 .coltile span,.chips li span,.cta p,.subbox p,.sendbox p,.colitem .who,.adfacts span{color:var(--g)}
+.fr-foot{color:var(--g)}
+.zrow.past b{color:#7F92AD}.zrow.next span::after{color:var(--r)}.zhead,.sr-sec h3{border-bottom-width:1px;border-bottom-color:#8FA3BF}
+.zb,.zb.live .zb-nums>div:first-child{border-radius:0}.zb-top,.zb-nums>div{border-color:var(--rule)}.zb-cd .d span{background:var(--deep,#071529);color:#fff}.zb-nums small,.zb-nums span,.zb-cd .d span i{color:var(--g)}.zb-nums b{color:#fff;font-size:clamp(48px,6vw,84px)}.zb.live .zb-nums>div:first-child{background:var(--red2)}
+.zrow:hover,.zw:hover{padding-left:4px}
+/* small labels that were too faint on navy */
+#v-search small,#v-search em,#v-zmanim .zrow small,#v-zmanim .zw .dt,#v-zmanim .zw i{color:var(--g)}
+.ci-acts a:not(.btn):not(button){color:var(--b)}
+.lbgo.lbshare{background:#fff;color:var(--navy)}
+.zcols{margin-top:36px}.lb{background:rgba(7,21,41,.96)}.lb #lb-name{font-family:var(--display);font-weight:700}

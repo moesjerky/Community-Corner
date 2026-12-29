@@ -57,3 +57,53 @@ footer{font-size:14px;color:var(--muted);padding-block:18px 36px}
 }
 @media(max-width:800px){.logo img{height:46px}.split{grid-template-columns:1fr;gap:20px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- the navy look, same as the main site (look.css + navy.css). Uses its own color names so saved colors can't mix the two looks. ---------- */
+@font-face{font-family:"Libre Franklin";font-weight:100 900;font-display:swap;src:url(../fonts/LibreFranklin-latin.woff2) format("woff2")}
+:root{--navy:#0B1F3A;--deep:#071529;--panel:#132C50;--rule:#2C4568;--edge:#8FA3BF;--soft:#B9C5D6;--link:#BFD7F5;--gold2:#F6E58D;--red2:#B8232B;
+  --display:"Libre Franklin","Helvetica Neue",Arial,"Frank Ruhl Libre",sans-serif;--body:"Libre Franklin","Helvetica Neue",Arial,"Frank Ruhl Libre",sans-serif}
+body{background:var(--navy);color:#fff;font:17px/1.6 var(--body)}
+.wrap{max-width:1180px;padding-inline:24px}
+h1,h2,h3{font-weight:800;letter-spacing:-.025em;line-height:1.1}
+a{color:var(--link);font-weight:600;text-underline-offset:3px}a:hover{color:#fff}
+:focus-visible{outline-color:var(--gold2)}
+.head{background:#fff}.head .wrap{padding-block:12px}
+.logo img{content:url(../img/cc-logo-light.webp);height:56px}
+.menu a{color:var(--navy);font:600 15px var(--body);text-transform:none;letter-spacing:0;padding:8px 9px;border-bottom:2px solid transparent}
+.menu a:hover{color:var(--navy);border-bottom-color:var(--red2)}
+.menu .sub,.menu .sub:hover{background:var(--red2);color:#fff;padding:10px 16px;margin-left:8px;border:0;border-radius:3px}
+.ph{background:none;border:0;padding:40px 0 0}
+.kick{color:var(--gold2);font:600 15px var(--body);margin-bottom:6px}
+.ph h1{font-size:clamp(34px,4.6vw,56px);line-height:1.05;letter-spacing:-.035em;padding-bottom:20px;border-bottom:1px solid var(--edge)}
+main{padding-block:28px 56px}
+main>p:first-child,.lead{font-size:20px;line-height:1.5}
+main h2{font-size:28px;margin:1.6em 0 .5em}main h3{font-size:21px}
+.btn,.btn.alt{font:600 15px/1.2 var(--body);border-radius:3px;padding:13px 18px;box-shadow:none}
+.btn{background:var(--red2);color:#fff;border:1px solid var(--red2)}.btn.alt{background:none;color:#fff;border-color:var(--edge)}
+.btn:hover,.btn.alt:hover{background:#fff;color:var(--navy);border-color:#fff;transform:none;box-shadow:none}
+.qa,.qa:last-of-type{border-color:var(--edge);border-width:1px}.qa:last-of-type{border-bottom-width:1px}
+.qa summary{font:700 clamp(19px,2vw,23px)/1.3 var(--display);letter-spacing:-.01em;padding:18px 2px}
+.qa summary::after{color:var(--gold2);font-weight:400}.qa summary:hover{background:none;color:var(--gold2);padding-inline:2px}
+.qa>:not(summary){padding-inline:2px}
+.facts b{font-weight:800;color:#fff}
+.steps li{border-bottom:1px solid var(--rule)}.steps li::before{font:800 22px/1 var(--display);color:var(--gold2)}
+.box{background:var(--panel);border:0;box-shadow:none;margin-right:0}
+.photo{border:0}
+.signoff{display:none}
+.fr-foot{background:var(--deep);color:var(--soft)}
+.fr-foot .wrap{display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:32px;padding-block:44px}
+.fr-foot img{height:74px;width:auto;display:block;margin-bottom:14px}.fr-foot p{margin:0;max-width:34ch;font-size:15px}
+.fr-foot h4{margin:0 0 8px;font:700 15px var(--body);color:#fff}
+.fr-foot a{display:block;color:#D3DBE6;font-weight:400;text-decoration:none;padding:5px 0;font-size:15px}.fr-foot a:hover{color:#fff;text-decoration:underline}
+footer,footer.wrap{background:var(--deep);color:var(--soft);max-width:none;border-top:1px solid var(--rule);padding:18px max(24px,calc(50% - 566px)) 26px}
+@media(max-width:1160px){
+.hsub,.hsub:hover{background:var(--red2);color:#fff;border-radius:3px;font-weight:600}.menubtn{background:none;color:var(--navy);border:1px solid var(--navy);border-radius:3px;font-weight:600}
+.menu{background:#fff;border-top:1px solid #D5DAE1;border-bottom:2px solid var(--navy)}
+.menu a,.menu a:hover{padding:15px 4px;border-bottom:1px solid #D5DAE1}
+}
+@media(max-width:760px){
+.wrap{padding-inline:18px}.head .wrap{padding-block:8px}.logo img{height:40px}
+.ph{padding-top:22px}main h2{font-size:25px}
+.fr-foot .wrap{grid-template-columns:1fr 1fr;gap:26px}.fr-foot .wrap>div:first-child{grid-column:1/-1}
+footer,footer.wrap{padding-inline:18px}
+}

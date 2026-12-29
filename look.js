@@ -11,7 +11,7 @@
   home.insertBefore($('recent'),help);home.insertBefore($('hq-form'),help);
   const foot=document.createElement('div');foot.className='fr-foot';
   foot.innerHTML='<div class="wrap"><div><img src="img/cc-logo.webp" alt="The Community Corner" width="688" height="286"><p>The weekly paper for Pomona, Monsey, Wesley Hills and Montebello.</p></div>'
-    +'<div><h4>Read</h4><a href="#past">Past issues</a><a href="#columns">Columns</a><a href="#fun">Fun stuff</a><a href="#zmanim">Shabbos times</a></div>'
+    +'<div><h4>Read</h4><a href="#past">Past issues</a><a href="#columns">Columns</a><a href="read/">Columns in plain words</a><a href="#fun">Fun stuff</a><a href="#zmanim">Shabbos times</a></div>'
     +'<div><h4>Take part</h4><a href="#submit">Write a column</a><a href="#advertise">Advertise</a><a href="#subscribe">Subscribe</a></div>'
     +'<div><h4>The paper</h4><a href="#about">About</a><a href="#sponsors">Sponsors</a><a href="faq/">Questions</a><a href="#contact">Contact</a></div></div>';
   document.querySelector('footer').before(foot);
@@ -22,7 +22,7 @@
     front.innerHTML=`<a class="fr-cover" href="#${L.num}" aria-label="Read issue ${L.num}"><img src="${F(L,'cover.jpg')}" alt="Cover of issue ${L.num}"></a>
       <div class="fr-side"><div class="fr-top"><p class="fr-date">Issue ${L.num}, ${fmt(L.date)}</p><h1>${esc(L.title||$('hero-title').textContent)}</h1>
       <div class="fr-btns"><a class="btn go" href="#${L.num}">Read this issue</a>${dl(L)}${shareBtn(L)}</div></div>
-      ${cols.length?`<div class="fr-in"><h2>In this issue</h2><ul class="fr-list">${cols.slice(0,10).map(c=>`<li><a href="#c-${c.slug}"><b>${esc(c.col)}</b><span>${c.by?'By '+esc(c.by):'&nbsp;'}</span></a></li>`).join('')}</ul></div>`:''}</div>`;
+      ${cols.length?`<div class="fr-in"><h2>In this issue</h2><ul class="fr-list">${cols.slice(0,10).map(c=>`<li><a href="#c-${c.slug}-${L.num}"><b>${esc(c.col)}</b><span>${c.by?'By '+esc(c.by):'&nbsp;'}</span></a></li>`).join('')}</ul></div>`:''}</div>`;
     const f=FUNDATA&&FUNDATA.f,wi=FUNDATA&&issues.find(i=>i.num===FUNDATA.num);let h='';
     if(f&&f.parsha&&f.parsha.question)h+=`<a href="#fun"><small>Parsha Question</small><b>${esc(f.parsha.question.replace(/^Q\.?\s*/,''))}</b><p>The answer is in the next issue. <u>See more questions</u></p></a>`;
     if(f&&f.wordsearch&&wi){const p=f.wordsearch.pic||{page:2,box:[.53,.075,.43,.53]},[x,y,w,hh]=p.box;
