@@ -1,0 +1,11 @@
+/* the readable columns at /read/ */
+.ph h1{font-size:clamp(38px,7vw,84px)}
+.words{max-width:42em}.words p{margin:0 0 .9em}
+.by{font:400 24px/1.2 var(--display);color:var(--red)}
+.photo{max-width:760px}
+.rlist{list-style:none;padding:0;border-top:3px solid var(--ink)}
+.rlist li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 18px;padding:14px 0;border-bottom:2px solid var(--line)}
+.rlist a{font:400 22px/1.2 var(--display);text-decoration:none}.rlist a:hover{text-decoration:underline}
+.rlist span{font-size:15px;color:var(--muted)}
+.rlist li p{flex-basis:100%;margin:4px 0 0;font-size:16px}
+@media(max-width:760px){.ph{padding:18px 0 20px}.kick{font-size:14px;margin-bottom:6px}main{padding-block:24px 34px}.btn{display:block;text-align:center;margin-right:0}}
