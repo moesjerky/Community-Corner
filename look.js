@@ -33,5 +33,5 @@
   const oldTiles=drawTiles;drawTiles=function(){oldTiles();draw()};
   const oldRoute=route;route=function(){oldRoute();place()};addEventListener('hashchange',place);
   new MutationObserver(draw).observe($('hero-title'),{childList:true,characterData:true,subtree:true});
-  draw();place();
+  draw();place();loadColumns().then(draw);   // the column names can arrive after this file has run
 })();
