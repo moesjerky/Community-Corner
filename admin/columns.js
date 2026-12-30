@@ -20,6 +20,10 @@ function colName(head){
   const t=head.replace(/[!:.\s]+$/,'').trim();
   return t===t.toUpperCase()?t.toLowerCase().replace(/(^|\s)\S/g,m=>m.toUpperCase()):t;
 }
+// columns whose header bar has no "By:" on it: [pattern at the start of the header text, name on the website, writer]
+const COL_NOBY=[[/^word of the week/i,'Word of the Week','Daniel Lenefsky'],[/^(jonah.{1,14})?super cool facts/i,'Super Cool Facts','Jonah & Zack Lenefsky'],
+  [/^mega mishn/i,'Mega Mishna','Yoel Megadesh'],[/^(ask\s+)?dr\.?\s*hirsch/i,'Ask Dr. Hirsch','Dr. Hirsch']];
+const colNoBy=s=>{const t=String(s||'').replace(/’/g,"'").trim();if(t.length>60)return null;for(const r of COL_NOBY)if(r[0].test(t))return r;return null};
 const colTidy=s=>s.replace(/\s+/g,' ').trim();
 async function colRender(pg,width){
   const v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:width/v1.width});
@@ -32,7 +36,7 @@ async function findColumns(doc,onStep){
   const PW=2000,found=[];
   for(let n=1;n<=doc.numPages;n++){
     const pg=await doc.getPage(n),tc=await pg.getTextContent();
-    if(!tc.items.some(t=>/By\s*:/.test(t.str)))continue;
+    if(!tc.items.some(t=>/By\s*:/.test(t.str)||colNoBy(t.str)))continue;
     onStep&&onStep(n,doc.numPages);
     const {c,ctx,vp}=await colRender(pg,PW),PH=c.height,px=ctx.getImageData(0,0,PW,PH).data;
     // every piece of text with its place on the picture
@@ -42,7 +46,8 @@ async function findColumns(doc,onStep){
     });
     const cols=[];
     for(const it of items){
-      const at=it.str.search(/By\s*:/);if(at<0)continue;
+      const nb=colNoBy(it.str);
+      const at=nb?0:it.str.search(/By\s*:/);if(at<0)continue;
       const bx0=Math.round(it.x+it.w*(at/it.str.length)),by0=Math.round(it.y),by1=Math.round(it.y+it.h);
       const sy=Math.max(1,Math.min(PH-2,Math.round((by0+by1)/2)));
       // look just left of "By:" for the bar colour (skip the white letters)
@@ -70,6 +75,7 @@ async function findColumns(doc,onStep){
       }
       const bw=maxX-minX,bh=maxY-minY;
       if(bw<PW/14||bw>PW*6/10||count<800)continue;                 // not a column header
+      if(nb){cols.push({x:minX/PW,y:minY/PH,w:bw/PW,h:bh/PH,name:nb[1],by:nb[2],seed});continue}
       // the words printed on the bar, left to right: "Column name  By: Writer"
       // (the name can be in bigger letters, so it gets more room up and down than the writer does)
       const line=items.filter(t=>{const cy=t.y+t.h/2,slack=it.h*(t.x<it.x-2?1.1:.55);
