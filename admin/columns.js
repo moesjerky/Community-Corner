@@ -12,6 +12,9 @@ const COL_NAMES=[ // [pattern on the lowercased header, the name shown on the we
   [/pesach dvar torah/,'Pesach Dvar Torah'],[/chol hamoed trips/,'Chol Hamoed Trips'],[/cool by mistake/,'Cool By Mistake Inventions'],
   [/did you know/,'Did You Know'],[/interesting facts about pesach/,'Interesting Facts About Pesach']];
 const COL_WRITERS={'Dr. Shaul Schwalb':'Rabbi Dr. Shaul Schwalb','Chanalee-The Challah Fairy':'Chanalee, The Challah Fairy','Chanalee':'Chanalee, The Challah Fairy','The Rabbi details':'The Rabbi','Gabriella & Mikayla':'Gabriella and Mikayla','Gabriella':'Gabriella and Mikayla','Asher Yotzar':''};
+// columns whose bar shows only their name, no "By:" [pattern, name on the website, writer]
+const COL_NOBY=[[/super cool facts/i,'Super Cool Facts','Jonah & Zack Lenefsky'],[/word of the week/i,'Word of the Week','Daniel Lenefsky'],
+  [/mega mishn/i,'Mega Mishna','Yoel Megadesh'],[/ask dr\.? ?hirsch/i,'Ask Dr. Hirsch','Dr. Hirsch']];
 const colSlug=s=>String(s||'').toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 function colName(head){
   const l=head.toLowerCase().replace(/’/g,"'");
@@ -42,7 +45,8 @@ async function findColumns(doc,onStep){
     });
     const cols=[];
     for(const it of items){
-      const at=it.str.search(/By\s*:/);if(at<0)continue;
+      let at=it.str.search(/By\s*:/),noBy=null;
+      if(at<0){noBy=COL_NOBY.find(([re])=>re.test(it.str));if(!noBy)continue;at=it.str.search(noBy[0])}
       const bx0=Math.round(it.x+it.w*(at/it.str.length)),by0=Math.round(it.y),by1=Math.round(it.y+it.h);
       const sy=Math.max(1,Math.min(PH-2,Math.round((by0+by1)/2)));
       // look just left of "By:" for the bar colour (skip the white letters)
@@ -75,9 +79,9 @@ async function findColumns(doc,onStep){
       const line=items.filter(t=>{const cy=t.y+t.h/2,slack=it.h*(t.x<it.x-2?1.1:.55);
         return cy>by0-slack&&cy<by1+slack&&t.x>=barMinX-6&&t.x<barMaxX+6})
         .sort((a,b)=>a.x-b.x).map(t=>t.str).join(' ');
-      const cut=line.search(/By\s*:/);if(cut<0)continue;
-      const head=colTidy(line.slice(0,cut));
-      let who=colTidy(line.slice(cut).replace(/^By\s*:/,'')).replace(/[\s\-–]*\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}.*$/,'').replace(/\s+By\s*:.*$/,'').replace(/\s+\d{1,2}$/,'');
+      const cut=noBy?-1:line.search(/By\s*:/);if(cut<0&&!noBy)continue;
+      const head=noBy?noBy[1]:colTidy(line.slice(0,cut));
+      let who=noBy?noBy[2]:colTidy(line.slice(cut).replace(/^By\s*:/,'')).replace(/[\s\-–]*\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}.*$/,'').replace(/\s+By\s*:.*$/,'').replace(/\s+\d{1,2}$/,'');
       if(head.length<3||head.length>60||who.length<3)continue;
       who=who.slice(0,60);if(who in COL_WRITERS)who=COL_WRITERS[who];
       // the joke crew changes a little week to week: keep them as one writer in the archive
