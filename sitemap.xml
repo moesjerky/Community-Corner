@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://community-corner.org/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://community-corner.org/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://community-corner.org/faq/</loc></url>
-  <url><loc>https://community-corner.org/read/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/story-of-the-week/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/parsha-question/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/mega-vort/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/recipe-of-the-week/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/this-week-in-jewish-history/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/crazy-animal-corner/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://community-corner.org/read/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/story-of-the-week/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/parsha-question/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/bkitzur/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/mega-vort/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/sheenayim-mikra/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/this-week-in-jewish-history/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/recipe-of-the-week/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/crazy-animal-corner/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://community-corner.org/read/us-president-of-the-week/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://community-corner.org/read/sheenayim-mikra/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://community-corner.org/read/bkitzur/</loc><lastmod>2026-12-04</lastmod></url>
   <url><loc>https://community-corner.org/read/state-of-the-week/</loc><lastmod>2026-09-25</lastmod></url>
   <url><loc>https://community-corner.org/read/super-cool-facts/</loc><lastmod>2026-09-25</lastmod></url>
   <url><loc>https://community-corner.org/read/joke-of-the-week/</loc><lastmod>2026-09-18</lastmod></url>
@@ -34,6 +34,14 @@
   <url><loc>https://community-corner.org/read/parsha-poem/</loc><lastmod>2024-12-13</lastmod></url>
   <url><loc>https://community-corner.org/read/the-weekly-wow/</loc><lastmod>2024-12-13</lastmod></url>
   <url><loc>https://community-corner.org/read/the-nightmare-a-chapter-story/</loc><lastmod>2024-12-06</lastmod></url>
+  <url><loc>https://community-corner.org/read/story-of-the-week-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/parsha-question-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/bkitzur-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/mega-vort-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/sheenayim-mikra-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/this-week-in-jewish-history-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/recipe-of-the-week-262/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://community-corner.org/read/crazy-animal-corner-262/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://community-corner.org/read/story-of-the-week-261/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://community-corner.org/read/parsha-question-261/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://community-corner.org/read/mega-vort-261/</loc><lastmod>2026-12-25</lastmod></url>
@@ -787,6 +795,7 @@
   <url><loc>https://community-corner.org/read/jonahs-jewish-jokes-150/</loc><lastmod>2024-10-11</lastmod></url>
   <url><loc>https://community-corner.org/read/sheenayim-mikra-150/</loc><lastmod>2024-10-11</lastmod></url>
   <url><loc>https://community-corner.org/read/crazy-animal-corner-150/</loc><lastmod>2024-10-11</lastmod></url>
+  <url><loc>https://community-corner.org/i/262/</loc><lastmod>2027-01-01</lastmod></url>
   <url><loc>https://community-corner.org/i/261/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://community-corner.org/i/260/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://community-corner.org/i/259/</loc><lastmod>2026-12-11</lastmod></url>
